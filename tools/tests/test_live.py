@@ -9,6 +9,7 @@ import unittest
 from support import TempRepo, UITestCase
 from menu.project import runner
 from menu.tools import live_tests as L
+from menu.ui import style
 from menu.ui.text import strip_ansi
 
 FAILING_PROJECT = {
@@ -43,12 +44,14 @@ class LiveRunTests(unittest.TestCase):
         self.assertEqual(run.output, ["una línea cualquiera", ".."])
 
     def test_many_tests_share_dots_and_a_failure_is_never_hidden(self):
+        self.addCleanup(style.set_enabled, style.enabled())
+        style.set_enabled(True)
         group = L.Group("git", "Git", 100, ["ok"] * 57 + ["fail"] + ["ok"] * 2)
         drawn = L.dots(group, 10)
         plain = strip_ansi(drawn)
         self.assertEqual(len(plain), 10)
         self.assertEqual(plain.count("○"), 4)            # 40 tests still to run
-        self.assertIn("\033[31m●", drawn)                # the red one is there
+        self.assertIn(style.red("●"), drawn)              # the red one is there
         self.assertEqual(strip_ansi(L.dots(L.Group("a", "A", 3, ["ok"]), 20)), "●○○")
 
 

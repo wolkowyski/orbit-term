@@ -93,7 +93,17 @@ class PosixTerminalRestoreTests(unittest.TestCase):
 
 class SessionStartsOnceTests(unittest.TestCase):
     def test_app_starts_the_terminal_once_and_restores_it_even_after_ctrl_c(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
         from menu import app
+        from menu.core import project, store
+        data = Path(tempfile.mkdtemp(prefix="datos orbit "))      # its own project list, so it opens on the list
+        self.addCleanup(shutil.rmtree, data, True)
+        self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", os.environ["ORBIT_MENU_CONFIG"])
+        self.addCleanup(setattr, project, "projects", [])
+        os.environ["ORBIT_MENU_CONFIG"] = str(data / "proyectos.json")
+        store.save([store.new_project("Demo", data)])
         terminal = FakeTerminal([lambda t: [Key("c", ctrl=True)]])
         app.main(terminal_factory=lambda: terminal)
         self.assertEqual(terminal.log, ["start", "stop"])
