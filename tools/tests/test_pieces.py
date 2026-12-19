@@ -1,0 +1,163 @@
+"""Reusable pieces: measuring and cutting text, the text box, the rows of buttons, drawing frames."""
+import unittest
+
+from support import FakeTerminal, UITestCase, key, char, ctrl
+from menu.ui import buttons, style, text
+from menu.ui.render import Painter
+from menu.ui.textfield import TextField
+
+
+class TextMeasureTests(unittest.TestCase):
+    def test_width_counts_columns(self):
+        self.assertEqual(text.width("a\u0301b"), 2)
+        self.assertEqual(text.width("日本"), 4)
+        self.assertEqual(text.width("\033[31mhola\033[0m"), 4)
+
+    def test_cut_keeps_colors_and_adds_dots(self):
+        out = text.cut("\033[31mabcdefghij\033[0m", 6)
+        self.assertEqual(text.strip_ansi(out), "abc...")
+        self.assertTrue(out.startswith("\033[31m"))
+
+    def test_cut_measures_wide_characters(self):
+        out = text.cut("日本語のテキスト", 7)
+        self.assertLessEqual(text.width(out), 7)
+
+    def test_window_slides_with_colors(self):
+        self.assertEqual(text.strip_ansi(text.window("\033[32mhello\033[0m", 1, 3)), "ell")
+
+    def test_slide_goes_and_comes_back(self):
+        self.assertEqual([text.slide_offset(p, 3, 2) for p in range(9)], [0, 1, 2, 3, 3, 2, 1, 0, 0])
+
+    def test_split_rows_keeps_color(self):
+        rows = text.split_rows("\033[90mabcdef", 4)
+        self.assertEqual([text.strip_ansi(r) for r in rows], ["abcd", "ef"])
+        self.assertIn("\033[90m", rows[1])
+
+    def test_sanitize_removes_dangerous_codes(self):
+        self.assertEqual(text.sanitize("progreso 10%\rprogreso 20%"), "progreso 20%")
+        self.assertEqual(text.sanitize("a\tb"), "a   b")
+        self.assertEqual(text.sanitize("\033[2J\033[Hlimpio\033[31m rojo"), "limpio\033[31m rojo")
+        self.assertEqual(text.sanitize("\033]8;;http://x\033\\enlace"), "enlace")
+
+    def test_clean_paste(self):
+        self.assertEqual(text.clean_paste(" a\tb\n c\u200b "), "a b c")
+
+    def test_word_at(self):
+        self.assertEqual(text.word_at("foo bar", 5), (4, 7))
+
+    def test_fold_for_search(self):
+        self.assertEqual(text.fold("Canción ÁRBOL"), "cancion arbol")
+
+    def test_highlight_range(self):
+        out = text.highlight_range("\033[32mabcdef\033[0m", 1, 3, "<S>")
+        self.assertEqual(text.strip_ansi(out).replace("<S>", ""), "abcdef")
+        self.assertIn("<S>bc", out)
+
+
+class TextFieldTests(UITestCase):
+    def test_typing_and_editing_keys(self):
+        box = TextField("ab")
+        box.key(key("left"))
+        box.key(char("x"))
+        self.assertEqual((box.text, box.cursor), ("axb", 2))
+        box.key(key("backspace"))
+        self.assertEqual(box.text, "ab")
+        box.key(key("home"))
+        box.key(key("delete"))
+        self.assertEqual(box.text, "b")
+        self.assertEqual(box.key(key("enter")), "enter")
+        self.assertEqual(box.key(key("esc")), "esc")
+
+    def test_shift_selection_and_replace(self):
+        box = TextField("hello")
+        box.key(key("left", shift=True))
+        self.assertEqual(box.selection(), (4, 5))
+        box.key(char("X"))
+        self.assertEqual(box.text, "hellX")
+
+    def test_select_all_copy_and_paste(self):
+        box = TextField("hola")
+        box.key(ctrl("a"))
+        self.assertEqual(box.key(ctrl("c")), "copy")
+        self.assertEqual(self.clipboard.content, "hola")
+        self.clipboard.content = "mundo\n"
+        box.key(ctrl("v"))
+        self.assertEqual(box.text, "mundo")
+
+    def test_paste_limits(self):
+        box = TextField("", max_length=5)
+        box.paste("demasiado largo")
+        self.assertEqual(box.text, "")
+        self.assertIn("largo", text.strip_ansi(box.message))
+        box.paste("")
+        self.assertIn("pegar", text.strip_ansi(box.message))
+
+    def test_long_text_scrolls_to_keep_cursor_visible(self):
+        value = "C:/Users/alguien/Documentos/Proyectos/MiProyectoConNombreLargo/releases/2026"
+        box = TextField(value)
+        drawn, cursor = box.render(30, boxed=True)
+        self.assertIn("2026", text.strip_ansi(drawn))
+        self.assertLessEqual(text.width(drawn), 30)
+        self.assertLess(cursor, 30)
+        box.key(key("home"))
+        drawn, cursor = box.render(30, boxed=True)
+        self.assertIn("C:/Users", text.strip_ansi(drawn))
+        self.assertEqual(cursor, 1)
+
+    def test_mouse_click_drag_and_double_click(self):
+        box = TextField("uno dos tres")
+        box.render(40, boxed=False)
+        box.mouse("press", 4, now=1.0)
+        box.mouse("drag", 7)
+        box.mouse("release", 7)
+        self.assertEqual(box.selection(), (4, 7))
+        box.mouse("press", 9, now=5.0)
+        box.mouse("release", 9)
+        box.mouse("press", 9, now=5.1)
+        self.assertEqual(box.selection(), (8, 12))
+
+    def test_placeholder_when_empty(self):
+        style.set_enabled(False)
+        box = TextField("", placeholder="Nombre")
+        drawn, _ = box.render(12)
+        self.assertEqual(drawn, "[Nombre    ]")
+
+
+class ButtonRowTests(unittest.TestCase):
+    def setUp(self):
+        style.set_enabled(False)
+
+    def tearDown(self):
+        style.set_enabled(True)
+
+    def test_layout_and_hit(self):
+        labels = ["Sí", "No"]
+        row = buttons.row(labels, 1, 80)
+        self.assertEqual(row, "    Sí     [ No ]")
+        start, end, _ = buttons.layout(labels, 80)[1]
+        self.assertEqual(buttons.hit(labels, 80, start), 1)
+        self.assertEqual(buttons.hit(labels, 80, end + 1), -1)
+
+    def test_long_labels_get_shorter(self):
+        labels = ["Copiar la ruta de la carpeta", "Abrir la carpeta", "Salir"]
+        row = buttons.row(labels, -1, 40)
+        self.assertLessEqual(text.width(row), 39)
+        self.assertIn("...", row)
+        self.assertTrue(buttons.is_cut(labels, 0, 40))
+
+
+class PainterTests(unittest.TestCase):
+    def test_rows_never_wrap_and_frames_are_not_repeated(self):
+        terminal = FakeTerminal(columns=20, rows=5)
+        painter = Painter(terminal)
+        rows = ["a" * 50, "日本語" * 10, "fin"]
+        painter.paint(rows)
+        self.assertEqual(terminal.screen.scrolled, 0)
+        self.assertEqual(terminal.screen.lines()[2], "fin")
+        writes = terminal.frames
+        painter.paint(rows)
+        self.assertEqual(terminal.frames, writes)
+
+
+if __name__ == "__main__":
+    unittest.main()

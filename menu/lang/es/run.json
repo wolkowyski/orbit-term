@@ -1,0 +1,21 @@
+{
+  "could_not_run": "No se pudo ejecutar: {error}",
+  "interrupted": "\nInterrumpido.",
+  "stopped_from_menu": "Proceso terminado desde el menú.",
+  "no_terminal": "No encontré ninguna terminal para abrir el programa.",
+  "terminal_failed": "No se pudo abrir la terminal: {error}",
+  "no_main": "No encuentro main.py en la carpeta del proyecto.",
+  "opening_separate": "Abriendo {project} en una terminal aparte con {env}...",
+  "opened_separate": "Listo: el programa se abrió en su propia ventana.",
+  "opened_separate_note": "Programa abierto en una terminal aparte.",
+  "window_closed": "La ventana del programa se cerró.",
+  "starting": "Iniciando {project} con {env}...",
+  "menu_stays": "  (el menú sigue aquí cuando lo cierres)",
+  "closed": "El programa se cerró.",
+  "ended_with_error": "El programa terminó con error (código {code}).",
+  "no_tests_folder": "No encuentro la carpeta de tests: {path}",
+  "running_tests": "Corriendo los tests con {env}...",
+  "tests_passed": "Todos los tests pasaron.",
+  "no_tests_found": "No se encontró ningún test en esa carpeta.",
+  "tests_failed": "Hubo tests que fallaron o dieron error (código {code})."
+}

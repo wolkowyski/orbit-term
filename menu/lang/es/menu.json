@@ -1,0 +1,6 @@
+{
+  "matches": "{count} resultado(s). Enter elige el marcado.",
+  "no_matches": "Ninguna opción tiene «{query}». Esc borra la búsqueda.",
+  "help_bar": "↑↓ moverse  Enter elegir  Esc volver  Escribe para buscar  F1 ayuda",
+  "help_bar_no_search": "↑↓ moverse  Enter elegir  Esc volver  F1 ayuda"
+}

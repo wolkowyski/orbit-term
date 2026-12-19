@@ -1,0 +1,6 @@
+{
+  "read_failed": "No pude leer {path}: {error}",
+  "no_list": "el archivo no tiene una lista de proyectos",
+  "damaged_moved": "El archivo de proyectos estaba dañado ({error}). Lo guardé aparte en la carpeta backups ({name}) y empiezo de cero.",
+  "damaged": "El archivo de proyectos está dañado ({error}) y no pude apartarlo."
+}

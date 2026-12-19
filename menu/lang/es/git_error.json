@@ -1,0 +1,10 @@
+{
+  "no_commits_branch": "Todavía no hay commits en esta rama.",
+  "no_commit": "No encuentro ese commit.",
+  "not_repository": "Aquí no hay un repositorio de Git.",
+  "nothing_to_commit": "No hay cambios que guardar.",
+  "already_exists": "Ya existe.",
+  "bad_branch_name": "Ese nombre de rama no es válido.",
+  "bad_name": "Ese nombre no es válido.",
+  "permission": "No tienes permiso para hacerlo."
+}

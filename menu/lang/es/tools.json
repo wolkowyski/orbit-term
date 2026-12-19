@@ -1,0 +1,23 @@
+{
+  "title": "Herramientas",
+  "intro": "Pruebas automáticas del propio {app}: comprueban que todo sigue funcionando.",
+  "run_all": "Correr todos los tests",
+  "run_group": "Correr un grupo de tests",
+  "run_failed": "Repetir solo los que fallaron",
+  "terminal_command": "Cómo correrlos desde la terminal",
+  "failed_count": "{count} fallaron la última vez",
+  "no_failures_short": "(no hay fallos guardados)",
+  "no_failures": "No hay fallos guardados: la última vez pasaron todos (o todavía no se corrieron).",
+  "groups_title": "Grupos de tests",
+  "groups_hint": "Elige qué parte del menú quieres comprobar.",
+  "running_all": "Corriendo todos los tests...",
+  "running_group": "Corriendo los tests de: {name}...",
+  "running_failed": "Repitiendo los {count} tests que fallaron...",
+  "wait": "Cada punto verde es una prueba que pasó; una F o una E roja, una que falló.",
+  "results_title": "Resultado de los tests",
+  "runner_missing": "No encuentro el programa de los tests: {path}",
+  "could_not_start": "No se pudieron empezar los tests: {error}",
+  "stopped": "Los tests se detuvieron antes de terminar.",
+  "no_report": "Los tests terminaron, pero no dejaron su resultado. Prueba otra vez desde la terminal para ver qué pasó.",
+  "terminal_help": "Desde la carpeta de {app}, en una terminal:\n\n   python tools/tests/run_tests.py                 corre todos los tests\n   python tools/tests/run_tests.py --list          muestra los grupos\n   python tools/tests/run_tests.py --group git     corre solo un grupo\n   python tools/tests/run_tests.py --failed        repite los que fallaron la última vez\n\nTambién funciona: python -m unittest discover -s tools/tests -t tools/tests"
+}
