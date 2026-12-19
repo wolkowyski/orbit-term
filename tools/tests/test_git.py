@@ -124,8 +124,7 @@ class HistoryTests(GitTestCase):
         self.second = self.repo.commit("a.txt", "dos\n", "segundo")
 
     def test_history_view(self):
-        said = self.act(history.show_history, assert_on_screen("segundo"), esc())
-        self.assertIn("primero", said)
+        self.act(history.show_history, assert_on_screen("segundo"), assert_on_screen("primero"), esc())
 
     def test_show_commit(self):
         said = self.act(history.show_commit, assert_on_screen("(el 1 es el más reciente)"), char("2"), enter(),

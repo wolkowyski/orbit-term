@@ -12,9 +12,34 @@ from menu.ui.menu_screen import item
 
 
 def show_history():
+    """The history as a picture (rails and a timeline) on a full screen; as a list of lines otherwise."""
     if not repo.has_commits():
         ui.say(style.red(t("git.no_commits_branch")))
         return
+    if not ui.current().full_screen:
+        _plain_history()
+        return
+    from menu.git import history_screen
+    selected = 0
+    while True:
+        commits = history_screen.load()
+        screen = history_screen.HistoryScreen(commits, repo.current_branch(), selected)
+        result = ui.current().run(screen)
+        if result is None:
+            return
+        action, commit = result
+        selected = screen.selected
+        ui.clear()
+        if action == "show":
+            ui.view(colored_lines("show", "--stat", "--patch", "--format=Commit %h - %ad%n%an%n%n%s%n%n%b",
+                                  C.GIT_DATE, commit))
+        elif action == "revert":
+            revert_to_commit(commit)
+            ui.pause_if_unseen()
+        ui.clear()
+
+
+def _plain_history():
     raw = run("log", "--all", "--format=%H%x09%h%x09%D%x09%s", f"-{C.COMMIT_LIMIT}").lines
     own = set(run("rev-list", "HEAD").words)
     current = repo.current_branch()
@@ -35,11 +60,15 @@ def show_commit():
         ui.view(colored_lines("show", "--stat", "--format=Commit %h - %ad%n%s%n", C.GIT_DATE, commit))
 
 
-def revert_to_commit():
-    """Leaves the project as it was in an older commit, WITHOUT deleting the history."""
+def revert_to_commit(target=None):
+    """Leaves the project as it was in an older commit, WITHOUT deleting the history. Without `target`, the
+    commit is chosen from a list."""
     if not repo.require_clean():
         return
-    target = choose_commit(t("git.pick_commit_to_return"), branch_only=True)
+    if target is not None and target not in repo.branch_own_commits():
+        ui.say(style.yellow(t("history.not_this_branch")))
+        return
+    target = target or choose_commit(t("git.pick_commit_to_return"), branch_only=True)
     if not target:
         return
     summary = run("log", "-1", "--format=%h %s", target).out

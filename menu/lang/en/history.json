@@ -1,0 +1,13 @@
+{
+  "title": "History",
+  "branch": "current branch: {name}",
+  "weekdays": "mon tue wed thu fri sat sun",
+  "today": "today",
+  "unpushed": "↑ not uploaded",
+  "see_changes": "See the changes",
+  "go_back_here": "Go back here",
+  "more_files": "and {n} more file(s)",
+  "no_files": "It changed no files.",
+  "keys": "↑↓ commit  Enter see changes  V go back here  Esc leave",
+  "not_this_branch": "That commit is not in this branch. To go back to it, first switch to its branch (option 15)."
+}

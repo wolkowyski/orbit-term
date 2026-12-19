@@ -13,7 +13,7 @@ GROUPS = [
     ("scroll", "tests.group_scroll", ["test_scroll"]),
     ("raton", "tests.group_mouse", ["test_mouse"]),
     ("pantallas", "tests.group_screens", ["test_screens"]),
-    ("git", "tests.group_git", ["test_git"]),
+    ("git", "tests.group_git", ["test_git", "test_history"]),
     ("navegacion", "tests.group_navigation", ["test_navigation"]),
     ("atajos", "tests.group_shortcuts", ["test_shortcuts"]),
     ("textos", "tests.group_texts", ["test_texts"]),
