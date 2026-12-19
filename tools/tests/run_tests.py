@@ -26,55 +26,84 @@ from menu.tools import test_report as R  # noqa: E402
 FAILURES_FILE = R.failures_file()
 
 
+EVENT_PREFIX = "@orbit "   # with --events, one line per event for Orbit's live screen (see menu/tools/live_tests.py)
+
+
+def emit(stream, kind, **data):
+    stream.write(EVENT_PREFIX + json.dumps({"kind": kind, **data}, ensure_ascii=False) + "\n")
+    stream.flush()
+
+
+def where(test, tb):
+    """(file, line) of the deepest frame of the traceback that is in the test's own file."""
+    module = sys.modules.get(type(test).__module__)
+    own = Path(getattr(module, "__file__", "") or "").resolve()
+    found = ("", 0)
+    for frame in traceback.extract_tb(tb):
+        if Path(frame.filename).resolve() == own:
+            found = (str(Path(frame.filename).resolve().relative_to(ROOT)) if own.is_relative_to(ROOT)
+                     else frame.filename, frame.lineno)
+    return found
+
+
 class Collector(unittest.TestResult):
     """Remembers every result and prints one character per test, like unittest: . passed, F failed,
-    E error, s skipped, x known failure."""
+    E error, s skipped, x known failure. With `events`, it writes an «@orbit» line per result instead."""
 
-    def __init__(self, stream):
+    def __init__(self, stream, events=False):
         super().__init__()
         self.stream = stream
+        self.events = events
         self.items = []
         self.passed = 0
 
-    def _mark(self, char):
-        self.stream.write(char)
-        self.stream.flush()
+    def _mark(self, char, test=None, outcome="ok", item=None):
+        if not self.events:
+            self.stream.write(char)
+            self.stream.flush()
+            return
+        data = {"id": test.id(), "group": R.group_of(test.id()), "outcome": outcome,
+                "description": R.describe(test.id())}
+        if item:
+            data.update(reason=item["reason"], file=item["file"], line=item["line"])
+        emit(self.stream, "result", **data)
 
     def _add(self, test, kind, error):
         exception_type, value, tb = error
         detail = "".join(traceback.format_exception(exception_type, value, tb))
         test_id = test.id()
+        file, line = where(test, tb)
         self.items.append({
             "id": test_id, "group": R.group_of(test_id), "description": R.describe(test_id), "kind": kind,
             "reason": R.reason(kind, exception_type.__name__, str(value)), "detail": detail,
+            "file": file, "line": line,
         })
+        return self.items[-1]
 
     def addSuccess(self, test):
         super().addSuccess(test)
         self.passed += 1
-        self._mark(".")
+        self._mark(".", test)
 
     def addFailure(self, test, err):
         super().addFailure(test, err)
-        self._add(test, "failure", err)
-        self._mark("F")
+        self._mark("F", test, "fail", self._add(test, "failure", err))
 
     def addError(self, test, err):
         super().addError(test, err)
-        self._add(test, "error", err)
-        self._mark("E")
+        self._mark("E", test, "error", self._add(test, "error", err))
 
     def addSkip(self, test, reason):
         super().addSkip(test, reason)
-        self._mark("s")
+        self._mark("s", test, "skip")
 
     def addExpectedFailure(self, test, err):
         super().addExpectedFailure(test, err)
-        self._mark("x")
+        self._mark("x", test)
 
     def addUnexpectedSuccess(self, test):
         super().addUnexpectedSuccess(test)
-        self._mark("u")
+        self._mark("u", test, "fail")
 
 
 def collect(start, groups, ids):
@@ -97,11 +126,29 @@ def collect(start, groups, ids):
     return selected
 
 
-def run(start=HERE, groups=(), ids=(), stream=None, json_path=None):
+def plan(suite):
+    """How many tests each group has, in the order of the groups."""
+    counts = {}
+
+    def walk(item):
+        for test in item:
+            if isinstance(test, unittest.TestSuite):
+                walk(test)
+            else:
+                group = R.group_of(test.id())
+                counts[group] = counts.get(group, 0) + 1
+    walk(suite)
+    order = [key for key, _, _ in R.GROUPS] + sorted(set(counts) - {key for key, _, _ in R.GROUPS})
+    return [{"key": key, "name": R.group_name(key), "count": counts[key]} for key in order if key in counts]
+
+
+def run(start=HERE, groups=(), ids=(), stream=None, json_path=None, events=False):
     stream = stream or sys.stdout
     import support  # noqa: F401  (switches the tests to a temporary home)
     suite = collect(start, groups, ids)
-    result = Collector(stream)
+    result = Collector(stream, events)
+    if events:
+        emit(stream, "plan", groups=plan(suite))
     began = time.monotonic()
     real_stdout = sys.stdout
     sys.stdout = io.StringIO()  # a test printing something must not mix with the progress characters
@@ -109,7 +156,10 @@ def run(start=HERE, groups=(), ids=(), stream=None, json_path=None):
         suite.run(result)
     finally:
         sys.stdout = real_stdout
-    stream.write("\n")
+    if events:
+        emit(stream, "done", seconds=time.monotonic() - began)
+    else:
+        stream.write("\n")
     report = {
         "total": result.testsRun, "failed": result.items, "skipped": len(result.skipped),
         "expected": len(result.expectedFailures), "seconds": time.monotonic() - began,
@@ -131,6 +181,7 @@ def main(argv=None):
     parser.add_argument("--start-dir", default=str(HERE), help=t("tests.cli_start_dir"))
     parser.add_argument("--json", dest="json_path", help=t("tests.cli_json"))
     parser.add_argument("--no-color", action="store_true", help=t("tests.cli_no_color"))
+    parser.add_argument("--events", action="store_true", help=t("tests.cli_events"))
     args = parser.parse_args(argv)
     style.set_enabled(sys.stdout.isatty() and not args.no_color)
     if args.list:
@@ -148,8 +199,9 @@ def main(argv=None):
             print(t("tests.no_saved_failures"))
             return 0
     colors = sys.stdout.isatty() and not args.no_color
-    print(t("tests.running"))
-    report = run(Path(args.start_dir), args.group, ids, json_path=args.json_path)
+    if not args.events:
+        print(t("tests.running"))
+    report = run(Path(args.start_dir), args.group, ids, json_path=args.json_path, events=args.events)
     style.set_enabled(colors)  # the tests switch colors on and off while they run
     if not args.json_path:
         for line in R.summary_lines(report):

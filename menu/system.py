@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 from menu import ui
 from menu.i18n import t
@@ -20,6 +21,23 @@ def open_with_default_program(path):
         raise OSError(opener)
     subprocess.Popen([opener, str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL)
+
+
+LINE_EDITORS = ("code", "code-insiders", "codium", "cursor")   # editors that open a file at a line with -g
+
+
+def open_at_line(path, line, editor=None):
+    """Opens a file in the editor, at `line` when the editor knows how (VS Code and the like); without an
+    editor, with the system's program. Raises OSError if nothing could open it."""
+    found = shutil.which(editor) if editor else None
+    if found and Path(editor).stem.lower() in LINE_EDITORS and line:
+        subprocess.Popen([found, "-g", f"{path}:{line}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    elif found:
+        subprocess.Popen([found, str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    else:
+        open_with_default_program(path)
 
 
 def open_in_explorer(folder):

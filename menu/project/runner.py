@@ -15,6 +15,8 @@ from menu.core import project as P
 from menu.core import test_results
 from menu.i18n import t
 from menu.project import venvs
+from menu.system import open_at_line
+from menu.tools import live_tests
 from menu.ui import style
 from menu.ui.session import stop_process
 
@@ -251,7 +253,10 @@ def discover_arguments(base, tests):
     return ["unittest", "discover", "-s", tests.as_posix(), "-t", top]
 
 
-def run_project_tests():
+LIVE_HELPER = Path(__file__).resolve().parent / "live" / "unittest_live.py"
+
+
+def run_project_tests(only=None):
     tests = P.current.tests_folder
     if not (P.folder() / tests).is_dir():
         ui.say(style.red(t("run.no_tests_folder", path=P.folder() / tests)))
@@ -261,24 +266,50 @@ def run_project_tests():
     if not environment:
         return
     name, binding, python = environment
-    # Test tools change their format (and drop colors) when the output is not a terminal; this makes the
-    # process believe it is in one, so unittest runs exactly as always.
-    arguments = discover_arguments(P.folder(), tests)
-    script = ("import sys, unittest; "
-              "sys.stdout.isatty = lambda: True; sys.stderr.isatty = lambda: True; "
-              f"sys.argv = {arguments!r}; unittest.main(module=None)")
-    code = run_with_button([str(python), "-c", script], binding, hidden=QT_OFFSCREEN_WARNINGS, tests=True,
-                           shown_as="python -m " + " ".join(arguments),
-                           header=[style.cyan(t("run.running_tests", env=name)), ""])
-    if code is not None and code != 5:
-        test_results.remember(P.current.folder_text, code == 0)
-    if code == 0:
-        ui.say("")
-        ui.say(style.green(t("run.tests_passed")))
-    elif code == 5:  # unittest found no tests
-        ui.say("")
-        ui.say(style.yellow(t("run.no_tests_found")))
-    elif code is not None:
-        ui.say("")
-        ui.say(style.red(t("run.tests_failed", code=code)))
-    ui.pause()
+    while True:
+        start, top = discover_arguments(P.folder(), tests)[3::2]
+        command = [str(python), str(LIVE_HELPER), start, top] + ([only] if only else [])
+        try:
+            process = subprocess.Popen(command, cwd=P.folder(), env=_environment(binding, True),
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        except OSError as error:
+            ui.say(style.red(t("run.could_not_run", error=error)))
+            ui.pause()
+            return
+        title = t("live.title_project", name=P.current.name) if not only else t("live.title_one")
+        try:
+            (action, value), run = live_tests.watch(process, title, open_failure=_open_failure)
+            process.wait()
+        except KeyboardInterrupt:
+            stop_process(process)
+            ui.say(style.yellow(t("run.interrupted")))
+            ui.pause()
+            return
+        if action == "back" and value:
+            ui.say(style.gray(t("run.stopped_from_menu")))
+            ui.pause()
+            return
+        code = process.returncode
+        if code is not None and code != 5 and not only:
+            test_results.remember(P.current.folder_text, code == 0)
+        if action == "rerun":
+            only = value
+            continue
+        if action == "details":
+            ui.clear()
+            ui.view([color_test_output(line) for line in run.output
+                     if not any(warning in line for warning in QT_OFFSCREEN_WARNINGS)],
+                    header=[style.title(title), style.gray(t("run.running_tests", env=name)), ""])
+        elif code == 5:
+            ui.say(style.yellow(t("run.no_tests_found")))
+            ui.pause()
+        return
+
+
+def _open_failure(failure):
+    """Opens the file of a failing test in the project's editor, at its line when the editor can."""
+    try:
+        open_at_line(P.folder() / failure["file"], failure.get("line"), P.current.editor)
+    except OSError as error:
+        return t("live.open_failed", error=error)
+    return t("live.opened", file=failure["file"])

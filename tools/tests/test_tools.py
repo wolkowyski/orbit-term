@@ -134,12 +134,15 @@ class ToolsMenuTests(UITestCase):
         os.environ["ORBIT_MENU_CONFIG"] = str(self.folder / "datos" / "proyectos.json")
         self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", old_config)
 
-    def stand_in(self, report):
+    def stand_in(self, report, events=()):
+        """A test program that writes the given events (and its report) at once."""
         script = self.folder / "falso_runner.py"
+        lines = [f"@orbit {json.dumps(e, ensure_ascii=False)}" for e in events]
         script.write_text(textwrap.dedent(f'''
             import json, sys
             arguments = sys.argv[1:]
-            print("..F")
+            for line in {lines!r}:
+                print(line)
             with open(arguments[arguments.index("--json") + 1], "w", encoding="utf-8") as f:
                 json.dump({report!r}, f)
             with open(r"{self.folder / 'argumentos.txt'}", "w", encoding="utf-8") as f:
@@ -150,24 +153,56 @@ class ToolsMenuTests(UITestCase):
     def arguments(self):
         return (self.folder / "argumentos.txt").read_text(encoding="utf-8").split()
 
-    def test_run_all_shows_the_results_screen(self):
-        failed = [{"id": "test_git.X.test_y", "group": "git", "description": "Borrar una rama",
-                   "kind": "failure", "reason": "En la pantalla no apareció «Hecho».", "detail": "Traceback..."}]
-        self.stand_in({"total": 3, "failed": failed, "skipped": 0, "expected": 0, "seconds": 0.5})
-        session = self.install(wait_for("Resultado de los tests"), assert_on_screen("Fallaron 1 de 3"),
-                               assert_on_screen("Menú de Git: Borrar una rama"),
+    FAILED = [{"id": "test_git.X.test_y", "group": "git", "description": "Borrar una rama", "kind": "failure",
+               "reason": "En la pantalla no apareció «Hecho».", "detail": "Traceback...",
+               "file": "tools/tests/test_git.py", "line": 142}]
+    EVENTS = [{"kind": "plan", "groups": [{"key": "git", "name": "Menú de Git", "count": 3}]},
+              {"kind": "result", "id": "test_git.X.test_a", "group": "git", "outcome": "ok", "description": "a"},
+              {"kind": "result", "id": "test_git.X.test_b", "group": "git", "outcome": "ok", "description": "b"},
+              {"kind": "result", "id": "test_git.X.test_y", "group": "git", "outcome": "fail",
+               "description": "Borrar una rama", "reason": "En la pantalla no apareció «Hecho».",
+               "file": "tools/tests/test_git.py", "line": 142},
+              {"kind": "done", "seconds": 0.5}]
+
+    def test_run_all_shows_the_tests_live_and_then_the_results(self):
+        self.stand_in({"total": 3, "failed": self.FAILED, "skipped": 0, "expected": 0, "seconds": 0.5}, self.EVENTS)
+        session = self.install(wait_for("Ver detalle"), assert_on_screen("✘ Menú de Git"),
+                               assert_on_screen("●●●"), assert_on_screen("2/3"),
+                               assert_on_screen("✘ Menú de Git · Borrar una rama"),
+                               assert_on_screen("tools/tests/test_git.py:142"), on_text("Ver detalle"),
+                               wait_for("Resultado de los tests"), assert_on_screen("Fallaron 1 de 3"),
                                assert_on_screen("Por qué: En la pantalla no apareció «Hecho»."),
                                on_text("Volver al menú"))
         tests_menu.run_all()
         self.assertEqual(self.terminal.log, [])  # the menu's terminal was never stopped or restarted
         self.assertNotIn("--group", self.arguments())
+        self.assertIn("--events", self.arguments())
         said = "\n".join(strip_ansi(line.text) for line in session.transcript.lines)
         self.assertIn("Fallaron 1 de 3", said)
 
+    def test_run_only_the_failing_test_again(self):
+        self.stand_in({"total": 3, "failed": self.FAILED, "skipped": 0, "expected": 0, "seconds": 0.5}, self.EVENTS)
+        self.install(wait_for("Repetir solo este"), on_text("Repetir solo este"), wait_for("Repitiendo un test"),
+                     wait_for("Volver al menú"), on_text("Volver al menú"))
+        tests_menu.run_all()
+        self.assertEqual(self.arguments()[:2], ["--ids", "test_git.X.test_y"])
+
+    def test_open_the_failing_test_in_the_editor(self):
+        from unittest import mock
+        self.stand_in({"total": 3, "failed": self.FAILED, "skipped": 0, "expected": 0, "seconds": 0.5}, self.EVENTS)
+        with mock.patch.object(tests_menu, "open_at_line") as opener:
+            self.install(wait_for("Abrir en el editor"), on_text("Abrir en el editor"),
+                         assert_on_screen("Abrí tools/tests/test_git.py"), on_text("Volver al menú"))
+            tests_menu.run_all()
+        path, line, editor = opener.call_args[0]
+        self.assertEqual((Path(path).name, line), ("test_git.py", 142))
+
     def test_run_one_group(self):
-        self.stand_in({"total": 1, "failed": [], "skipped": 0, "expected": 0, "seconds": 0.1})
+        events = [{"kind": "plan", "groups": [{"key": "git", "name": "Menú de Git", "count": 1}]},
+                  {"kind": "result", "id": "test_git.X.test_a", "group": "git", "outcome": "ok", "description": "a"}]
+        self.stand_in({"total": 1, "failed": [], "skipped": 0, "expected": 0, "seconds": 0.1}, events)
         self.install(assert_on_screen("Grupos de tests"), on_text("Menú de Git"),
-                     wait_for("Pasó la única prueba"), on_text("Volver al menú"),
+                     wait_for("Pasó el único test"), on_text("Volver al menú"),
                      assert_on_screen("Grupos de tests"), esc())
         tests_menu.run_group()
         self.assertEqual(self.arguments()[:2], ["--group", "git"])
@@ -181,7 +216,7 @@ class ToolsMenuTests(UITestCase):
     def test_repeat_failed_passes_the_saved_list(self):
         R.save_last_failures(["test_git.X.test_y"])
         self.stand_in({"total": 1, "failed": [], "skipped": 0, "expected": 0, "seconds": 0.1})
-        self.install(wait_for("Pasó la única prueba"), on_text("Volver al menú"))
+        self.install(wait_for("Volver al menú"), on_text("Volver al menú"))
         tests_menu.run_failed()
         self.assertIn("--failed", self.arguments())
 
@@ -189,11 +224,11 @@ class ToolsMenuTests(UITestCase):
         script = self.folder / "sin_reporte.py"
         script.write_text("print('nada')\n", encoding="utf-8")
         tests_menu.RUNNER = script
-        session = self.install(wait_for("no dejaron su resultado"), enter())
+        session = self.install(wait_for("Ver detalle"), on_text("Ver detalle"), wait_for("no dejaron su resultado"),
+                               enter())
         tests_menu.run_all()
         said = "\n".join(strip_ansi(line.text) for line in session.transcript.lines)
         self.assertIn("no dejaron su resultado", said)
-
 
 if __name__ == "__main__":
     unittest.main()

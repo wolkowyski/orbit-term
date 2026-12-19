@@ -9,7 +9,8 @@ from pathlib import Path
 
 from menu import actions, constants as C, ui
 from menu.i18n import t
-from menu.project.runner import color_test_output
+from menu.system import open_at_line
+from menu.tools import live_tests
 from menu.tools import test_report as R
 from menu.ui import style
 from menu.ui.menu_screen import item
@@ -19,42 +20,59 @@ AREA = "tools.title"
 
 
 def run_tests(arguments, title):
-    """Runs the test program with `arguments` and shows the results screen."""
-    ui.clear()
-    if not RUNNER.is_file():
-        ui.say(style.red(t("tools.runner_missing", path=RUNNER)))
-        ui.pause()
+    """Runs the test program with `arguments`, live: a row of dots per group, the failure in view, and the
+    results screen when asked."""
+    while True:
+        ui.clear()
+        if not RUNNER.is_file():
+            ui.say(style.red(t("tools.runner_missing", path=RUNNER)))
+            ui.pause()
+            return
+        with tempfile.TemporaryDirectory(prefix="orbit_tests_") as folder:
+            report_path = Path(folder) / "report.json"
+            command = [sys.executable, str(RUNNER), *arguments, "--events", "--json", str(report_path),
+                       "--no-color"]
+            try:
+                process = subprocess.Popen(command, cwd=C.MENU_ROOT, stdin=subprocess.DEVNULL,
+                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            except OSError as error:
+                ui.say(style.red(t("tools.could_not_start", error=error)))
+                ui.pause()
+                return
+            try:
+                (action, value), _ = live_tests.watch(process, title, open_failure=_open_failure)
+                process.wait()
+            except KeyboardInterrupt:
+                from menu.ui.session import stop_process
+                stop_process(process)
+                action, value = "back", True
+            if action == "back" and value:
+                ui.say(style.yellow(t("tools.stopped")))
+                ui.pause()
+                return
+            if action == "rerun":
+                arguments, title = ["--ids", value], t("tools.running_one")
+                continue
+            if action != "details":
+                return
+            try:
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                ui.say(style.red(t("tools.no_report")))
+                ui.pause()
+                return
+        ui.clear()
+        ui.view(R.summary_lines(report), header=[style.title(t("tools.results_title")), style.gray(title)])
         return
-    with tempfile.TemporaryDirectory(prefix="orbit_tests_") as folder:
-        report_path = Path(folder) / "report.json"
-        command = [sys.executable, str(RUNNER), *arguments, "--json", str(report_path), "--no-color"]
-        try:
-            process = subprocess.Popen(command, cwd=C.MENU_ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT)
-        except OSError as error:
-            ui.say(style.red(t("tools.could_not_start", error=error)))
-            ui.pause()
-            return
-        try:
-            closed = ui.watch_process(process, header=[style.cyan(title), style.gray(t("tools.wait")), ""],
-                                      colorize=color_test_output, close_when_done=True)
-            process.wait()
-        except KeyboardInterrupt:
-            from menu.ui.session import stop_process
-            stop_process(process)
-            closed = True
-        if closed:
-            ui.say(style.yellow(t("tools.stopped")))
-            ui.pause()
-            return
-        try:
-            report = json.loads(report_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            ui.say(style.red(t("tools.no_report")))
-            ui.pause()
-            return
-    ui.clear()
-    ui.view(R.summary_lines(report), header=[style.title(t("tools.results_title")), style.gray(title)])
+
+
+def _open_failure(failure):
+    """Opens the file of a failing test of Orbit (in VS Code at its line, if it is installed)."""
+    try:
+        open_at_line(C.MENU_ROOT / failure["file"], failure.get("line"), "code")
+    except OSError as error:
+        return t("live.open_failed", error=error)
+    return t("live.opened", file=failure["file"])
 
 
 def run_all():

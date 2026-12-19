@@ -19,7 +19,7 @@ GROUPS = [
     ("textos", "tests.group_texts", ["test_texts"]),
     ("proyectos", "tests.group_projects", ["test_projects"]),
     ("terminal", "tests.group_terminal", ["test_terminal"]),
-    ("herramientas", "tests.group_tools", ["test_tools"]),
+    ("herramientas", "tests.group_tools", ["test_tools", "test_live"]),
     ("errores", "tests.group_bugs", ["test_bugs", "test_review"]),
     ("papelera", "tests.group_trash", ["test_trash"]),
     ("apariencia", "tests.group_looks", ["test_looks"]),

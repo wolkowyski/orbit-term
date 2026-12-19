@@ -47,6 +47,7 @@
   "cli_start_dir": "folder where to look for the tests",
   "cli_json": "saves the result in this file",
   "cli_no_color": "no colors",
+  "cli_events": "writes one line per result for Orbit's live screen",
   "cli_unknown_group": "I don't know these groups: {names}. Use --list to see the names.",
   "descriptions": {
     "test_bugs.GitErrorsTests.test_choose_commit_without_commits_offers_no_list": "In a repository without commits no fake list of commits is offered",
