@@ -1,9 +1,9 @@
 """Orbit's logo, drawn once as a list of shapes: it becomes the README's SVG pictures and the version in
 terminal blocks that the opening animation shows (menu/assets/logo.json). Needs Pillow. From the menu's folder:
 
-    python tools/brand/logo.py a        writes docs/img/logo-*.svg and menu/assets/logo.json
+    python tools/brand/logo.py        writes docs/img/logo-*.svg and menu/assets/logo.json
 
-The letter picks the drawing: a (thick ring), b (orbit with a gap and >_) or c (ring in motion)."""
+A letter after it picks another drawing: a (thick ring) or b (orbit with a gap and >_); c, the ring in motion, is the one in use."""
 import json, math, sys
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw
@@ -185,7 +185,7 @@ def terminal_art(key, rows):
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2]
-    key = sys.argv[1] if len(sys.argv) > 1 else "a"
+    key = sys.argv[1] if len(sys.argv) > 1 else "c"
     (root / "docs" / "img" / "logo-oscuro.svg").write_text(svg(key, ROLES_HEX), encoding="utf-8")
     (root / "docs" / "img" / "logo-claro.svg").write_text(svg(key, LIGHT_HEX), encoding="utf-8")
     cells = terminal_art(key, 8)
