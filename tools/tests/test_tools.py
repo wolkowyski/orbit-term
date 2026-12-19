@@ -192,7 +192,8 @@ class ToolsMenuTests(UITestCase):
         self.stand_in({"total": 3, "failed": self.FAILED, "skipped": 0, "expected": 0, "seconds": 0.5}, self.EVENTS)
         with mock.patch.object(tests_menu, "open_at_line") as opener:
             self.install(wait_for("Abrir en el editor"), on_text("Abrir en el editor"),
-                         assert_on_screen("Abrí tools/tests/test_git.py"), on_text("Volver al menú"))
+                         assert_on_screen("Abrí tools/tests/test_git.py"), wait_for("Volver al menú"),
+                         on_text("Volver al menú"))
             tests_menu.run_all()
         path, line, editor = opener.call_args[0]
         self.assertEqual((Path(path).name, line), ("test_git.py", 142))
