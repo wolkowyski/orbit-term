@@ -22,6 +22,7 @@ GROUPS = [
     ("herramientas", "tests.group_tools", ["test_tools", "test_live"]),
     ("errores", "tests.group_bugs", ["test_bugs", "test_review"]),
     ("papelera", "tests.group_trash", ["test_trash"]),
+    ("github", "tests.group_github", ["test_sync"]),
     ("apariencia", "tests.group_looks", ["test_looks"]),
 ]
 

@@ -108,29 +108,36 @@ def merge_branch():
     if not ui.confirm("\n" + t("git.merge_question", source=source, target=target)):
         ui.say(t("common.cancelled"))
         return
+    merge_into_current(source, target)
+
+
+def merge_into_current(source, target):
+    """Merges `source` (a branch, or one on GitHub such as origin/main) into the current branch, with the
+    conflicts resolved step by step. True if it ended merged."""
     if not repo.ensure_identity():
-        return
+        return False
     result = run("merge", "-m", t("git.merge_message", source=source), source)
     if result.ok:
         ui.say(result.out)
         ui.say("")
         ui.say(style.green(t("git.merge_done", source=source, target=target)))
-        return
+        return True
     if not run("diff", "--name-only", "--diff-filter=U").out:
         run("merge", "--abort")
         ui.say(style.red(t("git.merge_failed")))
         ui.say(result.error)
-        return
+        return False
     if resolve_conflicts(target, source):
         commit = run("commit", "-m", t("git.merge_message_resolved", source=source))
         if commit.ok:
             ui.say("")
             ui.say(style.green(t("git.merge_done", source=source, target=target)))
-            return
+            return True
         ui.say(style.red(t("git.merge_commit_failed")))
         ui.say(commit.error)
     run("merge", "--abort")
     ui.say(style.red(t("git.merge_cancelled")))
+    return False
 
 
 def delete_branch():

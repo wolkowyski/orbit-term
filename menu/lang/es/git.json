@@ -7,6 +7,7 @@
   "section_history": "Historial",
   "section_branches": "Ramas",
   "section_maintenance": "Mantenimiento",
+  "section_github": "GitHub",
   "option_commit": "Hacer commit",
   "option_tag": "Taggear una versión",
   "option_zip": "Crear zip de una versión",
@@ -26,6 +27,9 @@
   "option_delete_branch": "Borrar una rama",
   "option_delete_repo": "Borrar el repositorio",
   "option_trash": "Papelera: recuperar lo borrado",
+  "option_upload": "Subir mis commits a GitHub",
+  "option_download": "Traer lo nuevo de GitHub",
+  "option_connection": "Conectar con GitHub",
 
   "not_installed": "No encuentro Git en este equipo (no está en el PATH).",
   "install_hint": "Instálalo desde https://git-scm.com y vuelve a abrir este menú.",

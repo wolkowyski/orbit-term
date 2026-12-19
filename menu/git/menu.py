@@ -4,7 +4,7 @@ import shutil
 
 from menu import actions, ui
 from menu.core import project as P
-from menu.git import branches, changes, history, rename, repo, trash_menu, versions
+from menu.git import branches, changes, history, rename, repo, sync, trash_menu, versions
 from menu.i18n import t
 from menu.ui import style
 from menu.ui.menu_screen import item, section
@@ -12,7 +12,7 @@ from menu.ui.menu_screen import item, section
 AREA = "git.menu_name"
 SECTIONS = {  # the section that starts at each number
     "1": "git.section_versions", "4": "git.section_changes", "7": "git.section_history",
-    "13": "git.section_branches", "18": "git.section_maintenance",
+    "13": "git.section_branches", "18": "git.section_maintenance", "20": "git.section_github",
 }
 OPTIONS = [  # (number, action id, text key, function, dangerous)
     ("1", "git:commit", "git.option_commit", versions.make_commit, False),
@@ -34,6 +34,9 @@ OPTIONS = [  # (number, action id, text key, function, dangerous)
     ("17", "git:delete_branch", "git.option_delete_branch", branches.delete_branch, True),
     ("18", "git:delete_repo", "git.option_delete_repo", branches.delete_repository, True),
     ("19", "git:trash", "git.option_trash", trash_menu.trash_menu, False),
+    ("20", "git:upload", "git.option_upload", sync.upload, False),
+    ("21", "git:download", "git.option_download", sync.download, False),
+    ("22", "git:connection", "git.option_connection", sync.connection, False),
 ]
 
 

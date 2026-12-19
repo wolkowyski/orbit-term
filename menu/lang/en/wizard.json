@@ -6,6 +6,7 @@
   "new_intro": "Let's add a new project.",
   "new_question": "What's it called?",
   "exit": "Exit",
+  "from_github": "Bring from GitHub",
   "name_field": "Project name",
   "saved_as": "Saved as: «{name}»",
   "folder_question": "Which folder is the project in?",

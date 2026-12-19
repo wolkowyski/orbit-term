@@ -29,11 +29,19 @@ def add_project(first):
             intro = [t("wizard.new_intro"), "", t("wizard.new_question")]
         key, name = ui.dialog(name_title, intro,
                               [Button(t("common.continue"), "ok", True),
-                               Button(t("wizard.exit") if first else t("common.cancel"), "cancel")],
+                               Button(t("wizard.exit") if first else t("common.cancel"), "cancel"),
+                               Button(t("wizard.from_github"), "clone")],
                               field=t("wizard.name_field"), value=data.get("name", ""), validate=V.project_name,
-                              esc="cancel")
+                              esc="cancel", rows=(2, 1))
         if key == "cancel":
             return "cancel"
+        if key == "clone":
+            from menu.git import sync
+            cloned = sync.clone(C.MENU_ROOT.parent)
+            if not cloned:
+                return "again"
+            data["name"], data["folder"] = cloned
+            return "cloned"
         data["name"] = name
         return "ok"
 
@@ -102,6 +110,10 @@ def add_project(first):
         result = steps[i]()
         if result == "ok":
             i += 1
+        elif result == "again":
+            continue
+        elif result == "cloned":  # name and folder come from the cloned project
+            i = steps.index(step_releases)
         elif result == "back":
             i -= 1
         else:  # "cancel" exists only on the first screen

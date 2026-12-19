@@ -1,0 +1,266 @@
+"""GitHub (or any other server): connecting the project, uploading its commits and versions, bringing what is
+there, and bringing a whole project the first time (clone). Everything is said in plain words, and Git never
+waits for a password on the menu's screen: if the server asks to sign in, the menu explains how."""
+import os
+import re
+from pathlib import Path
+
+from menu import ui
+from menu.git import repo
+from menu.git.branches import merge_into_current
+from menu.git.runner import run
+from menu.i18n import t
+from menu.ui import style
+from menu.ui.dialogs import Button
+
+REMOTE = "origin"
+# What Git says when the server wants a sign-in (or the address is wrong): then the menu explains instead.
+_SIGN_IN = ("could not read username", "authentication failed", "permission denied", "terminal prompts disabled",
+            "repository not found", "could not read from remote repository", "invalid username or password")
+
+
+def _network_env():
+    return {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+
+
+def remote_run(*args, cwd=None):
+    """Git with the server: it may not ask for a password in the terminal."""
+    return run(*args, cwd=cwd, env=_network_env())
+
+
+def explain_failure(result):
+    """Says why talking to the server failed, in plain words."""
+    error = result.error.lower()
+    if any(sign in error for sign in _SIGN_IN):
+        ui.say(style.red(t("sync.sign_in_needed")))
+        for line in t("sync.sign_in_help").split("\n"):
+            ui.say(style.gray(line))
+    elif "could not resolve host" in error or "unable to access" in error:
+        ui.say(style.red(t("sync.no_connection")))
+    else:
+        ui.say(style.red(t("sync.failed")))
+        ui.say(result.error)
+
+
+def remote_url():
+    return run("remote", "get-url", REMOTE).out
+
+
+def valid_url(value):
+    value = value.strip()
+    if re.match(r"^(https?|ssh|git|file)://\S+$", value) or re.match(r"^[\w.-]+@[\w.-]+:\S+$", value):
+        return value
+    if value and Path(value).expanduser().exists():
+        return str(Path(value).expanduser())
+    raise ValueError(t("sync.url_invalid"))
+
+
+def name_from_url(url):
+    """«https://github.com/ana/mi-app.git» -> «mi-app»."""
+    tail = re.split(r"[/:\\\\]", url.rstrip("/\\\\"))[-1]
+    return tail[:-4] if tail.endswith(".git") else tail
+
+
+def ensure_remote():
+    """True if the project has a server; if not, offers to connect it now."""
+    if remote_url():
+        return True
+    ui.say(style.yellow(t("sync.not_connected")))
+    if not ui.confirm(t("sync.connect_now")):
+        return False
+    return connect()
+
+
+def connect():
+    """Option 22 without a server: asks its address and saves it. True if connected."""
+    key, url = ui.dialog(t("sync.connect_title"), [t("sync.connect_intro"), "", (t("sync.connect_hint"), "gray")],
+                         [Button(t("common.save"), "ok", True), Button(t("common.cancel"), "no")],
+                         field=t("sync.url_field"), validate=valid_url, esc="no")
+    if key != "ok":
+        ui.say(t("common.cancelled"))
+        return False
+    result = run("remote", "add", REMOTE, url)
+    if not result.ok:
+        ui.say(style.red(result.error))
+        return False
+    ui.say(style.green(t("sync.connected", url=url)))
+    return True
+
+
+def connection():
+    """Option 22: connect the project, or see, change or remove its connection."""
+    url = remote_url()
+    if not url:
+        if connect() and ui.confirm(t("sync.upload_now")):
+            upload()
+        return
+    action = ui.choose(t("sync.connected_to", url=url),
+                       [t("sync.change_url"), t("sync.disconnect"), t("common.back")])
+    if action == 0:
+        key, new = ui.dialog(t("sync.connect_title"), [t("sync.change_intro")],
+                             [Button(t("common.save"), "ok", True), Button(t("common.cancel"), "no")],
+                             field=t("sync.url_field"), value=url, validate=valid_url, esc="no")
+        if key == "ok":
+            run("remote", "set-url", REMOTE, new)
+            ui.say(style.green(t("sync.connected", url=new)))
+    elif action == 1:
+        if ui.yes_no(t("sync.disconnect_title"), [t("sync.disconnect_intro", url=url), "",
+                                                    (t("sync.disconnect_safe"), "gray")]):
+            run("remote", "remove", REMOTE)
+            ui.say(style.green(t("sync.disconnected")))
+
+
+def _counts(upstream):
+    counts = run("rev-list", "--left-right", "--count", f"{upstream}...HEAD").words
+    return (int(counts[0]), int(counts[1])) if len(counts) == 2 else (0, 0)
+
+
+def _tags_to_upload():
+    local = set(run("tag", "--list").words)
+    listing = remote_run("ls-remote", "--tags", REMOTE)
+    remote = {line.split("refs/tags/", 1)[1].removesuffix("^{}") for line in listing.lines if "refs/tags/" in line}
+    pushed = set(run("rev-list", "HEAD").words)
+    return sorted(tag for tag in local - remote if run("rev-list", "-1", tag).out in pushed)
+
+
+def upload():
+    """Option 20: uploads the current branch's commits (and its versions) to the server."""
+    if not repo.has_commits():
+        ui.say(style.red(t("git.no_commits_branch")))
+        return
+    if not ensure_remote():
+        return
+    branch = repo.current_branch()
+    fetched = remote_run("fetch", "--quiet", REMOTE)
+    if not fetched.ok:
+        explain_failure(fetched)
+        return
+    upstream = f"{REMOTE}/{branch}"
+    exists = run("rev-parse", "--verify", "--quiet", upstream).ok
+    behind, ahead = _counts(upstream) if exists else (0, len(run("rev-list", "HEAD").words))
+    tags = _tags_to_upload()
+    if repo.has_changes():
+        ui.say(style.yellow(t("sync.unsaved_not_uploaded")))
+    if behind and not ahead:
+        ui.say(style.yellow(t("sync.behind_first", n=behind)))
+        if ui.confirm(t("sync.bring_now")):
+            download()
+        return
+    if not ahead and not tags:
+        ui.say(style.green(t("sync.nothing_to_upload")))
+        return
+    force = False
+    if behind and ahead:
+        warnings = [(t("sync.diverged", behind=behind, ahead=ahead), "yellow"), "",
+                    t("sync.diverged_bring_first"), "", (t("sync.force_warning", behind=behind), "warning")]
+        choice, _ = ui.dialog(t("sync.upload_title"), warnings,
+                              [Button(t("sync.bring_first"), "bring"), Button(t("sync.force"), "force"),
+                               Button(t("common.cancel"), "no")], esc="no")
+        if choice == "bring":
+            download()
+            return
+        if choice != "force" or not ui.confirm_typing(t("sync.force_title"), [(t("sync.force_warning", behind=behind),
+                                                                               "warning")], t("sync.word_force")):
+            ui.say(t("common.cancelled"))
+            return
+        force = True
+    else:
+        listing = run("log", "--oneline", f"{upstream}..HEAD" if exists else "HEAD", "-n", "15").lines
+        lines = [t("sync.will_upload", n=ahead, branch=branch), ""] + [f"   - {line}" for line in listing]
+        if ahead > 15:
+            lines.append(style.gray(t("sync.and_more", n=ahead - 15)))
+        if tags:
+            lines += ["", t("sync.tags_too", names=", ".join(tags))]
+        if not ui.yes_no(t("sync.upload_title"), lines):
+            ui.say(t("common.cancelled"))
+            return
+    args = ["push", "--force-with-lease" if force else "--quiet", REMOTE, branch]
+    if not exists or not run("rev-parse", "--verify", "--quiet", "@{u}").ok:
+        args.insert(1, "--set-upstream")
+    pushed = remote_run(*args)
+    if not pushed.ok:
+        explain_failure(pushed)
+        return
+    if tags:
+        remote_run("push", "--quiet", REMOTE, *[f"refs/tags/{tag}" for tag in tags])
+    ui.say(style.green(t("sync.uploaded", branch=branch, url=remote_url())))
+    if tags:
+        ui.say(style.green(t("sync.tags_uploaded", names=", ".join(tags))))
+
+
+def download():
+    """Option 21: brings what the server has for the current branch."""
+    if not ensure_remote():
+        return
+    branch = repo.current_branch()
+    fetched = remote_run("fetch", "--quiet", "--tags", REMOTE)
+    if not fetched.ok:
+        explain_failure(fetched)
+        return
+    upstream = f"{REMOTE}/{branch}"
+    if not run("rev-parse", "--verify", "--quiet", upstream).ok:
+        ui.say(style.yellow(t("sync.branch_not_there", branch=branch)))
+        return
+    behind, ahead = _counts(upstream)
+    if not behind:
+        ui.say(style.green(t("sync.nothing_to_bring")))
+        return
+    if not repo.require_clean():
+        return
+    incoming = run("log", "--oneline", f"HEAD..{upstream}", "-n", "15").lines
+    ui.say(t("sync.will_bring", n=behind))
+    for line in incoming:
+        ui.say(f"   - {line}")
+    if not ahead:
+        if not ui.confirm(t("sync.bring_question")):
+            ui.say(t("common.cancelled"))
+            return
+        with repo.keep_excluded():
+            result = run("merge", "--ff-only", upstream)
+        if result.ok:
+            ui.say(style.green(t("sync.brought", n=behind)))
+        else:
+            ui.say(style.red(t("sync.failed")))
+            ui.say(result.error)
+        return
+    ui.say("")
+    ui.say(style.yellow(t("sync.both_changed", ahead=ahead)))
+    if not ui.confirm(t("sync.merge_question")):
+        ui.say(t("common.cancelled"))
+        return
+    if merge_into_current(upstream, branch):
+        ui.say(t("sync.merge_then_upload"))
+
+
+def clone(parent):
+    """Brings a whole project from the server into a new folder inside `parent`. Returns (name, folder) or
+    None."""
+    key, url = ui.dialog(t("sync.clone_title"), [t("sync.clone_intro"), "", (t("sync.connect_hint"), "gray")],
+                         [Button(t("common.continue"), "ok", True), Button(t("venv.back"), "back")],
+                         field=t("sync.url_field"), validate=valid_url, esc="back")
+    if key != "ok":
+        return None
+    name = name_from_url(url)
+
+    def free_folder(value):
+        folder = Path(value).expanduser()
+        if not folder.is_dir():
+            raise ValueError(t("validate.folder_missing"))
+        if (folder / name).exists():
+            raise ValueError(t("sync.clone_exists", name=name))
+        return folder
+    key, folder = ui.dialog(t("sync.clone_title"), [t("sync.clone_where", name=name)],
+                            [Button(t("common.continue"), "ok", True), Button(t("venv.back"), "back")],
+                            field=t("wizard.folder_field"), value=str(parent), validate=free_folder, esc="back")
+    if key != "ok":
+        return None
+    ui.clear()
+    ui.say(t("sync.cloning", url=url))
+    result = remote_run("clone", "--quiet", url, str(folder / name), cwd=folder)
+    if not result.ok:
+        explain_failure(result)
+        ui.pause()
+        return None
+    ui.say(style.green(t("sync.cloned", folder=folder / name)))
+    return name, str(folder / name)
+
