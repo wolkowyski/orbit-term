@@ -33,13 +33,14 @@ class LiveRunTests(unittest.TestCase):
         run = L.LiveRun()
         for line in ['@orbit {"kind": "plan", "groups": [{"key": "git", "name": "Menú de Git", "count": 2}]}',
                      "una línea cualquiera",
+                     '..@orbit {"kind": "result", "id": "c", "group": "git", "outcome": "ok"}',
                      '@orbit {"kind": "result", "id": "a", "group": "git", "outcome": "ok"}',
                      '@orbit {"kind": "result", "id": "b", "group": "git", "outcome": "fail", "reason": "x"}',
                      '@orbit {"kind": "done", "seconds": 1.5}']:
             run.feed(line)
-        self.assertEqual((run.total(), run.done(), run.seconds), (2, 2, 1.5))
+        self.assertEqual((run.total(), run.done(), run.seconds), (3, 3, 1.5))
         self.assertEqual([f["id"] for f in run.failures], ["b"])
-        self.assertEqual(run.output, ["una línea cualquiera"])
+        self.assertEqual(run.output, ["una línea cualquiera", ".."])
 
     def test_many_tests_share_dots_and_a_failure_is_never_hidden(self):
         group = L.Group("git", "Git", 100, ["ok"] * 57 + ["fail"] + ["ok"] * 2)
@@ -61,6 +62,7 @@ class ProjectHelperTests(unittest.TestCase):
     def test_a_projects_tests_send_their_plan_results_and_where_they_failed(self):
         result, events = run_helper(self.project.path)
         self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertTrue(all(line.startswith(L.PREFIX) for line in result.stdout.splitlines()))
         plan = next(e for e in events if e["kind"] == "plan")
         self.assertEqual({g["key"]: g["count"] for g in plan["groups"]}, {"test_calc": 2, "test_otro": 1})
         [failure] = [e for e in events if e.get("outcome") == "fail"]
@@ -69,6 +71,13 @@ class ProjectHelperTests(unittest.TestCase):
         self.assertIn("0 != 1", failure["reason"])
         self.assertEqual(events[-1]["kind"], "done")
         self.assertIn("FAILED", result.stderr)  # unittest's own output is still there
+
+    def test_a_tests_package_groups_by_file_too(self):
+        self.project.write("tests/__init__.py", "")
+        result = subprocess.run([sys.executable, str(runner.LIVE_HELPER), "tests", "."], cwd=self.project.path,
+                                capture_output=True, text=True, encoding="utf-8")
+        plan = next(json.loads(line[len(L.PREFIX):]) for line in result.stdout.splitlines() if '"plan"' in line)
+        self.assertEqual(sorted(g["key"] for g in plan["groups"]), ["test_calc", "test_otro"])
 
     def test_one_test_can_run_alone(self):
         result, events = run_helper(self.project.path, "test_calc.Calc.test_suma")

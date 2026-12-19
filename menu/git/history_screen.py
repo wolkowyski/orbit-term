@@ -212,7 +212,7 @@ class HistoryScreen(Screen):
                     text = (style.HIGHLIGHT + strip_ansi(text) + style.RESET if style.enabled()
                             else "> " + strip_ansi(text))
             row = " " + text + " " * max(0, list_room - width(text))
-            if side:
+            if side and i < max(len(shown), len(side_lines)):
                 extra = side_lines[i] if i < len(side_lines) else ""
                 if isinstance(extra, tuple):
                     zones[("button", extra[0])] = (len(lines), width(row) + 3, width(row) + 3 + width(extra[1]))

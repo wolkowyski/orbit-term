@@ -49,9 +49,13 @@ class LiveRun:
         self.finished = False
 
     def feed(self, line):
-        if not line.startswith(PREFIX):
+        start = line.find(PREFIX)
+        if start < 0:
             self.output.append(line)
             return
+        if start:  # something written without a line break before the event (progress dots)
+            self.output.append(line[:start])
+            line = line[start:]
         try:
             event = json.loads(line[len(PREFIX):])
         except ValueError:

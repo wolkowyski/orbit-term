@@ -20,7 +20,7 @@ from menu.ui import style  # noqa: E402
 from menu.ui.render import Painter  # noqa: E402
 from menu.ui.screen import run  # noqa: E402
 
-COLUMNS, ROWS = 92, 30
+COLUMNS, ROWS = 100, 34
 
 
 class CaptureTerminal(support.FakeTerminal):
@@ -54,21 +54,80 @@ def tidy(screen):
     return screen
 
 
+def _commit_on(repo, day, name, content, message):
+    """A commit dated `day` days ago (at a time of the afternoon), so the activity map has something to show."""
+    import os
+    import subprocess
+    when = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - day * 86400 - 3600 * (day % 5)))
+    repo.write(name, content)
+    repo.git("add", "--", name)
+    subprocess.run(["git", "commit", "-q", "-m", message], cwd=repo.path, check=True,
+                   env={**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when})
+
+
 def demo_project():
-    repo = support.TempRepo(commits=[
-        ("README.md", "# Demo\n", "Primera versión"),
-        ("app/core/constants.py", 'APP_VERSION = "1.4.0"\n', "Versión 1.4.0"),
-        ("app/main.py", "print('hola')\n", "Pantalla de inicio más rápida"),
-    ])
+    """«Cancionero»: some weeks of work, a branch that was merged, a version tag, two commits not uploaded to
+    its server (a bare repository in a temporary folder) and the last test runs."""
+    repo = support.TempRepo()
+    days = [80, 78, 74, 73, 66, 60, 59, 58, 52, 45, 44, 38, 31, 30, 29, 24, 17, 16, 15, 10, 9, 8, 3, 2]
+    for n, day in enumerate(days):
+        _commit_on(repo, day, "notas.txt", f"{n}\n", f"Avance {n + 1} del cancionero")
+    _commit_on(repo, 2, "app/core/constants.py", 'APP_VERSION = "1.4.0"\n', "Versión 1.4.0")
+    repo.git("tag", "v1.4.0")
+    repo.git("checkout", "-q", "-b", "acordes")
+    _commit_on(repo, 1, "app/acordes.py", "ACORDES = []\n", "Diagramas de acordes")
+    _commit_on(repo, 1, "app/acordes.py", "ACORDES = ['La', 'Re']\n", "Acordes en pantalla completa")
+    repo.git("checkout", "-q", "main")
+    _commit_on(repo, 1, "app/main.py", "print('hola')\n", "Pantalla de inicio más rápida")
+    import subprocess
+    subprocess.run(["git", "merge", "-q", "--no-edit", "-m", "Fusionar la rama 'acordes'", "acordes"],
+                   cwd=repo.path, check=True)
+    server = support.TempRepo(init=False)
+    repo.git("init", "-q", "--bare", str(server.path))
+    repo.git("remote", "add", "origin", str(server.path))
+    repo.git("push", "-q", "-u", "origin", "main", "v1.4.0")
+    _commit_on(repo, 0, "app/main.py", "print('hola de nuevo')\n", "Buscar canciones por tono")
+    _commit_on(repo, 0, "README.md", "# Cancionero\n", "README con capturas")
     (repo.path / "tools" / "tests").mkdir(parents=True)
-    repo.write("app/main.py", "print('hola de nuevo')\n")
+    repo.write("app/main.py", "print('hola otra vez')\n")
     repo.write("app/login.py", "# nuevo\n")
-    repo.write("docs/notas.md", "notas\n")
     _paths.append(str(repo.path))
+    _paths.append(str(server.path))
     project = store.new_project("Cancionero", repo.path)
     store.save([project, store.new_project("Mi web", repo.path), store.new_project("Bot de Discord", repo.path)])
-    test_results.remember(str(repo.path), True, time.time() - 2 * 3600)
+    for hours, passed in ((90, True), (70, True), (50, False), (30, True), (20, True), (5, True), (2, True)):
+        test_results.remember(str(repo.path), passed, time.time() - hours * 3600)
     return repo
+
+
+def live_tests_screen():
+    """The live tests of Herramientas, caught in the middle of a run with one failure."""
+    import json
+    import queue
+    from menu.tools import live_tests, test_report as R
+    counts = {"piezas": 24, "busqueda": 9, "raton": 18, "pantallas": 14, "git": 33, "navegacion": 12,
+              "papelera": 9, "github": 11, "apariencia": 31}
+    done = {"piezas": 24, "busqueda": 9, "raton": 18, "pantallas": 14, "git": 33, "navegacion": 7}
+    source = queue.Queue()
+    groups = [{"key": k, "name": R.group_name(k), "count": n} for k, n in counts.items()]
+    source.put((live_tests.PREFIX + json.dumps({"kind": "plan", "groups": groups}), True))
+    for key, n in done.items():
+        for i in range(n):
+            event = {"kind": "result", "id": f"{key}.{i}", "group": key, "outcome": "ok"}
+            if key == "git" and i == 20:
+                event.update(outcome="fail", description=i18n.t("tests.descriptions.test_sync.SyncTests."
+                                                                 "test_both_sides_changed_are_joined"),
+                             reason=i18n.t("tests.reason_not_on_screen", text="Listo: la rama main está al día"),
+                             file="tools/tests/test_sync.py", line=83)
+            source.put((live_tests.PREFIX + json.dumps(event), True))
+    screen = live_tests.LiveTestsScreen(i18n.t("tools.running_all").rstrip("."), source)
+    screen.tick(0)
+    screen.run.started = time.monotonic() - 9
+    terminal = CaptureTerminal([])
+    painter = Painter(terminal)
+    frame = screen.render(COLUMNS, ROWS)
+    painter.paint(frame.lines)
+    return tidy(terminal.color.clone())
 
 
 def background():
@@ -143,18 +202,32 @@ def keep(name, ms):
 
 
 def tour(theme):
-    """The README's animation: the opening, the list, a project with its panel, the Git menu and Ctrl+K."""
+    """The README's animation: the opening, the list, a project with its board, the Git menu sliding in, the
+    history and Ctrl+K. The frames of each slide are kept too."""
+    import os
     from support import key, ctrl, esc
     frames = [(f, 66) for f in splash_frames(fps=15, seconds=2.2)]
     frames[-1] = (frames[-1][0], 900)
-    script = [keep("lista", 1100), key("down"), keep("", 350), key("down"), keep("", 350), key("up"), keep("", 350),
-              key("up"), keep("", 500), support.enter(), keep("proyecto", 1800), key("down"), keep("", 300),
-              key("down"), keep("", 600), support.enter(), keep("git", 1800), esc(), keep("", 400),
-              ctrl("k"), keep("buscar", 700)]
-    for ch in "commit":
-        script += [support.char(ch), keep("", 160)]
-    script += [keep("", 1600)]
-    terminal = run_app(script, theme=theme)
+    os.environ.pop("ORBIT_NO_TRANSITIONS", None)
+    original = Painter.paint
+
+    def paint(self, rows, cursor=None, shift=0):
+        original(self, rows, cursor, shift)
+        if shift and isinstance(self.terminal, CaptureTerminal):
+            self.terminal.tour.append((tidy(self.terminal.color.clone()), 40))
+    Painter.paint = paint
+    try:
+        script = [keep("lista", 1100), key("down"), keep("", 350), key("up"), keep("", 500), support.enter(),
+                  keep("proyecto", 2200), key("down"), keep("", 300), key("down"), keep("", 600), support.enter(),
+                  keep("git", 1400), *pick("7"), keep("historial", 700), key("down"), keep("", 500), key("down"),
+                  keep("", 500), key("down"), keep("", 1400), esc(), keep("", 600), ctrl("k"), keep("buscar", 700)]
+        for ch in "github":
+            script += [support.char(ch), keep("", 160)]
+        script += [keep("", 1600)]
+        terminal = run_app(script, theme=theme)
+    finally:
+        Painter.paint = original
+        os.environ["ORBIT_NO_TRANSITIONS"] = "1"
     return frames + terminal.tour
 
 
@@ -190,10 +263,12 @@ if __name__ == "__main__":
     i18n.load("es")
     demo_project()
     title = i18n.t("common.menu_name")
-    terminal = run_app([snap("lista"), *pick("1"), snap("proyecto"), *pick("3"), snap("git"), support.esc(),
-                        support.esc(), *pick("6"), snap("ajustes")], theme=args.theme)
+    terminal = run_app([snap("lista"), *pick("1"), snap("proyecto"), *pick("3"), snap("git"), *pick("7"),
+                        snap("historial"), support.esc(), support.esc(), support.esc(), *pick("6"), snap("ajustes")],
+                       theme=args.theme)
     for name, shot in terminal.shots.items():
         to_image(shot, title, background=background()).save(out / f"{name}.png")
+    to_image(live_tests_screen(), title, background=background()).save(out / "tests-en-vivo.png")
     theme_grid(args.themes.split(","), out / "temas.png")
     if args.gif:
         save_gif(tour(args.theme), out / "demo.gif", title)

@@ -28,7 +28,8 @@ def every_test(suite):
 
 
 def group_of(test):
-    return test.id().split(".", 1)[0]
+    """The test's file (its module's last name): «tests.test_app.T.test_x» -> «test_app»."""
+    return type(test).__module__.rsplit(".", 1)[-1]
 
 
 def where(test, tb):
@@ -94,7 +95,7 @@ def main(start, top, only=None):
         groups[group_of(test)] = groups.get(group_of(test), 0) + 1
     emit("plan", groups=[{"key": key, "name": key, "count": count} for key, count in groups.items()])
     began = time.monotonic()
-    result = unittest.TextTestRunner(stream=sys.stderr, resultclass=LiveResult, verbosity=1).run(suite)
+    result = unittest.TextTestRunner(stream=sys.stderr, resultclass=LiveResult, verbosity=0).run(suite)
     emit("done", seconds=time.monotonic() - began)
     if result.testsRun == 0:
         return 5

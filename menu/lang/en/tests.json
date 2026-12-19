@@ -318,6 +318,7 @@
     "test_sync.SyncTests.test_when_github_is_ahead_it_offers_to_bring_first": "If GitHub has new commits, it offers to bring them first",
     "test_tools.ToolsMenuTests.test_open_the_failing_test_in_the_editor": "Tools: «Open in the editor» opens the failing test at its line",
     "test_tools.ToolsMenuTests.test_run_all_shows_the_tests_live_and_then_the_results": "Tools: the tests are seen live and then their results",
-    "test_tools.ToolsMenuTests.test_run_only_the_failing_test_again": "Tools: «Run only this again» runs only the failing test"
+    "test_tools.ToolsMenuTests.test_run_only_the_failing_test_again": "Tools: «Run only this again» runs only the failing test",
+    "test_live.ProjectHelperTests.test_a_tests_package_groups_by_file_too": "With a tests folder that is a package, the groups are still by file"
   }
 }
