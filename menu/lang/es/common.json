@@ -7,7 +7,11 @@
   "yes": "Sí",
   "no": "No",
   "yes_no_plain": "(s/n): ",
-  "yes_answers": ["s", "si", "sí"],
+  "yes_answers": [
+    "s",
+    "si",
+    "sí"
+  ],
   "choose_number_plain": "Elige un número (Enter para no elegir ninguno): ",
   "type_word": "Escribe {word}",
   "type_word_exactly": "Escribe {word}, tal cual y en mayúsculas, para continuar.",
@@ -29,5 +33,8 @@
   "still_open": "El programa sigue abierto; revisa el mensaje y vuelve a intentarlo.",
   "open_explorer_failed": "No se pudo abrir el explorador de archivos.",
   "breadcrumb": "{parts}",
-  "breadcrumb_separator": " -> "
+  "breadcrumb_separator": " -> ",
+  "language_name": "Español",
+  "yes_key": "s",
+  "no_key": "n"
 }

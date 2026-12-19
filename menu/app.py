@@ -1,20 +1,25 @@
 """The program: the list of projects, each project's menu, the general search and the menu's own settings."""
 from pathlib import Path
 
+import os
+
 from menu import actions, i18n, ui
+from menu.app_settings import app_settings
 from menu.core import project as P
-from menu.core import recents, store
+from menu.core import preferences, recents
 from menu.git import menu as git_menu_module
 from menu.git import repo
 from menu.i18n import t
-from menu.project import runner, settings_menu, wizard  # noqa: F401  (settings_menu registers its actions)
+from menu.project import runner, settings_menu, status, wizard  # noqa: F401  (settings_menu registers its actions)
 from menu.project.list_screen import ProjectListScreen, plain_project_list
-from menu.system import open_in_explorer
 from menu.tools import tests_menu
-from menu.ui import style
+from menu.ui import panel, style
 from menu.ui.menu_screen import Entry, item, section
 
 PROJECT_AREA = "main.area"
+NO_SPLASH = "PYKITO_NO_SPLASH"       # set by the tests: the opening animation is not shown
+SPLASH_STYLE = "PYKITO_SPLASH"
+PANEL_STYLE = "PYKITO_PANEL"
 
 
 def open_search():
@@ -92,8 +97,8 @@ def project_menu(data):
     try:
         while True:
             ui.clear()
-            header = [style.title(project.name), style.gray(t("main.where", menu=t("common.menu_name"),
-                                                               folder=P.folder())), ""]
+            panel_lines = panel.draw(status.read(), project.name, os.environ.get(PANEL_STYLE, "tarjeta"))
+            header = [*panel_lines, style.gray(t("main.where", menu=t("common.menu_name"), folder=P.folder())), ""]
             choice = ui.menu(project_entries(), header=header, shortcuts={"ctrl+k": "@search"})
             if choice == "0":
                 break
@@ -107,28 +112,6 @@ def project_menu(data):
     finally:
         P.deactivate()
         style.set_enabled(ui.current().interactive)
-
-
-def app_settings():
-    """Settings of Pykito Menu itself (not of a project): where it keeps its data and its backups."""
-    while True:
-        ui.clear()
-        header = [style.title(t("main.app_settings_title")), style.gray(t("main.app_settings_intro")), ""]
-        rows = [item("1", t("main.open_data_folder"), style.gray(str(store.data_folder()))),
-                item("2", t("main.open_backups_folder"), style.gray(str(store.backups_folder()))),
-                item("0", t("main.back_to_list"), keep=True)]
-        choice = ui.menu(rows, header=header)
-        if choice == "0":
-            return
-        folder = store.data_folder() if choice == "1" else store.backups_folder()
-        try:
-            folder.mkdir(parents=True, exist_ok=True)  # it may not exist yet (no backups yet)
-        except OSError as error:
-            ui.say(style.red(t("main.folder_create_failed", error=error)))
-            ui.pause()
-            continue
-        if not open_in_explorer(folder):
-            ui.pause()
 
 
 def choose_project():
@@ -171,7 +154,10 @@ def main(terminal_factory=None):
     terminal is left exactly as it was when the program ends, also after an error or Ctrl+C."""
     from menu.term.factory import open_terminal
     from menu.ui.session import Session
-    i18n.load()
+    from menu.ui.splash import Splash
+    preferences.load()
+    i18n.load(os.environ.get("PYKITO_LANG") or preferences.get("idioma") or None)
+    style.use_theme(preferences.get("tema"))
     terminal = (terminal_factory or open_terminal)()
     session = Session(terminal)
     ui.use(session)
@@ -179,6 +165,8 @@ def main(terminal_factory=None):
     if terminal is not None:
         terminal.start()
     try:
+        if session.full_screen and preferences.get("inicio_animado") and not os.environ.get(NO_SPLASH):
+            session.run(Splash(os.environ.get(SPLASH_STYLE, "armado")))
         main_loop()
     except (KeyboardInterrupt, EOFError):
         pass

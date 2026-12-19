@@ -1,0 +1,43 @@
+{
+  "base": {
+    "fg": "#C8CCD8",
+    "bg": "#0F1117"
+  },
+  "colors": {
+    "green": "#9ECE6A",
+    "yellow": "#E0AF68",
+    "red": "#F7768E",
+    "cyan": "#7DCFFF",
+    "gray": "#5C6378"
+  },
+  "bars": {
+    "highlight": {
+      "fg": "#0F1117",
+      "bg": "#7AA2F7"
+    },
+    "box": {
+      "fg": "#C8CCD8",
+      "bg": "#232736"
+    },
+    "selection": {
+      "fg": "#FFFFFF",
+      "bg": "#3D59A1"
+    },
+    "field": {
+      "fg": "#0F1117",
+      "bg": "#7AA2F7"
+    },
+    "field_idle": {
+      "fg": "#C8CCD8",
+      "bg": "#232736"
+    },
+    "field_placeholder": {
+      "fg": "#3B4261",
+      "bg": "#7AA2F7"
+    },
+    "field_placeholder_idle": {
+      "fg": "#5C6378",
+      "bg": "#232736"
+    }
+  }
+}

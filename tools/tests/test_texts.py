@@ -1,5 +1,5 @@
-"""The user's texts: they all live in menu/lang/es, every key the code uses exists, and a new language is only
-a new folder."""
+"""The user's texts: they live in menu/lang/<language>, every key the code uses exists, English has all of
+them, and a new language is only a new folder."""
 import ast
 import json
 import re
@@ -45,10 +45,20 @@ class LanguageFilesTests(unittest.TestCase):
         self.texts = i18n.read_language("es")
         self.groups = {p.stem for p in (i18n.LANG_DIR / "es").glob("*.json")}
 
-    def test_only_spanish_exists_and_every_file_is_valid_json(self):
-        self.assertEqual(i18n.available_languages(), ["es"])
-        for path in (i18n.LANG_DIR / "es").glob("*.json"):
+    def test_spanish_and_english_exist_and_every_file_is_valid_json(self):
+        self.assertEqual(i18n.available_languages(), ["en", "es"])
+        for path in i18n.LANG_DIR.glob("*/*.json"):
             json.loads(path.read_text(encoding="utf-8"))
+
+    def test_english_has_every_text_with_the_same_blanks(self):
+        english = i18n.read_language("en")
+        problems = [key for key in self.texts if key not in english]
+        for key, value in self.texts.items():
+            if isinstance(value, str) and key in english:
+                if set(re.findall(r"{(\w+)}", value)) != set(re.findall(r"{(\w+)}", english[key])):
+                    problems.append(f"{key}: different blanks")
+        problems += [f"{key}: only in English" for key in english if key not in self.texts]
+        self.assertEqual(problems, [])
 
     def test_every_key_used_by_the_code_exists(self):
         missing = []

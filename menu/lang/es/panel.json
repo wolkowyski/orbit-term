@@ -1,0 +1,20 @@
+{
+  "branch": "rama",
+  "last": "último",
+  "version": "versión",
+  "tests": "tests",
+  "changes_title": "cambios",
+  "changes": "{n} sin guardar",
+  "no_changes": "todo guardado",
+  "no_commits": "todavía no hay versiones guardadas",
+  "no_git": "este proyecto todavía no usa Git",
+  "no_version": "sin definir",
+  "tests_never": "nunca corridos",
+  "tests_passed": "pasaron {when}",
+  "tests_failed": "fallaron {when}",
+  "just_now": "recién",
+  "minutes_ago": "hace {n} min",
+  "hours_ago": "hace {n} h",
+  "yesterday": "ayer",
+  "days_ago": "hace {n} días"
+}

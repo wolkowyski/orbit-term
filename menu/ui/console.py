@@ -142,7 +142,7 @@ class ConfirmPrompt(ChoicePrompt):
 
     def __init__(self, question):
         super().__init__(question, [t("common.yes"), t("common.no")], initial=1,
-                         shortcuts={"s": 0, "n": 1}, esc=1)
+                         shortcuts={t("common.yes_key"): 0, t("common.no_key"): 1}, esc=1)
 
 
 class InputPrompt(Prompt):

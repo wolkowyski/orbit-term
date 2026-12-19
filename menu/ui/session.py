@@ -188,7 +188,7 @@ class Session:
     def yes_no(self, title, lines):
         """A yes / no question in the middle of the screen (Esc is No)."""
         key, _ = self.dialog(title, lines, [Button(t("common.yes"), "yes"), Button(t("common.no"), "no")],
-                             esc="no", initial_focus=1, shortcuts={"s": 0, "n": 1})
+                             esc="no", initial_focus=1, shortcuts={t("common.yes_key"): 0, t("common.no_key"): 1})
         return key == "yes"
 
     def confirm_typing(self, title, lines, word):

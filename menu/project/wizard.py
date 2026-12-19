@@ -82,7 +82,7 @@ def add_project(first):
                            [t("wizard.terminal_question"), (t("wizard.terminal_hint"), "gray")],
                            [Button(t("common.yes"), "yes"), Button(t("common.no"), "no"),
                             Button(t("venv.back"), "back")],
-                           esc="back", shortcuts={"s": 0, "n": 1}, initial_focus=0 if data.get("terminal") else 1,
+                           esc="back", shortcuts={t("common.yes_key"): 0, t("common.no_key"): 1}, initial_focus=0 if data.get("terminal") else 1,
                            rows=(2, 1))
         if key == "back":
             return "back"

@@ -1,0 +1,14 @@
+{
+  "title": "Help",
+  "keys": [
+    "Up and down arrows: move through the options.",
+    "Enter: choose the highlighted option.",
+    "A number and Enter: choose that option straight away.",
+    "Type a word: the list shows only the options that have it.",
+    "Esc: clear what you typed, or go back.",
+    "Ctrl+K: find any action of the project, wherever it is.",
+    "Mouse: hover to highlight, click to choose and use the wheel to scroll.",
+    "In texts: drag the mouse to select, double click picks a word and Ctrl+C copies.",
+    "In boxes where you type: Ctrl+V pastes and Ctrl+A selects everything."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "add_project": "Add a new project",
+  "tools": "Tools",
+  "app_settings": "{app} settings",
+  "exit": "Exit the program",
+  "remove_project": "Remove a project",
+  "your_projects": "Your projects",
+  "options": "Options",
+  "remove_mode": "Remove mode: touch the project you want to remove from the list. Its files are not deleted.",
+  "folder": "Folder: {path}",
+  "missing": "  (doesn't exist)",
+  "help_bar": "↑↓←→ move  Enter choose  Esc leave remove mode  F1 help",
+  "plain_question": "  Choose an option (q = remove a project): ",
+  "plain_remove_question": "  Number of the project you want to remove (Enter to cancel): "
+}

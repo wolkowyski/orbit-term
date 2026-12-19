@@ -1,0 +1,16 @@
+{
+  "clasico": "Classic",
+  "clasico_about": "the usual colors, on your terminal's own background",
+  "nocturno": "Night",
+  "nocturno_about": "dark midnight blue, easy on the eyes",
+  "claro": "Light",
+  "claro_about": "light background, like paper",
+  "contraste": "High contrast",
+  "contraste_about": "black, white and strong colors, easier to read",
+  "brasa": "Ember",
+  "brasa_about": "warm dark, with oranges",
+  "fosforo": "Phosphor",
+  "fosforo_about": "green like an old monitor",
+  "piton": "Python",
+  "piton_about": "blue and yellow, Python's colors"
+}

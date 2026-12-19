@@ -21,6 +21,7 @@ GROUPS = [
     ("terminal", "tests.group_terminal", ["test_terminal"]),
     ("herramientas", "tests.group_tools", ["test_tools"]),
     ("errores", "tests.group_bugs", ["test_bugs"]),
+    ("apariencia", "tests.group_looks", ["test_looks"]),
 ]
 
 

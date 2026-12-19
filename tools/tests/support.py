@@ -24,6 +24,7 @@ os.environ["PYKITO_MENU_CONFIG"] = str(_TEMP_HOME / "data" / "proyectos.json")
 os.environ["GIT_CONFIG_GLOBAL"] = str(_TEMP_HOME / "gitconfig")
 os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
 os.environ.pop("PYKITO_LANG", None)
+os.environ["PYKITO_NO_SPLASH"] = "1"
 (_TEMP_HOME / "gitconfig").write_text("[user]\n\tname = Pykito Test\n\temail = test@example.com\n"
                                       "[init]\n\tdefaultBranch = main\n", encoding="utf-8")
 

@@ -1,0 +1,20 @@
+{
+  "branch": "branch",
+  "last": "last",
+  "version": "version",
+  "tests": "tests",
+  "changes_title": "changes",
+  "changes": "{n} unsaved",
+  "no_changes": "all saved",
+  "no_commits": "no saved versions yet",
+  "no_git": "this project doesn't use Git yet",
+  "no_version": "not set",
+  "tests_never": "never run",
+  "tests_passed": "passed {when}",
+  "tests_failed": "failed {when}",
+  "just_now": "just now",
+  "minutes_ago": "{n} min ago",
+  "hours_ago": "{n} h ago",
+  "yesterday": "yesterday",
+  "days_ago": "{n} days ago"
+}

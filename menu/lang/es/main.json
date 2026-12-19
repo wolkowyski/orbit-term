@@ -17,8 +17,17 @@
   "search_title": "Buscar en todo",
   "search_hint": "Escribe una palabra y la lista muestra solo las acciones que la tienen.",
   "app_settings_title": "Ajustes de {app}",
-  "app_settings_intro": "Dónde guarda {app} tus proyectos y las copias de seguridad.",
+  "app_settings_intro": "Cómo se ve {app}, en qué idioma habla y dónde guarda tus proyectos.",
   "open_data_folder": "Abrir la carpeta de datos",
   "open_backups_folder": "Abrir la carpeta de backups",
-  "folder_create_failed": "No se pudo crear la carpeta: {error}"
+  "folder_create_failed": "No se pudo crear la carpeta: {error}",
+  "group_look": "Cómo se ve",
+  "group_data": "Tus datos",
+  "theme": "Tema de colores",
+  "language": "Idioma",
+  "opening_animation": "Animación al abrir",
+  "theme_title": "Tema de colores",
+  "theme_intro": "Pasa por cada tema para verlo en la pantalla. Enter lo deja puesto; Esc vuelve al que tenías.",
+  "language_question": "¿En qué idioma quieres ver el menú?",
+  "preference_failed": "No se pudo guardar el ajuste: {error}"
 }

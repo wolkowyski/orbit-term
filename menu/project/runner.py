@@ -11,6 +11,7 @@ import time
 from menu import constants as C
 from menu import ui
 from menu.core import project as P
+from menu.core import test_results
 from menu.i18n import t
 from menu.project import venvs
 from menu.ui import style
@@ -260,6 +261,8 @@ def run_project_tests():
     code = run_with_button([str(python), "-c", script], binding, hidden=QT_OFFSCREEN_WARNINGS, tests=True,
                            shown_as=f"python -m unittest discover -s {tests.as_posix()} -t .",
                            header=[style.cyan(t("run.running_tests", env=name)), ""])
+    if code is not None and code != 5:
+        test_results.remember(P.current.folder_text, code == 0)
     if code == 0:
         ui.say("")
         ui.say(style.green(t("run.tests_passed")))

@@ -1,0 +1,10 @@
+{
+  "no_commits_branch": "There are no commits on this branch yet.",
+  "no_commit": "I can't find that commit.",
+  "not_repository": "There is no Git repository here.",
+  "nothing_to_commit": "There are no changes to save.",
+  "already_exists": "It already exists.",
+  "bad_branch_name": "That branch name isn't valid.",
+  "bad_name": "That name isn't valid.",
+  "permission": "You don't have permission to do that."
+}
