@@ -47,9 +47,6 @@ class Viewport:
         if self.stick_to_end and self.offset >= largest:
             self.follow = True
 
-    def at_end(self):
-        return self._layout is None or self.offset >= self._layout[3]
-
     def line_at(self, row):
         """The index (in the full list of lines) of what is drawn at window row `row`, or None."""
         if self._layout is None:

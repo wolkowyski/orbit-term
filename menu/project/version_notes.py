@@ -3,12 +3,12 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 from menu import ui
 from menu.core import project as P
 from menu.i18n import t
+from menu.system import open_with_default_program
 from menu.ui import style
 
 
@@ -50,18 +50,6 @@ def open_in_editor(paths):
             ui.say(style.red(t("notes.no_editor")))
             return False
     return True
-
-
-def open_with_default_program(path):
-    """Opens a file with the program the system uses for it (Windows, macOS or Linux)."""
-    if os.name == "nt":
-        os.startfile(path)
-        return
-    opener = "open" if sys.platform == "darwin" else "xdg-open"
-    if not shutil.which(opener):
-        raise OSError(opener)
-    subprocess.Popen([opener, str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
 
 
 def edit_version_and_notes():

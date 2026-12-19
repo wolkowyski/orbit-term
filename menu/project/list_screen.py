@@ -210,7 +210,7 @@ class ProjectListScreen(Screen):
         info_line = fit(info, room, step)[0] if info else ""
         footer_start = len(lines)
         lines += ["", " " * start + info_line if info else "", " " * start + t("common.choose_option") + self.typed]
-        help_text = t("list.help_bar")
+        help_text = t("list.help_bar_removing" if self.removing else "list.help_bar")
         left_help = max(0, min(start, usable - width(help_text)))
         lines.append(" " * left_help + style.gray(clip(help_text, usable - left_help)))
         cursor = (len(lines) - 2, start + width(t("common.choose_option") + self.typed))

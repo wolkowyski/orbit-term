@@ -14,7 +14,7 @@ from menu.ui import buttons, clip, style
 from menu.ui.marquee import fit
 from menu.ui.screen import Frame, Screen, hit
 from menu.ui.selection import TextSelection
-from menu.ui.text import width, split_rows, sanitize, strip_ansi, highlight_range, wrap_words
+from menu.ui.text import width, split_rows, split_rows_by_words, sanitize, highlight_range, wrap_words
 from menu.ui.textfield import TextField
 
 
@@ -24,6 +24,7 @@ class LogLine:
     (lists such as the Git history); otherwise a long line continues in the next rows."""
     text: str
     one_row: bool = False
+    words: bool = False   # a message of the menu: long lines break between words
 
 
 class Transcript:
@@ -35,7 +36,7 @@ class Transcript:
 
     def add(self, text="", one_row=False):
         for line in str(text).split("\n"):
-            self.lines.append(LogLine(sanitize(line), one_row))
+            self.lines.append(LogLine(sanitize(line), one_row, words=True))
 
     def clear(self):
         self.lines, self.seen = [], 0
@@ -321,7 +322,7 @@ class ConsoleScreen(Screen):
                 continues.append(False)
                 single.append(True)
             else:
-                parts = split_rows(painted, columns)
+                parts = (split_rows_by_words if line.words else split_rows)(painted, columns)
                 rows += parts
                 continues += [False] + [True] * (len(parts) - 1)
                 single += [False] * len(parts)
@@ -438,7 +439,3 @@ class ConsoleScreen(Screen):
             return (0, 0)
         row = (line - header) if line is not None else len(self._rows) - 1
         return max(0, min(len(self._rows) - 1, row)), max(0, x)
-
-
-def plain_text(line):
-    return strip_ansi(line.text)

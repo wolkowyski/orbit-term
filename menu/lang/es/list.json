@@ -9,7 +9,8 @@
   "remove_mode": "Modo quitar: toca el proyecto que quieres quitar de la lista. No se borran sus archivos.",
   "folder": "Carpeta: {path}",
   "missing": "  (no existe)",
-  "help_bar": "↑↓←→ moverse  Enter elegir  Esc salir del modo quitar  F1 ayuda",
+  "help_bar": "↑↓←→ moverse  Enter elegir  F1 ayuda",
+  "help_bar_removing": "↑↓←→ moverse  Enter quitar  Esc salir del modo quitar  F1 ayuda",
   "plain_question": "  Elige una opción (q = quitar un proyecto): ",
   "plain_remove_question": "  Número del proyecto que quieres quitar (Enter para cancelar): "
 }

@@ -169,7 +169,7 @@ class NewNameTests(unittest.TestCase):
         (self.folder / ".gitignore").write_text("# Entornos virtuales (Pykito Menu)\n/.venv/\n", encoding="utf-8")
         added, warning = ensure_gitignore(self.folder, [{"nombre": "Otro", "carpeta": ".venv2", "binding": ""}])
         text = (self.folder / ".gitignore").read_text(encoding="utf-8")
-        self.assertEqual(added, [".venv2"])
+        self.assertEqual(added, [".venv2", "__pycache__/", "*.py[cod]"])
         self.assertEqual(text.count("# Entornos virtuales"), 1)
 
 
@@ -178,7 +178,7 @@ class DefaultProgramTests(unittest.TestCase):
 
     def test_linux_and_macos_use_their_own_opener(self):
         from unittest import mock
-        from menu.project import version_notes as N
+        from menu import system as N
         with mock.patch.object(N.os, "name", "posix"), mock.patch.object(N.sys, "platform", "linux"), \
                 mock.patch.object(N.shutil, "which", return_value="/usr/bin/xdg-open"), \
                 mock.patch.object(N.subprocess, "Popen") as popen:
@@ -192,7 +192,7 @@ class DefaultProgramTests(unittest.TestCase):
 
     def test_without_an_opener_it_says_why(self):
         from unittest import mock
-        from menu.project import version_notes as N
+        from menu import system as N
         with mock.patch.object(N.os, "name", "posix"), mock.patch.object(N.sys, "platform", "linux"), \
                 mock.patch.object(N.shutil, "which", return_value=None):
             with self.assertRaises(OSError):

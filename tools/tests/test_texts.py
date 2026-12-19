@@ -14,7 +14,7 @@ from menu import i18n
 MENU = ROOT / "menu"
 SPANISH = re.compile(r"[áéíóúñ¿¡ÁÉÍÓÚÑ]")
 KEY = re.compile(r"^[a-z_]+(\.[A-Za-z0-9_@.]+)+$")
-NOT_KEYS = {"menu.py.bak", "menu.py.tmp", "message.txt", "sequence.py", "editor.py", "report.json",
+NOT_KEYS = {"message.txt", "sequence.py", "editor.py", "report.json",
             "proyectos.json", "recientes.json", "ultimos_fallos.json", "run_tests.py", "main.py"}
 
 

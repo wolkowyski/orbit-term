@@ -256,7 +256,28 @@
     "test_tools.ToolsMenuTests.test_repeat_failed_passes_the_saved_list": "«Repetir solo los que fallaron» usa la lista guardada",
     "test_tools.ToolsMenuTests.test_repeat_failed_without_saved_failures": "«Repetir solo los que fallaron» sin fallos guardados avisa",
     "test_tools.ToolsMenuTests.test_run_all_shows_the_results_screen": "Correr todos los tests muestra la pantalla de resultados",
-    "test_tools.ToolsMenuTests.test_run_one_group": "Correr un grupo de tests"
+    "test_tools.ToolsMenuTests.test_run_one_group": "Correr un grupo de tests",
+    "test_trash.DiscardTests.test_a_new_file_already_added_is_asked_about_with_the_new_files": "Un archivo nuevo ya agregado con git add se pregunta junto con los archivos nuevos",
+    "test_trash.DiscardTests.test_discarded_files_go_to_the_trash_and_come_back": "Lo que borra «Deshacer cambios» va a la papelera y se puede recuperar",
+    "test_trash.DiscardTests.test_restoring_does_not_replace_files_unless_asked": "Recuperar no reemplaza archivos que ya existen sin preguntar",
+    "test_trash.DiscardTests.test_nothing_is_removed_if_the_trash_cannot_keep_a_copy": "Si la papelera no puede guardar una copia, no se borra nada",
+    "test_trash.DeletedCommitsTests.test_deleted_commits_are_kept_by_a_reference_and_come_back_on_a_branch": "Los commits borrados quedan guardados y vuelven en una rama nueva, aunque Git limpie",
+    "test_trash.DeletedCommitsTests.test_delete_forever_removes_the_reference": "Borrar para siempre de la papelera saca también la referencia de Git",
+    "test_trash.DeletedCommitsTests.test_old_entries_are_cleaned_up_when_orbit_opens": "Lo que tiene más de 14 días se borra solo al abrir Orbit",
+    "test_trash.DeletedCommitsTests.test_an_empty_trash_says_so": "La papelera vacía lo dice",
+    "test_trash.TrashFolderTests.test_entries_of_other_projects_and_old_ones_are_not_listed": "La papelera muestra solo lo del proyecto abierto y lo que no venció",
+    "test_review.TestsFolderTests.test_a_tests_folder_without_init_runs": "Una carpeta de tests sin __init__.py corre igual",
+    "test_review.RenameReviewTests.test_renaming_keeps_the_rest_of_the_message": "Renombrar un commit mantiene el resto del mensaje",
+    "test_review.RenameReviewTests.test_renaming_a_commit_already_on_github_warns": "Renombrar un commit que ya está en GitHub avisa que habrá que forzar la subida",
+    "test_review.GitTextsTests.test_a_commit_does_not_show_gits_english_warning_about_ignored_folders": "Un commit no muestra el aviso de Git en inglés sobre carpetas ignoradas",
+    "test_review.GitTextsTests.test_a_new_repository_leaves_out_what_python_writes": "Un repositorio nuevo deja afuera __pycache__ y los .pyc",
+    "test_review.GitTextsTests.test_the_gitignore_is_not_filled_twice": "El .gitignore no se llena dos veces con lo mismo",
+    "test_review.ScreenTextTests.test_the_list_help_bar_mentions_remove_mode_only_in_remove_mode": "La barra de ayuda de la lista habla del modo quitar solo en ese modo",
+    "test_review.ScreenTextTests.test_the_english_opening_does_not_say_ready_twice": "El inicio en inglés no repite «ready»",
+    "test_review.ScreenTextTests.test_lists_in_questions_are_centered_as_a_block": "Las listas de las preguntas se centran como un bloque",
+    "test_review.ScreenTextTests.test_menu_numbers_line_up_from_9_to_10": "Los números 9 y 10 de un menú quedan alineados",
+    "test_review.ScreenTextTests.test_long_messages_break_between_words": "Los mensajes largos se cortan entre palabras"
   },
-  "group_looks": "Apariencia: temas, inicio y panel"
+  "group_looks": "Apariencia: temas, inicio y panel",
+  "group_trash": "Papelera"
 }

@@ -1,5 +1,7 @@
 """Unsaved changes: which files changed, a summary per file, and undoing them."""
 from menu import ui
+from menu.core import project as P
+from menu.core import trash
 from menu.git import repo
 from menu.git.runner import run, colored_lines
 from menu.i18n import t
@@ -32,17 +34,17 @@ def show_diff():
 
 
 def discard_changes():
-    """Back to the last commit. New files are shown and asked about separately. Excluded files are not
-    touched. In a repository without commits only new files can be removed."""
+    """Back to the last commit. New files are shown and asked about separately; files only added (git add) are
+    new files too. Excluded files are not touched. Everything removed goes to Orbit's trash first."""
     spec = repo.pathspec()
     committed = repo.has_commits()
     if committed:
-        changed = run("diff", "--name-only", "--no-renames", "HEAD", *spec).lines
-    else:
+        added = set(run("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=A", "HEAD", *spec).lines)
+        changed = [n for n in run("diff", "--name-only", "--no-renames", "HEAD", *spec).lines if n not in added]
+    else:  # in a repository without commits every added file is new
+        added = set(run("diff", "--cached", "--name-only", *spec).lines)
         changed = []
-    new = repo.new_files()
-    if not committed:  # files added (git add) to a repository without commits are new too
-        new = sorted(set(new) | set(run("diff", "--cached", "--name-only", *spec).lines))
+    new = sorted(set(repo.new_files()) | added)
     if not changed and not new:
         ui.say(t("git.nothing_to_discard"))
         return
@@ -51,23 +53,13 @@ def discard_changes():
         warnings += [f"   - {name}" for name in changed]
         warnings += ["", (t("git.discard_changed_lost"), "warning")]
         if ui.confirm_typing(t("git.discard_title"), warnings, t("git.word_yes")):
-            # Files Git already had are restored; those only added (git add) are removed from the index.
-            added = set(run("diff", "--name-only", "--no-renames", "--diff-filter=A", "HEAD", *spec).lines)
-            existing = [n for n in changed if n not in added]
-            errors = []
-            if existing:
-                result = run("checkout", "HEAD", "--", *existing)
-                if not result.ok:
-                    errors.append(result.error)
-            if added:
-                result = run("rm", "-q", "-f", "--", *sorted(added))
-                if not result.ok:
-                    errors.append(result.error)
-            if errors:
-                ui.say(style.red(t("git.discard_partial")))
-                ui.say("\n".join(errors))
-            else:
-                ui.say(style.green(t("git.discard_done")))
+            if _to_trash(changed):
+                result = run("checkout", "HEAD", "--", *changed)
+                if result.ok:
+                    ui.say(style.green(t("git.discard_done")))
+                else:
+                    ui.say(style.red(t("git.discard_partial")))
+                    ui.say(result.error)
         else:
             ui.say(t("git.discard_none"))
     if new:
@@ -75,8 +67,25 @@ def discard_changes():
         warnings += [f"   - {name}" for name in new]
         warnings += ["", (t("git.discard_new_lost"), "warning")]
         if ui.confirm_typing(t("git.discard_new_title"), warnings, t("git.word_yes")):
-            if not committed:
-                run("rm", "-q", "-r", "--cached", "--ignore-unmatch", "--", *new)
+            if not _to_trash(new):
+                return
+            if added:
+                run("rm", "-q", "-r", "--cached", "--ignore-unmatch", "--", *sorted(added))
             run("clean", "-fd", *spec, show=True)
+            for name in added:  # an added file that is ignored is not removed by «clean»
+                path = P.folder() / name
+                if path.is_file():
+                    path.unlink()
         else:
             ui.say(t("git.discard_new_kept"))
+
+
+def _to_trash(names):
+    """Keeps a copy of the files in Orbit's trash. False (and nothing removed) if that is not possible."""
+    try:
+        trash.save_files(P.current.folder_text, P.current.name, P.folder(), names)
+    except OSError as error:
+        ui.say(style.red(t("trash.save_failed", error=error)))
+        return False
+    ui.say(style.gray(t("trash.saved_files", days=trash.KEEP_DAYS)))
+    return True

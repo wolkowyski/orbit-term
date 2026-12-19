@@ -138,6 +138,36 @@ def split_rows(text, columns):
     return rows
 
 
+def split_rows_by_words(text, columns):
+    """Like split_rows, but a row breaks after the last space that fits, so words are not cut in two (a word
+    longer than the row still is). The space stays at the end of its row, so joining the rows gives the text."""
+    if not text:
+        return [""]
+    columns = max(1, columns)
+    rows, current, used, active = [], [], 0, ""   # current: [(token, width, colors active before it)]
+
+    def emit(tokens):
+        start = tokens[0][2] if tokens else active
+        rows.append(start + "".join(token for token, _, _ in tokens) + RESET)
+
+    for token in _TOKEN.findall(text):
+        if token.startswith("\033"):
+            current.append((token, 0, active))
+            active = _active_after(active, token)
+            continue
+        w = char_width(token)
+        if used + w > columns and used:
+            spaces = [i for i, (tok, tw, _) in enumerate(current) if tok == " " and tw]
+            cut_at = spaces[-1] + 1 if spaces and spaces[-1] > 0 else len(current)
+            emit(current[:cut_at])
+            current = current[cut_at:]
+            used = sum(tw for _, tw, _ in current)
+        current.append((token, w, active))
+        used += w
+    emit(current)
+    return rows
+
+
 def wrap_words(text, columns):
     """Plain text wrapped by words to `columns` columns (for messages without colors)."""
     columns = max(1, columns)

@@ -47,6 +47,12 @@ shutil.copyfile(os.environ["ORBIT_RENAME_MSG"], sys.argv[-1])
 """
 
 
+def message_body(message):
+    """What a commit message says after its first line (and the blank line after it)."""
+    lines = message.strip("\n").splitlines()
+    return "\n".join(lines[1:]).strip("\n")
+
+
 def signatures(*range_args):
     """{hash: signature} of the commits in the range. The signature has neither the message nor the parents,
     so each old commit can be paired with its rewritten version."""
@@ -117,6 +123,7 @@ def rename_one():
     with_merges = (not is_last) and bool(run("rev-list", "--merges", *range_args).out)
 
     old_message = run("log", "-1", "--format=%s", target).out
+    body = message_body(run("log", "-1", "--format=%B", target).out)
     ui.say("")
     ui.say(t("git.rename_current", message=style.yellow(old_message)))
     new_message = ui.ask(t("git.rename_question"))
@@ -151,6 +158,11 @@ def rename_one():
         warnings.append((t("git.rename_annotated", names=", ".join(annotated)), "warning"))
     if with_own_history:
         warnings.append((t("git.rename_branches_kept", names=", ".join(with_own_history)), "yellow"))
+    if body:
+        warnings.append((t("git.rename_body_kept"), "gray"))
+    published = run("branch", "-r", "--contains", target, "--format=%(refname:short)").words
+    if published:
+        warnings.append((t("git.rename_published", names=", ".join(published)), "warning"))
     confirmed = (ui.yes_no(t("git.rename_title_one"), warnings) if is_last
                  else ui.confirm_typing(t("git.rename_title_many"), warnings, t("git.word_rename")))
     if not confirmed:
@@ -171,12 +183,13 @@ def rename_one():
         note += [f"rama|{n}|{tips[n]}" for n in to_move]
         run("config", f"branch.{backup}.description", "\n".join(note))
 
+    full_message = new_message + ("\n\n" + body if body else "")
     if is_last:
-        if not run("commit", "--amend", "-m", new_message).ok:
+        if not run("commit", "--amend", "-m", full_message).ok:
             ui.say(style.red(t("git.rename_failed_message")))
             return
     else:
-        result = _rebase_rewording(target, base, new_message, with_merges)
+        result = _rebase_rewording(target, base, full_message, with_merges)
         if result.returncode != 0:
             run("rebase", "--abort")
             run("branch", "-D", backup)

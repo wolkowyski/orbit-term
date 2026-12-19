@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from menu import constants as C
 from menu import ui
@@ -242,6 +243,14 @@ def start_program():
     ui.pause()
 
 
+def discover_arguments(base, tests):
+    """unittest's arguments. With «-t .» the tests folder must be a package (have __init__.py); a plain folder
+    of tests (the usual with pytest) is its own top level instead, and the project folder is still importable
+    because Python adds the current folder to its path."""
+    top = "." if (Path(base) / tests / "__init__.py").is_file() else tests.as_posix()
+    return ["unittest", "discover", "-s", tests.as_posix(), "-t", top]
+
+
 def run_project_tests():
     tests = P.current.tests_folder
     if not (P.folder() / tests).is_dir():
@@ -254,12 +263,12 @@ def run_project_tests():
     name, binding, python = environment
     # Test tools change their format (and drop colors) when the output is not a terminal; this makes the
     # process believe it is in one, so unittest runs exactly as always.
-    arguments = ["unittest", "discover", "-s", tests.as_posix(), "-t", "."]
+    arguments = discover_arguments(P.folder(), tests)
     script = ("import sys, unittest; "
               "sys.stdout.isatty = lambda: True; sys.stderr.isatty = lambda: True; "
               f"sys.argv = {arguments!r}; unittest.main(module=None)")
     code = run_with_button([str(python), "-c", script], binding, hidden=QT_OFFSCREEN_WARNINGS, tests=True,
-                           shown_as=f"python -m unittest discover -s {tests.as_posix()} -t .",
+                           shown_as="python -m " + " ".join(arguments),
                            header=[style.cyan(t("run.running_tests", env=name)), ""])
     if code is not None and code != 5:
         test_results.remember(P.current.folder_text, code == 0)

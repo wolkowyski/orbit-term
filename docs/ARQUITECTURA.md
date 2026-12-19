@@ -142,4 +142,4 @@ flowchart TB
 | Sumar un tema | un `.json` nuevo en `menu/themes` y su nombre en `lang/*/themes.json` |
 | Sumar una acción | `actions.register(...)`: aparece en los menús, en Ctrl+K y en recientes |
 | Cambiar el logo | `menu/assets/logo.json` (pixel art con colores del tema) |
-| Regenerar las capturas | `python tools/capture/scenes.py docs/img --gif` (el GIF necesita Pillow) |
+| Regenerar las capturas | `python tools/capture/scenes.py docs/img --gif` (las imágenes necesitan Pillow) |

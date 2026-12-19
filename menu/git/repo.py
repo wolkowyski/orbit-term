@@ -17,7 +17,7 @@ OLD_MARKER = "# Entornos virtuales (Pykito Menu)"   # written by the menu before
 def excluded_names():
     project = P.current
     excluded = list(project.excluded) if project else []
-    return excluded + C.AUXILIARY_FILES + environment_folders()
+    return excluded + environment_folders()
 
 
 def environment_folders(environments=None, base=None):
@@ -40,13 +40,20 @@ def environment_folders(environments=None, base=None):
 
 def pathspec():
     """Paths for Git that leave out the excluded files and the environments: their changes do not count as
-    project changes and they are never touched when undoing or going back."""
-    return ["--", ".", *[f":(exclude,literal){name}" for name in excluded_names()]]
+    project changes and they are never touched when undoing or going back. Names Git already ignores are left
+    out of the list (excluding them changes nothing, and «git add» would warn about them in English)."""
+    names = excluded_names()
+    ignored = set(run("check-ignore", "--", *names).lines) if names else set()
+    return ["--", ".", *[f":(exclude,literal){name}" for name in names if name not in ignored]]
 
 
-def ensure_gitignore(base, environments):
-    """Adds the environment folders to the project's .gitignore (creating it if needed), so no Git tool uploads
-    them, whatever their name. Only adds what is missing, at the end. Returns (added folders, warning or "")."""
+PYTHON_IGNORES = ["__pycache__/", "*.py[cod]"]   # what Python writes by itself; it never goes to Git
+
+
+def ensure_gitignore(base, environments=()):
+    """Adds the environment folders and the files Python writes by itself (__pycache__, .pyc) to the project's
+    .gitignore (creating it if needed), so no Git tool uploads them. Only adds what is missing, at the end.
+    Returns (what was added, warning or "")."""
     base = Path(base)
     folders = environment_folders(environments, base)
     path = base / ".gitignore"
@@ -57,20 +64,28 @@ def ensure_gitignore(base, environments):
     text = raw.decode("utf-8", "replace")
     patterns = [l.strip().strip("/") for l in text.splitlines() if l.strip() and not l.lstrip().startswith(("#", "!"))]
     missing = [f for f in folders if not any(fnmatch.fnmatch(f, p) for p in patterns)]
-    if not missing:
+    python = [p for p in PYTHON_IGNORES
+              if p.strip("/") not in patterns and not (p.startswith("*.py") and "*.pyc" in patterns)]
+    if not missing and not python:
         return [], ""
     newline = "\r\n" if b"\r\n" in raw else "\n"
     added = "" if not raw or raw.endswith(b"\n") else newline
-    marker = f"# Entornos virtuales ({C.APP_NAME})"
-    if marker not in text and OLD_MARKER not in text:
-        added += ("" if not raw else newline) + marker + newline
-    added += "".join(f"/{f}/{newline}" for f in missing)
+    if missing:
+        marker = f"# Entornos virtuales ({C.APP_NAME})"
+        if marker not in text and OLD_MARKER not in text:
+            added += ("" if not added and not raw else newline) + marker + newline
+        added += "".join(f"/{f}/{newline}" for f in missing)
+    if python:
+        marker = f"# Python ({C.APP_NAME})"
+        if marker not in text:
+            added += ("" if not added and not raw else newline) + marker + newline
+        added += "".join(f"{p}{newline}" for p in python)
     try:
         with open(path, "ab") as file:
             file.write(added.encode("utf-8"))
     except OSError as error:
         return [], t("git.gitignore_write_failed", error=error)
-    return missing, ""
+    return missing + python, ""
 
 
 def new_files():

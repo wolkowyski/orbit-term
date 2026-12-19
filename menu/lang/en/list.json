@@ -9,7 +9,8 @@
   "remove_mode": "Remove mode: touch the project you want to remove from the list. Its files are not deleted.",
   "folder": "Folder: {path}",
   "missing": "  (doesn't exist)",
-  "help_bar": "↑↓←→ move  Enter choose  Esc leave remove mode  F1 help",
+  "help_bar": "↑↓←→ move  Enter choose  F1 help",
+  "help_bar_removing": "↑↓←→ move  Enter remove  Esc leave remove mode  F1 help",
   "plain_question": "  Choose an option (q = remove a project): ",
   "plain_remove_question": "  Number of the project you want to remove (Enter to cancel): "
 }

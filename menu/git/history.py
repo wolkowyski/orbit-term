@@ -2,6 +2,7 @@
 from menu import constants as C
 from menu import ui
 from menu.core import project as P
+from menu.core import trash
 from menu.git import repo
 from menu.git.pickers import choose_commit, new_branch_validator
 from menu.git.runner import run, colored_lines
@@ -92,9 +93,12 @@ def delete_last_commits():
     if not ui.confirm_typing(t("git.delete_commits_title"), warnings, t("git.word_delete")):
         ui.say(t("common.cancelled"))
         return
+    kept = keep_in_trash(doomed)
     with repo.keep_excluded():
         ok = run("reset", "--hard", target).ok
     if not ok:
+        if kept:
+            forget_trash_entry(kept)
         ui.say("")
         ui.say(style.red(t("git.delete_commits_failed")))
         return
@@ -102,6 +106,32 @@ def delete_last_commits():
         run("tag", "-d", tag)
     ui.say("")
     ui.say(style.green(t("git.done")))
+
+
+TRASH_REF_PREFIX = "refs/orbit/papelera/"
+
+
+def keep_in_trash(doomed):
+    """Before removing commits, a reference keeps them and Orbit's trash remembers them, so they can come back
+    long after Git would have cleaned them up. Returns the entry, or None if it could not be kept."""
+    listing = run("log", "--no-walk=unsorted", "--format=%h  %s", *doomed).lines
+    try:
+        entry = trash.save_commits(P.current.folder_text, P.current.name, repo.current_branch(), "", listing)
+    except OSError as error:
+        ui.say(style.yellow(t("trash.save_failed", error=error)))
+        return None
+    entry.ref = TRASH_REF_PREFIX + entry.id
+    if not run("update-ref", entry.ref, doomed[0]).ok:
+        trash.remove(entry)
+        return None
+    trash.update(entry)
+    ui.say(style.gray(t("trash.saved_commits", days=trash.KEEP_DAYS)))
+    return entry
+
+
+def forget_trash_entry(entry):
+    run("update-ref", "-d", entry.ref)
+    trash.remove(entry)
 
 
 def deleted_commits(limit=20):

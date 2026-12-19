@@ -1,11 +1,34 @@
 """A question in the middle of the screen: some text, an optional box to type in, and buttons."""
+import re
+
 from menu.ui import style
 from menu.ui.screen import Frame, Screen, hit
-from menu.ui.text import width, wrap_words
+from menu.ui.text import strip_ansi, width, wrap_words
 from menu.ui.textfield import TextField
 
 MAX_TEXT_WIDTH = 76
 MAX_FIELD_WIDTH = 64
+
+
+# A row of a list (a file, a commit...): «   - name» or a Git status code like « M name». The rows of one list
+# share their left edge, so the list is centered as a block instead of row by row.
+LIST_ROW = re.compile(r"^(\s*- |[ MADRCU?!]{2} \S)")
+
+
+def _margins(content, usable):
+    margins = [max(0, (usable - w) // 2) for w, *_ in content]
+    i = 0
+    while i < len(content):
+        if not content[i][4]:
+            i += 1
+            continue
+        j = i
+        while j < len(content) and content[j][4]:
+            j += 1
+        left = max(0, (usable - max(w for w, *_ in content[i:j])) // 2)
+        margins[i:j] = [left] * (j - i)
+        i = j
+    return margins
 
 
 class Button:
@@ -157,10 +180,10 @@ class Dialog(Screen):
     def render(self, columns, rows):
         usable = max(10, columns - 1)
         text_width = max(10, min(MAX_TEXT_WIDTH, usable - 4))
-        content = []  # (width, text, [(key, from, width)], cursor column)
+        content = []  # (width, text, [(key, from, width)], cursor column, part of a list)
 
-        def add(text="", w=None, zones=(), cursor=None):
-            content.append((width(text) if w is None else w, text, list(zones), cursor))
+        def add(text="", w=None, zones=(), cursor=None, listed=False):
+            content.append((width(text) if w is None else w, text, list(zones), cursor, listed))
 
         if self.title:
             add(style.title(self.title))
@@ -169,8 +192,9 @@ class Dialog(Screen):
             if not text:
                 add()
                 continue
-            for part in [text] if "\033" in text else wrap_words(text, text_width):
-                add(style.styled(kind, part))
+            listed = bool(LIST_ROW.match(strip_ansi(text)))
+            for part in [text] if "\033" in text or listed else wrap_words(text, text_width):
+                add(style.styled(kind, part), listed=listed)
         if self.field:
             add()
             field_width = max(12, min(MAX_FIELD_WIDTH, usable - 8))
@@ -218,8 +242,9 @@ class Dialog(Screen):
             add(style.gray(self.hint))
         top = max(0, (rows - len(content)) // 2)
         lines, zones, cursor = [""] * top, {}, None
-        for i, (w, text, row_zones, cursor_col) in enumerate(content):
-            margin = max(0, (usable - w) // 2)
+        margins = _margins(content, usable)
+        for i, (w, text, row_zones, cursor_col, _) in enumerate(content):
+            margin = margins[i]
             lines.append(" " * margin + text)
             for key, start, zone_width in row_zones:
                 zones[key] = (top + i, margin + start, margin + start + zone_width)

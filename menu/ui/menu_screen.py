@@ -371,7 +371,8 @@ class MenuScreen(Screen):
 
     @staticmethod
     def _prefix(entry, digits):
-        return f"{entry.number}. " if entry.number else "* "
+        """«1. » or «* », right-aligned so «9.» and «10.» line up."""
+        return f"{entry.number:>{digits}}. " if entry.number else "*".rjust(digits) + "  "
 
     def _entry_line(self, entry, index, lit, digits, label_width, start, available, usable, row, zones, slide):
         indent = " " * (digits + 2)
@@ -445,7 +446,7 @@ class MenuScreen(Screen):
                 if entry.gray:
                     label = style.gray(entry.label)
                 extra = f"{GAP}{entry.extra}" if entry.extra else ""
-                lines.append(f"{MARGIN}{style.yellow(entry.number + '.')} {label}{extra}")
+                lines.append(f"{MARGIN}{style.yellow(entry.number.rjust(digits) + '.')} {label}{extra}")
         return lines
 
     def plain_keys(self):

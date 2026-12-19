@@ -1,10 +1,10 @@
-"""The Git menu: the same 18 options in the same order and with the same numbers as always (the help texts
-refer to them by number), grouped in sections, now with search, recent actions and Ctrl+K."""
+"""The Git menu: the first 18 options keep the order and numbers they always had (the help texts refer to them
+by number); the trash and GitHub come after them. Grouped in sections, with search, recent actions and Ctrl+K."""
 import shutil
 
 from menu import actions, ui
 from menu.core import project as P
-from menu.git import branches, changes, history, rename, repo, versions
+from menu.git import branches, changes, history, rename, repo, trash_menu, versions
 from menu.i18n import t
 from menu.ui import style
 from menu.ui.menu_screen import item, section
@@ -33,6 +33,7 @@ OPTIONS = [  # (number, action id, text key, function, dangerous)
     ("16", "git:merge", "git.option_merge", branches.merge_branch, False),
     ("17", "git:delete_branch", "git.option_delete_branch", branches.delete_branch, True),
     ("18", "git:delete_repo", "git.option_delete_repo", branches.delete_repository, True),
+    ("19", "git:trash", "git.option_trash", trash_menu.trash_menu, False),
 ]
 
 

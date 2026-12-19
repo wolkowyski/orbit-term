@@ -8,6 +8,7 @@ from menu.app_settings import app_settings
 from menu.core import project as P
 from menu.core import preferences, recents
 from menu.git import menu as git_menu_module
+from menu.git import trash_menu
 from menu.i18n import t
 from menu.project import runner, settings_menu, status, wizard  # noqa: F401  (settings_menu registers its actions)
 from menu.project.list_screen import ProjectListScreen, plain_project_list
@@ -112,6 +113,10 @@ def choose_project():
 
 def main_loop():
     warning = P.load()
+    try:
+        trash_menu.clean_up()
+    except OSError:
+        pass  # an old entry stays one more day; nothing else depends on it
     if warning:
         ui.say(style.yellow(warning))
         ui.pause(t("common.press_enter_continue"))

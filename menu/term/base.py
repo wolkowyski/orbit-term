@@ -1,5 +1,4 @@
 """What every terminal backend offers. The screens only talk to this, so tests can use a fake one."""
-from contextlib import contextmanager
 
 
 class Terminal:
@@ -34,18 +33,6 @@ class Terminal:
 
     def flush(self):
         pass
-
-    @contextmanager
-    def suspended(self):
-        """Gives the normal terminal back for a while (for a program that needs it) and then returns."""
-        was_started = self.started
-        if was_started:
-            self.stop()
-        try:
-            yield
-        finally:
-            if was_started:
-                self.start()
 
 
 class TerminalUnavailable(Exception):

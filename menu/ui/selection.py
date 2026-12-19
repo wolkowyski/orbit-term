@@ -23,9 +23,6 @@ class ClickTracker:
         self._last = (now, place)
         return False
 
-    def reset(self):
-        self._last = None
-
 
 class TextSelection:
     """A selection over rows of text (the output view): from `anchor` to `cursor`, each one (row, column), in

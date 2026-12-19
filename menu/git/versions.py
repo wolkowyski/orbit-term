@@ -39,6 +39,7 @@ def initialize():
     run("symbolic-ref", "HEAD", "refs/heads/main")  # instead of «init -b»: works with Git older than 2.28
     for key, value in new.items():
         run("config", key, value)
+    repo.ensure_gitignore(P.folder(), P.current.environments)
     run("add", *repo.pathspec())
     commit = run("commit", "-m", message)
     if commit.ok:
