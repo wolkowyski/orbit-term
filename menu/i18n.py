@@ -4,7 +4,6 @@ Each file is a group: the key "help" in git.json is read as t("git.help"). Neste
 To add a language, copy the es folder with another name (for example en) and translate the values; choose it
 in the menu's settings or with the ORBIT_LANG environment variable. A text missing in that language falls back to Spanish."""
 import json
-import os
 from pathlib import Path
 
 from menu.constants import APP_NAME, env

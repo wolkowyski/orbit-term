@@ -12,8 +12,6 @@
   "recent": "Usado hace poco",
   "options": "Opciones",
   "missing_folder": "{path}  (no existe)",
-  "git_branch": "rama {branch}",
-  "git_branch_changes": "rama {branch}, con cambios sin guardar",
   "search_title": "Buscar en todo",
   "search_hint": "Escribe una palabra y la lista muestra solo las acciones que la tienen.",
   "app_settings_title": "Ajustes de {app}",

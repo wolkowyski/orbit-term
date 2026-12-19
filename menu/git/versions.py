@@ -7,8 +7,8 @@ from menu.core import validators as V
 from menu.git import repo
 from menu.git.runner import run, translate_error, translate_output
 from menu.i18n import t
-from menu.system import copy_path_message, open_in_explorer
-from menu.ui import style
+from menu.system import open_in_explorer
+from menu.ui import clip, style
 from menu.ui.dialogs import Button
 
 
@@ -117,7 +117,7 @@ def offer_location(archive):
         open_in_explorer(archive.parent)
         return ""
     ui.choose("", [t("git.zip_copy_path"), t("git.zip_open_folder"), t("git.zip_exit")], initial=2,
-              actions={0: lambda: copy_path_message(str(archive.parent)), 1: open_folder})
+              actions={0: lambda: clip.copy(str(archive.parent)), 1: open_folder})
 
 
 def create_zip():

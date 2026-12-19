@@ -8,7 +8,6 @@ from menu.app_settings import app_settings
 from menu.core import project as P
 from menu.core import preferences, recents
 from menu.git import menu as git_menu_module
-from menu.git import repo
 from menu.i18n import t
 from menu.project import runner, settings_menu, status, wizard  # noqa: F401  (settings_menu registers its actions)
 from menu.project.list_screen import ProjectListScreen, plain_project_list
@@ -18,8 +17,6 @@ from menu.ui.menu_screen import Entry, item, section
 
 PROJECT_AREA = "main.area"
 NO_SPLASH = "NO_SPLASH"       # ORBIT_NO_SPLASH, set by the tests: the opening animation is not shown
-SPLASH_STYLE = "SPLASH"
-PANEL_STYLE = "PANEL"
 
 
 def open_search():
@@ -70,21 +67,11 @@ def project_entries():
     tests_extra = style.gray(str(tests)) if tests.is_dir() else style.red(t("main.missing_folder", path=tests))
     rows += [item("1", t("main.option_start")),
              item("2", t("main.option_tests"), tests_extra),
-             item("3", t("main.option_git"), _git_summary()),
+             item("3", t("main.option_git")),
              item("4", t("main.option_settings")),
              item("5", t("main.option_search"), style.gray(t("main.search_key"))),
              item("0", t("main.back_to_list"), keep=True)]
     return rows
-
-
-def _git_summary():
-    """A hint of where the project's Git is (branch and unsaved changes) without opening the menu."""
-    if not (P.folder() / ".git").exists() or not git_menu_module.shutil.which("git"):
-        return ""
-    branch = repo.current_branch()
-    if repo.has_changes():
-        return style.gray(t("main.git_branch_changes", branch=branch))
-    return style.gray(t("main.git_branch", branch=branch))
 
 
 OPTIONS = {"1": "run:start", "2": "run:tests", "3": "git:menu", "4": "settings:menu"}
@@ -97,7 +84,7 @@ def project_menu(data):
     try:
         while True:
             ui.clear()
-            panel_lines = panel.draw(status.read(), project.name, env(PANEL_STYLE) or "tarjeta")
+            panel_lines = panel.draw(status.read(), project.name)
             header = [*panel_lines, style.gray(t("main.where", menu=t("common.menu_name"), folder=P.folder())), ""]
             choice = ui.menu(project_entries(), header=header, shortcuts={"ctrl+k": "@search"})
             if choice == "0":
@@ -166,7 +153,7 @@ def main(terminal_factory=None):
         terminal.start()
     try:
         if session.full_screen and preferences.get("inicio_animado") and not env(NO_SPLASH):
-            session.run(Splash(env(SPLASH_STYLE) or "armado"))
+            session.run(Splash())
         main_loop()
     except (KeyboardInterrupt, EOFError):
         pass

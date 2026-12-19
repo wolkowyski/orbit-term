@@ -1,57 +1,133 @@
-# Pykito Menu
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-oscuro.svg">
+    <img src="docs/img/logo-claro.svg" alt="Orbit" width="380">
+  </picture>
+</p>
 
-Menú de terminal para manejar proyectos de Python/PySide: iniciar el programa y sus tests, entornos virtuales,
-Git (commits, versiones, ramas, historial) y releases. Funciona con el ratón en Windows, Linux y macOS.
+<p align="center"><b>Tus proyectos de Python, a un toque.</b><br>
+Un menú de terminal para abrir tus programas, correr sus tests, manejar Git, entornos virtuales y versiones,
+todo con el ratón o el teclado.</p>
 
-## Abrir el menú
+<p align="center">
+  <a href="https://github.com/wolkowyski/orbit-term/actions/workflows/tests.yml"><img src="https://github.com/wolkowyski/orbit-term/actions/workflows/tests.yml/badge.svg" alt="Pruebas"></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-3776AB" alt="Python 3.10 o más nuevo">
+  <img src="https://img.shields.io/badge/dependencias-ninguna-9ECE6A" alt="Sin dependencias">
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-7DCFFF" alt="Windows, Linux y macOS">
+  <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-E0AF68" alt="Español e inglés">
+</p>
 
-Desde esta carpeta:
+<p align="center"><img src="docs/img/demo.gif" alt="Orbit abriendo, entrando a un proyecto, al menú de Git y buscando una acción" width="860"></p>
+
+## Qué es
+
+Orbit junta en una sola pantalla lo que hacés todos los días con un proyecto de Python o PySide. Elegís el
+proyecto y tenés a mano iniciarlo, correr sus tests, hacer un commit, crear una rama, volver a una versión
+anterior o armar el zip de una release, sin acordarte de ningún comando.
+
+Está pensado para quien no quiere pelearse con la terminal: todo se explica con palabras simples, las acciones
+peligrosas piden confirmación y nada se borra sin avisar.
+
+## Lo que trae
+
+- **Panel del proyecto:** al entrar ves la rama, los cambios sin guardar, el último commit, la versión y si los
+  tests pasaron la última vez.
+- **Git sin comandos:** commits, tags, zips, historial, volver atrás sin perder nada, renombrar commits viejos,
+  recuperar lo borrado, ramas y fusiones con conflictos resueltos paso a paso.
+- **Buscar en todo:** `Ctrl+K` encuentra cualquier acción del proyecto, y lo usado hace poco aparece primero.
+- **Ratón de verdad:** clic, rueda, selección arrastrando y doble clic para copiar, en Windows y en Linux/macOS.
+- **Entornos virtuales:** crea el venv con la versión de Python y de PySide que necesites.
+- **Temas de color:** se eligen en Ajustes y la pantalla los muestra mientras pasás por cada uno.
+- **Español e inglés:** se cambia en Ajustes; sumar otro idioma es copiar una carpeta y traducir.
+- **Sin instalar nada:** solo usa lo que ya trae Python.
+
+## Capturas
+
+| Tus proyectos | Un proyecto con su panel |
+| --- | --- |
+| <img src="docs/img/lista.png" alt="Lista de proyectos"> | <img src="docs/img/proyecto.png" alt="Menú de un proyecto con su panel"> |
+| **Menú de Git** | **Ajustes de Orbit** |
+| <img src="docs/img/git.png" alt="Menú de Git"> | <img src="docs/img/ajustes.png" alt="Ajustes de Orbit"> |
+
+<p align="center"><img src="docs/img/temas.png" alt="El menú de un proyecto en cuatro temas de color" width="860"></p>
+
+## Empezar
+
+Necesitás Python 3.10 o más nuevo. Git es opcional: sin Git funciona todo menos su menú.
 
 ```
+git clone https://github.com/wolkowyski/orbit-term.git
+cd orbit-term
 python main.py
 ```
 
-Con el teclado: flechas y Enter, o el número de la opción. Escribiendo una palabra se filtra la lista,
-Ctrl+K busca cualquier acción del proyecto y F1 muestra todas las teclas.
+La primera vez te pide el nombre y la carpeta de tu primer proyecto. Después todo se elige desde el menú.
 
-## Correr los tests
+## Teclas
+
+| Tecla | Qué hace |
+| --- | --- |
+| Flechas y Enter | moverse y elegir |
+| Un número y Enter | elegir esa opción directo |
+| Escribir una palabra | filtra la lista |
+| `Ctrl+K` | buscar cualquier acción del proyecto |
+| Esc | borrar lo escrito o volver |
+| `F1` o `?` | ver todas las teclas |
+| Ratón | clic para elegir, rueda para subir y bajar, arrastrar para seleccionar |
+
+## Pruebas
+
+Orbit tiene más de 200 pruebas automáticas. Simulan teclas, clics y pantallas, así que son rápidas y nunca tocan
+tu terminal, tus archivos ni tus repositorios.
 
 ```
-python tools/tests/run_tests.py                 todos
+python tools/tests/run_tests.py                 todas
 python tools/tests/run_tests.py --list          ver los grupos
 python tools/tests/run_tests.py --group git     un grupo
-python tools/tests/run_tests.py --failed        repetir los que fallaron la última vez
+python tools/tests/run_tests.py --failed        repetir las que fallaron
 ```
 
-También desde el menú: en la lista de proyectos, **Herramientas**. Los tests nunca tocan tu terminal, tus
-proyectos ni tus repositorios reales (usan carpetas temporales) y solo necesitan Python, sin instalar nada.
+También se corren desde el propio menú, en **Herramientas**, y solas en GitHub cada vez que se sube algo, en
+Windows, Linux y macOS.
 
-## Estructura
+## Cómo está armado
 
 ```
-main.py              abre el menú
+main.py              abre Orbit
 menu/
-  app.py             lista de proyectos, menú de cada proyecto y búsqueda general (Ctrl+K)
-  actions.py         todas las acciones con nombre: de acá salen los menús, la búsqueda y los recientes
-  ui/                piezas de pantalla reutilizables: cuadros de texto, botones, scroll, selección,
-                     preguntas, búsqueda y la sesión que dibuja todo
-  term/              teclado y ratón de cada sistema (Windows, Linux/macOS)
-  core/              proyectos.json, recientes y validaciones
+  app.py             lista de proyectos, menú de cada proyecto y búsqueda general
+  app_settings.py    ajustes de Orbit: tema, idioma y animación
+  actions.py         todas las acciones con nombre: de acá salen menús, búsqueda y recientes
+  ui/                piezas de pantalla: menús, preguntas, visor, panel e inicio
+  term/              teclado y ratón de Windows y de Linux/macOS
+  core/              proyectos.json, ajustes.json, recientes y validaciones
   git/               menú de Git
-  project/           ajustes, asistente de proyecto nuevo, entornos virtuales y ejecución
-  tools/             Herramientas: correr los tests y mostrar sus resultados
-  lang/es/           todos los textos de pantalla
-tools/tests/         tests y el programa que los corre
+  project/           ajustes del proyecto, asistente, entornos, ejecución y panel
+  tools/             Herramientas: correr las pruebas y mostrar sus resultados
+  lang/es · lang/en  todos los textos de pantalla
+  themes/            las paletas de color
+  assets/            el logo
+tools/
+  tests/             las pruebas y el programa que las corre
+  capture/           genera las capturas de este README
 ```
 
-## Idiomas
+En [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) hay diagramas de cómo se conectan las partes, cómo viaja una
+tecla hasta una acción y cómo funcionan las pruebas.
 
-Todos los textos están en `menu/lang/es/`. Para agregar un idioma se copia esa carpeta con otro nombre
-(por ejemplo `menu/lang/en/`), se traducen los textos y se abre con la variable `PYKITO_LANG=en`. Lo que falte
-traducir sale en español. No hace falta tocar el código.
+## Personalizar
 
-## Variables útiles
+- **Un tema nuevo:** un archivo en `menu/themes/` con sus colores (códigos de terminal o `#rrggbb`) y su nombre
+  en `menu/lang/*/themes.json`.
+- **Un idioma nuevo:** copiar `menu/lang/es` con otro nombre y traducir los textos. Lo que falte sale en español.
+- **Variables de entorno:** `ORBIT_LANG` (idioma), `ORBIT_PLAIN=1` (texto simple, sin pantalla completa),
+  `ORBIT_MENU_CONFIG` (usar otro `proyectos.json`).
 
-- `PYKITO_LANG`: idioma de los textos (por defecto `es`).
-- `PYKITO_PLAIN=1`: menú en texto simple, sin pantalla completa ni ratón.
-- `PYKITO_MENU_CONFIG`: usar otro archivo `proyectos.json`.
+Tus proyectos se guardan en `proyectos.json`, en la carpeta de configuración de tu usuario (en Windows,
+`%APPDATA%\Orbit`), nunca dentro de los proyectos.
+
+## De dónde viene
+
+Orbit empezó como **Pykito Menu**, el menú de terminal de [disruptedtag](https://github.com/disruptedtag).
+Lo que se configuró con ese nombre sigue funcionando: los datos se copian solos a la carpeta nueva y las
+variables `PYKITO_` siguen andando.

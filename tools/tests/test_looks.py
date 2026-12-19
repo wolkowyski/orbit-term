@@ -16,7 +16,7 @@ from menu.core import project as P
 from menu.ui import panel, style
 from menu.ui.render import Painter, on_base
 from menu.ui.screen import run
-from menu.ui.splash import STYLES, Splash
+from menu.ui.splash import Splash
 
 
 class TempDataMixin:
@@ -200,11 +200,11 @@ class SplashTests(TempDataMixin, UITestCase):
         return terminal, clock[0]
 
     def test_it_finishes_by_itself_showing_the_logo_and_the_tagline(self):
-        for kind in STYLES:
-            terminal, ended = self.play(Splash(kind))
-            self.assertLess(ended, 3.0)
-            self.assertIsNotNone(terminal.screen.find(i18n.t("splash.tagline")), kind)
-            self.assertIn("█", terminal.screen.text())
+        terminal, ended = self.play(Splash())
+        self.assertLess(ended, 3.0)
+        self.assertIsNotNone(terminal.screen.find(i18n.t("splash.tagline")))
+        self.assertIsNotNone(terminal.screen.find(i18n.t("splash.boot_ok")))
+        self.assertIn("█", terminal.screen.text())
 
     def test_any_key_or_a_click_skips_it(self):
         from menu.term.events import Mouse
@@ -214,9 +214,8 @@ class SplashTests(TempDataMixin, UITestCase):
         self.assertLess(ended, 0.4)
 
     def test_it_fits_in_a_small_window(self):
-        for kind in STYLES:
-            terminal, _ = self.play(Splash(kind), columns=40, rows=10)
-            self.assertEqual(terminal.screen.scrolled, 0)
+        terminal, _ = self.play(Splash(), columns=40, rows=10)
+        self.assertEqual(terminal.screen.scrolled, 0)
 
     def test_the_menu_opens_with_it_unless_it_is_switched_off(self):
         os.environ.pop("ORBIT_NO_SPLASH")
@@ -261,19 +260,22 @@ class PanelTests(TempDataMixin, UITestCase):
         self.assertTrue((self.data / "pruebas.json").is_file())
         self.assertEqual(self.repo.git("status", "--porcelain").count("pruebas"), 0)
 
-    def test_every_style_shows_the_same_facts(self):
+    def test_the_card_shows_every_fact_with_rows_of_the_same_width(self):
         from menu.project import status
+        from menu.ui.text import width
         test_results.remember(str(self.repo.path), True, time.time() - 120)
-        s = status.read()
-        for kind in panel.STYLES:
-            text = "\n".join(panel.draw(s, "Demo", kind))
-            for fact in ("Demo", "main", "2 sin guardar", "2.0.1", "Arreglo del inicio", "pasaron hace 2 min"):
-                self.assertIn(fact, text, f"{kind}: {fact}")
+        lines = panel.draw(status.read(), "Demo")
+        text = "\n".join(lines)
+        for fact in ("Demo", "main", "2 sin guardar", "2.0.1", "Arreglo del inicio", "pasaron hace 2 min"):
+            self.assertIn(fact, text)
+        self.assertEqual(len({width(line) for line in lines}), 1)
 
     def test_a_project_without_git_says_so(self):
         from menu.project import status
-        shutil.rmtree(self.repo.path / ".git")
-        text = "\n".join(panel.draw(status.read(), "Demo", "tarjeta"))
+        plain = Path(tempfile.mkdtemp(prefix="sin git "))
+        self.addCleanup(shutil.rmtree, plain, True)
+        P.activate(store.new_project("Demo", plain))
+        text = "\n".join(panel.draw(status.read(), "Demo"))
         self.assertIn(i18n.t("panel.no_git"), text)
 
     def test_the_project_menu_shows_the_panel(self):

@@ -1,10 +1,9 @@
 """Draws the menu's screens into pictures for the README (and for comparing looks). From the menu's folder:
 
-    python tools/capture/scenes.py docs/img           SVG pictures (only Python)
-    python tools/capture/scenes.py docs/img --gif     also the animated GIF (needs Pillow)
+    python tools/capture/scenes.py docs/img           the pictures (needs Pillow)
+    python tools/capture/scenes.py docs/img --gif     also the animated tour
 
 It runs the real menu on a fake terminal with a demo project in a temporary folder: nothing of yours is used."""
-import os
 import sys
 import time
 from pathlib import Path
@@ -21,7 +20,7 @@ from menu.ui import style  # noqa: E402
 from menu.ui.render import Painter  # noqa: E402
 from menu.ui.screen import run  # noqa: E402
 
-COLUMNS, ROWS = 92, 28
+COLUMNS, ROWS = 92, 30
 
 
 class CaptureTerminal(support.FakeTerminal):
@@ -29,6 +28,7 @@ class CaptureTerminal(support.FakeTerminal):
         super().__init__(script, columns, rows)
         self.color = ColorScreen(columns, rows)
         self.shots = {}
+        self.tour = []
 
     def write(self, data):
         super().write(data)
@@ -50,6 +50,7 @@ _paths = []
 def tidy(screen):
     for path in _paths:
         replace_text(screen, path, DEMO_PATH)
+    replace_text(screen, str(store.data_folder()), "C:/Users/demo/AppData/Roaming/Orbit")
     return screen
 
 
@@ -74,8 +75,7 @@ def background():
     return (style.read_theme(style.theme()).get("base") or {}).get("bg")
 
 
-def run_app(script, theme="clasico", panel="tarjeta"):
-    os.environ["ORBIT_PANEL"] = panel
+def run_app(script, theme="clasico"):
     preferences.load()
     preferences.set("tema", theme)
     terminal = CaptureTerminal(script)
@@ -90,13 +90,13 @@ def pick(number):
     return [support.char(number), support.enter()]
 
 
-def splash_frames(kind, fps=15, seconds=2.4, logo=None, columns=COLUMNS, rows=ROWS):
+def splash_frames(fps=15, seconds=2.4, logo=None, columns=COLUMNS, rows=ROWS):
     """The opening animation, frame by frame, with a clock that moves only when we say."""
     from menu.ui.splash import Splash
     clock = [0.0]
     frames = []
     terminal = CaptureTerminal([], columns, rows)
-    splash = Splash(kind, logo=logo)
+    splash = Splash(logo=logo)
 
     def read(timeout=None):
         frames.append(terminal.color.clone())
@@ -118,24 +118,83 @@ def save(screen, path, title, gif_frames=None, png=False):
 
 
 def save_gif(frames, path, title, fps=20, hold=1.5):
+    """`frames`: screens (shown 1/fps each, the last one `hold` seconds) or (screen, milliseconds) pairs."""
     from PIL import Image
     bg = background()
-    full = [to_image(f, title, background=bg) for f in frames]
-    palette = full[-1].quantize(colors=48, method=Image.Quantize.MEDIANCUT)
+    timed = [f if isinstance(f, tuple) else (f, int(1000 / fps)) for f in frames]
+    if not isinstance(frames[-1], tuple):
+        timed[-1] = (timed[-1][0], int(hold * 1000))
+    full = [to_image(f, title, background=bg) for f, _ in timed]
+    sample = Image.new("RGB", (full[0].width, full[0].height * 3))
+    for n, frame in enumerate((full[0], full[len(full) // 2], full[-1])):
+        sample.paste(frame.convert("RGB"), (0, n * full[0].height))
+    palette = sample.quantize(colors=96, method=Image.Quantize.MEDIANCUT)
     images = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in full]
-    durations = [int(1000 / fps)] * len(images)
-    durations[-1] = int(hold * 1000)
-    images[0].save(path, save_all=True, append_images=images[1:], duration=durations, loop=0, optimize=False,
-                   disposal=1)
+    images[0].save(path, save_all=True, append_images=images[1:], duration=[ms for _, ms in timed], loop=0,
+                   optimize=False, disposal=1)
+
+
+def keep(name, ms):
+    """A script step for the tour: this screen stays `ms` milliseconds in the GIF."""
+    def step(terminal):
+        terminal.tour.append((tidy(terminal.color.clone()), ms))
+        return []
+    return step
+
+
+def tour(theme):
+    """The README's animation: the opening, the list, a project with its panel, the Git menu and Ctrl+K."""
+    from support import key, ctrl, esc
+    frames = [(f, 66) for f in splash_frames(fps=15, seconds=2.2)]
+    frames[-1] = (frames[-1][0], 900)
+    script = [keep("lista", 1100), key("down"), keep("", 350), key("down"), keep("", 350), key("up"), keep("", 350),
+              key("up"), keep("", 500), support.enter(), keep("proyecto", 1800), key("down"), keep("", 300),
+              key("down"), keep("", 600), support.enter(), keep("git", 1800), esc(), keep("", 400),
+              ctrl("k"), keep("buscar", 700)]
+    for ch in "commit":
+        script += [support.char(ch), keep("", 160)]
+    script += [keep("", 1600)]
+    terminal = run_app(script, theme=theme)
+    return frames + terminal.tour
+
+
+def theme_grid(themes, path, columns=3, gap=24):
+    """The project's menu in several themes, in one picture (a short last row is centered)."""
+    from PIL import Image
+    tiles = []
+    for theme in themes:
+        terminal = run_app([support.enter(), snap("p")], theme=theme)
+        tiles.append(to_image(terminal.shots["p"], f"{i18n.t('common.menu_name')} · {i18n.t('themes.' + theme)}",
+                              background=background()))
+    w, h = tiles[0].size
+    rows = (len(tiles) + columns - 1) // columns
+    grid = Image.new("RGBA", (w * columns + gap * (columns - 1), h * rows + gap * (rows - 1)), (0, 0, 0, 0))
+    for n, tile in enumerate(tiles):
+        row, col = divmod(n, columns)
+        in_row = min(columns, len(tiles) - row * columns)
+        left = (columns - in_row) * (w + gap) // 2
+        grid.paste(tile, (left + col * (w + gap), row * (h + gap)))
+    grid.save(path)
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/img")
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("out", nargs="?", default="docs/img")
+    parser.add_argument("--theme", default="nocturno")
+    parser.add_argument("--themes", default="clasico,nocturno,claro,contraste,brasa")
+    parser.add_argument("--gif", action="store_true")
+    args = parser.parse_args()
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
     i18n.load("es")
     demo_project()
-    terminal = run_app([snap("lista"), *pick("1"), snap("proyecto"), *pick("3"), snap("git")])
+    title = i18n.t("common.menu_name")
+    terminal = run_app([snap("lista"), *pick("1"), snap("proyecto"), *pick("3"), snap("git"), support.esc(),
+                        support.esc(), *pick("6"), snap("ajustes")], theme=args.theme)
     for name, shot in terminal.shots.items():
-        save(shot, out / name, i18n.t("common.menu_name"), png="--png" in sys.argv)
-    if "--gif" in sys.argv:
-        save_gif(splash_frames("armado"), out / "inicio.gif", i18n.t("common.menu_name"))
+        to_image(shot, title, background=background()).save(out / f"{name}.png")
+    theme_grid(args.themes.split(","), out / "temas.png")
+    if args.gif:
+        save_gif(tour(args.theme), out / "demo.gif", title)
     print("listo:", out)

@@ -5,7 +5,7 @@ import sys
 
 from menu import ui
 from menu.i18n import t
-from menu.ui import clip, style
+from menu.ui import style
 
 
 def open_in_explorer(folder):
@@ -21,8 +21,3 @@ def open_in_explorer(folder):
     except OSError:
         ui.say(style.red(t("common.open_explorer_failed")))
         return False
-
-
-def copy_path_message(text):
-    """Copies a path and returns the message to show."""
-    return clip.copy(text)

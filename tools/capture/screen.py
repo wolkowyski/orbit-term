@@ -149,8 +149,17 @@ def to_svg(screen, title="", cell_w=9.6, cell_h=20, background=None, chrome=True
         while x < len(row):  # letters in runs of the same color
             cell = row[x]
             end = x
-            while end < len(row) and (row[end].fg, row[end].bold) == (cell.fg, cell.bold) and row[end].char not in "▀▄█":
+            while end < len(row) and (row[end].fg, row[end].bold) == (cell.fg, cell.bold) and \
+                    row[end].char not in "▀▄█" and row[end].char not in QUADRANTS:
                 end += 1
+            if cell.char in QUADRANTS:
+                for n, on in enumerate(QUADRANTS[cell.char]):
+                    if on:
+                        out.append(f'<rect x="{pad + x * cell_w + (n % 2) * cell_w / 2:.1f}" '
+                                   f'y="{top + (n // 2) * cell_h / 2:.1f}" width="{cell_w / 2 + 0.6:.1f}" '
+                                   f'height="{cell_h / 2 + 0.6:.1f}" fill="{cell.fg or DEFAULT_FG}"/>')
+                x += 1
+                continue
             if cell.char in "▀▄█":
                 h = cell_h if cell.char == "█" else cell_h / 2
                 offset = cell_h / 2 if cell.char == "▄" else 0
@@ -201,6 +210,11 @@ def to_image(screen, title="", scale=1, background=None, chrome=True):
                 draw.rectangle([left, top, left + cell_w, top + cell_h // 2], fill=fg)
             elif cell.char == "▄":
                 draw.rectangle([left, top + cell_h // 2, left + cell_w, top + cell_h], fill=fg)
+            elif cell.char in QUADRANTS:
+                for n, on in enumerate(QUADRANTS[cell.char]):
+                    if on:
+                        qx, qy = left + (n % 2) * cell_w / 2, top + (n // 2) * cell_h / 2
+                        draw.rectangle([qx, qy, qx + cell_w / 2, qy + cell_h / 2], fill=fg)
             elif cell.char in LINES:
                 _line(draw, cell.char, left, top, cell_w, cell_h, fg, max(1, scale))
             elif cell.char != " ":
@@ -213,6 +227,11 @@ def _mix(a, b, amount):
     pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
     return "#%02X%02X%02X" % tuple(round(x + (y - x) * amount) for x, y in zip(pa, pb))
 
+
+# Quadrant blocks: which quarters are filled (top left, top right, bottom left, bottom right).
+QUADRANTS = {"▘": (1, 0, 0, 0), "▝": (0, 1, 0, 0), "▖": (0, 0, 1, 0), "▗": (0, 0, 0, 1), "▌": (1, 0, 1, 0),
+             "▐": (0, 1, 0, 1), "▚": (1, 0, 0, 1), "▞": (0, 1, 1, 0), "▛": (1, 1, 1, 0), "▜": (1, 1, 0, 1),
+             "▙": (1, 0, 1, 1), "▟": (0, 1, 1, 1)}
 
 # Box-drawing characters drawn as real lines (fonts often leave gaps between rows).
 LINES = {"─": "lr", "│": "ud", "┌": "rd", "┐": "ld", "└": "ru", "┘": "lu", "├": "udr", "┤": "udl",

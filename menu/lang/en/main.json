@@ -12,8 +12,6 @@
   "recent": "Used recently",
   "options": "Options",
   "missing_folder": "{path}  (doesn't exist)",
-  "git_branch": "branch {branch}",
-  "git_branch_changes": "branch {branch}, with unsaved changes",
   "search_title": "Search everything",
   "search_hint": "Type a word and the list shows only the actions that have it.",
   "app_settings_title": "{app} settings",

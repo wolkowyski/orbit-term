@@ -1,11 +1,10 @@
 """The project's panel: a summary at the top of a project's menu (branch, unsaved changes, last commit,
-version and how the last tests went). Three ways of drawing the same facts."""
+version and how the last tests went), drawn as a card."""
 from menu.i18n import t
 from menu.project.status import ago
 from menu.ui import style
 from menu.ui.text import cut, width
 
-STYLES = ("tarjeta", "barra", "tablero")
 WIDTH = 66
 
 
@@ -65,53 +64,5 @@ def card(f):
     return [top, *body, bottom]
 
 
-def _chip(text, bar):
-    return f"{bar} {text} {style.RESET}" if style.enabled() else f"[{text}]"
-
-
-def bar(f):
-    chips = [_chip(f["name"], style.HIGHLIGHT)]
-    if f["branch"] is not None:
-        chips.append(_chip(f["branch"], style.BOX))
-        mark = "●" if f["changes_color"] == "yellow" else "✓"
-        chips.append(_chip(style.color(f["changes_color"], f"{mark} {f['changes']}"), style.BOX))
-    if f["version"]:
-        chips.append(_chip(f"v{f['version']}", style.BOX))
-    chips.append(_chip(style.color(f["tests_color"], f["tests"]), style.BOX))
-    line = " ".join(chips)
-    second = ""
-    if f["branch"] is not None:
-        second = style.gray(t("panel.last") + " ") + _commit_text(f, WIDTH - width(t("panel.last")) - 1)
-    lines = [line]
-    if second:
-        lines.append(second)
-    size = max(width(x) for x in lines)
-    return [_pad(x, size) for x in lines]
-
-
-def board(f):
-    columns = []
-    if f["branch"] is not None:
-        columns.append((t("panel.branch"), style.cyan(f["branch"])))
-        columns.append((t("panel.changes_title"), style.color(f["changes_color"], f["changes"])))
-    columns.append((t("panel.version"), f["version"] or style.gray(t("panel.no_version"))))
-    columns.append((t("panel.tests"), style.color(f["tests_color"], f["tests"])))
-    cell = max(14, max(max(width(a), width(b)) for a, b in columns) + 3)
-    heads = "".join(_pad(style.gray(a.upper()), cell) for a, _ in columns)
-    values = "".join(_pad(b, cell) for _, b in columns)
-    size = cell * len(columns)
-    rule = style.gray("─" * size)
-    lines = [_pad(style.cyan(f["name"]), size), rule, _pad(heads, size), _pad(values, size)]
-    if f["branch"] is not None:
-        lines.append(_pad(style.gray(t("panel.last") + " ") + _commit_text(f, size - width(t("panel.last")) - 1), size))
-    else:
-        lines.append(_pad(style.gray(t("panel.no_git")), size))
-    lines.append(rule)
-    return lines
-
-
-RENDERERS = {"tarjeta": card, "barra": bar, "tablero": board}
-
-
-def draw(status, name, kind="tarjeta"):
-    return RENDERERS.get(kind, card)(facts(status, name))
+def draw(status, name):
+    return card(facts(status, name))
