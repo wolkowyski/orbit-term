@@ -3,7 +3,7 @@
   "editor_failed": "Couldn't open '{editor}': {error}",
   "code_missing": "I can't find VS Code's 'code' command.",
   "code_hint": "In VS Code: Ctrl+Shift+P, and look for 'Shell Command: Install code command in PATH'.",
-  "opening_default": "Opening with Windows' default program...",
+  "opening_default": "Opening with the system's default program...",
   "open_failed": "Couldn't open {name}: {error}",
   "no_editor": "I couldn't open the editor. Change 'Text editor' in Settings.",
   "version_not_found": "I can't find {variable} in {file}",

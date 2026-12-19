@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from menu import ui
@@ -40,17 +41,27 @@ def open_in_editor(paths):
     if editor_setting.lower() == "code":
         ui.say(style.yellow(t("notes.code_missing")))
         ui.say(style.gray(t("notes.code_hint")))
+    ui.say(style.gray(t("notes.opening_default")))
+    for path in paths:
+        try:
+            open_with_default_program(path)
+        except OSError as error:
+            ui.say(style.red(t("notes.open_failed", name=Path(path).name, error=error)))
+            ui.say(style.red(t("notes.no_editor")))
+            return False
+    return True
+
+
+def open_with_default_program(path):
+    """Opens a file with the program the system uses for it (Windows, macOS or Linux)."""
     if os.name == "nt":
-        ui.say(style.gray(t("notes.opening_default")))
-        for path in paths:
-            try:
-                os.startfile(path)
-            except OSError as error:
-                ui.say(style.red(t("notes.open_failed", name=Path(path).name, error=error)))
-                return False
-        return True
-    ui.say(style.red(t("notes.no_editor")))
-    return False
+        os.startfile(path)
+        return
+    opener = "open" if sys.platform == "darwin" else "xdg-open"
+    if not shutil.which(opener):
+        raise OSError(opener)
+    subprocess.Popen([opener, str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
 
 
 def edit_version_and_notes():

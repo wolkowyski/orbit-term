@@ -25,7 +25,7 @@
   "qt_variable": "Variable de entorno de Qt",
   "qt_variable_help": "Con esta variable se le avisa al programa qué PySide usar (por ejemplo SIMPLEWORSHIP_QT=pyside6).",
   "editor": "Editor de texto",
-  "editor_help": "Programa que abre los archivos (VS Code: \"code\"). Si no lo encuentra, usa el predeterminado de Windows.",
+  "editor_help": "Programa que abre los archivos (VS Code: \"code\"). Si no lo encuentra, usa el que tu sistema tenga para cada archivo.",
   "use_colors": "Usar colores",
   "use_colors_help": "Apágalo si la terminal muestra símbolos raros.",
   "separate_terminal": "Ejecutar en terminal aparte",

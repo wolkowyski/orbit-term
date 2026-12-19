@@ -171,3 +171,29 @@ class NewNameTests(unittest.TestCase):
         text = (self.folder / ".gitignore").read_text(encoding="utf-8")
         self.assertEqual(added, [".venv2"])
         self.assertEqual(text.count("# Entornos virtuales"), 1)
+
+
+class DefaultProgramTests(unittest.TestCase):
+    """Without the editor of the settings, files open with the system's own program on every system."""
+
+    def test_linux_and_macos_use_their_own_opener(self):
+        from unittest import mock
+        from menu.project import version_notes as N
+        with mock.patch.object(N.os, "name", "posix"), mock.patch.object(N.sys, "platform", "linux"), \
+                mock.patch.object(N.shutil, "which", return_value="/usr/bin/xdg-open"), \
+                mock.patch.object(N.subprocess, "Popen") as popen:
+            N.open_with_default_program("notas.md")
+        self.assertEqual(popen.call_args[0][0], ["xdg-open", "notas.md"])
+        with mock.patch.object(N.os, "name", "posix"), mock.patch.object(N.sys, "platform", "darwin"), \
+                mock.patch.object(N.shutil, "which", return_value="/usr/bin/open"), \
+                mock.patch.object(N.subprocess, "Popen") as popen:
+            N.open_with_default_program("notas.md")
+        self.assertEqual(popen.call_args[0][0], ["open", "notas.md"])
+
+    def test_without_an_opener_it_says_why(self):
+        from unittest import mock
+        from menu.project import version_notes as N
+        with mock.patch.object(N.os, "name", "posix"), mock.patch.object(N.sys, "platform", "linux"), \
+                mock.patch.object(N.shutil, "which", return_value=None):
+            with self.assertRaises(OSError):
+                N.open_with_default_program("notas.md")

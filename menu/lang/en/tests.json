@@ -156,6 +156,8 @@
     "test_pieces.TextMeasureTests.test_width_counts_columns": "Width is measured in screen columns",
     "test_pieces.TextMeasureTests.test_window_slides_with_colors": "Show part of a text with colors",
     "test_pieces.TextMeasureTests.test_word_at": "Find the word under the mouse",
+    "test_projects.DefaultProgramTests.test_linux_and_macos_use_their_own_opener": "On Linux and macOS files open with the system's program",
+    "test_projects.DefaultProgramTests.test_without_an_opener_it_says_why": "If there's no way to open files, it says why",
     "test_projects.NewNameTests.test_a_gitignore_written_with_the_old_name_is_not_marked_twice": "A .gitignore written with the old name isn't marked twice",
     "test_projects.NewNameTests.test_old_environment_variables_still_work": "The old PYKITO_ variables still work",
     "test_projects.NewNameTests.test_the_old_data_folder_is_copied_once_and_kept": "Pykito Menu's data moves to Orbit once and isn't deleted",
