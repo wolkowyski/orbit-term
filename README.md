@@ -15,6 +15,7 @@ todo con el ratón o el teclado.</p>
   <img src="https://img.shields.io/badge/dependencias-ninguna-9ECE6A" alt="Sin dependencias">
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-7DCFFF" alt="Windows, Linux y macOS">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-E0AF68" alt="Español e inglés">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-8B93A7" alt="Licencia MIT"></a>
 </p>
 
 <p align="center"><img src="docs/img/demo.gif" alt="Orbit abriendo, entrando a un proyecto, al menú de Git y buscando una acción" width="860"></p>
@@ -131,3 +132,8 @@ Tus proyectos se guardan en `proyectos.json`, en la carpeta de configuración de
 Orbit empezó como **Pykito Menu**, el menú de terminal de [disruptedtag](https://github.com/disruptedtag).
 Lo que se configuró con ese nombre sigue funcionando: los datos se copian solos a la carpeta nueva y las
 variables `PYKITO_` siguen andando.
+
+## Licencia
+
+Orbit se comparte con la [licencia MIT](LICENSE): podés usarlo, cambiarlo y compartirlo, siempre que se mantenga el aviso
+de quiénes lo hicieron.
