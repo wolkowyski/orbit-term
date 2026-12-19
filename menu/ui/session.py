@@ -21,6 +21,8 @@ class Session:
         self.interactive = terminal is not None or sys.stdout.isatty()
         self.painter = Painter(terminal) if terminal else None
         self.transcript = Transcript()
+        self.slides = False   # the sliding transition between menus (switched on by the app, per its settings)
+        self._trail = []      # the menus shown on the way here, to know if the next one goes deeper or back
         self._input = input_function
         self._print = output
 
@@ -28,9 +30,27 @@ class Session:
     def full_screen(self):
         return self.terminal is not None
 
-    def run(self, screen):
+    def run(self, screen, slide=0):
         screen.session = self
-        return run(screen, self.terminal, self.painter)
+        return run(screen, self.terminal, self.painter, slide=slide if self.slides else 0)
+
+    def run_home(self, screen):
+        """The first screen (the list of projects): coming back to it slides in from the left."""
+        slide = -1 if self._trail else 0
+        self._trail = []
+        return self.run(screen, slide=slide)
+
+    def _direction(self, screen):
+        """1 for a menu not seen on the way here (deeper), -1 for one seen before (back), 0 for the same menu
+        drawn again after one of its actions."""
+        mark = screen.signature()
+        if self._trail and self._trail[-1] == mark:
+            return 0
+        if mark in self._trail:
+            del self._trail[self._trail.index(mark) + 1:]
+            return -1
+        self._trail.append(mark)
+        return 1
 
     # --- what the actions say ---
 
@@ -137,7 +157,7 @@ class Session:
         """A menu of buttons. Returns the chosen key."""
         screen = screen_class(entries, header=header, shortcuts=shortcuts, esc=esc, search=search, **options)
         if self.full_screen:
-            return self.run(screen)
+            return self.run(screen, slide=self._direction(screen))
         for line in screen.plain_lines():
             self._print(line)
         valid = screen.plain_keys()

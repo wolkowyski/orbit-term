@@ -2,7 +2,7 @@
 import re
 
 from menu.ui import style
-from menu.ui.text import clip, RESET
+from menu.ui.text import clip, window, RESET
 
 HIDE_CURSOR, SHOW_CURSOR = "\033[?25l", "\033[?25h"
 _RESETS = re.compile(r"\033\[0*m")
@@ -25,14 +25,19 @@ class Painter:
     def invalidate(self):
         self.last = None
 
-    def paint(self, rows, cursor=None):
-        """`cursor` = (row, column) where to leave the visible cursor, or None to keep it hidden."""
+    def paint(self, rows, cursor=None, shift=0):
+        """`cursor` = (row, column) where to leave the visible cursor, or None to keep it hidden. `shift` moves
+        everything that many columns to the right (or to the left, if negative), for the sliding transition."""
         columns, height = self.terminal.size()
         usable = max(1, columns - 1)
         base = style.base()
         out = [HIDE_CURSOR]
         for index in range(height):
             row = rows[index] if index < len(rows) else ""
+            if shift > 0:
+                row = " " * shift + row
+            elif shift < 0:
+                row = window(row, -shift, usable)
             row = on_base(f"{clip(row.rstrip(' '), usable)}{RESET}", base)
             out.append(f"\033[{index + 1};1H{row}\033[K")
         if cursor is not None and 0 <= cursor[0] < height:

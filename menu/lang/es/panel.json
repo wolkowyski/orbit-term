@@ -1,7 +1,4 @@
 {
-  "branch": "rama",
-  "last": "último",
-  "version": "versión",
   "tests": "tests",
   "changes_title": "cambios",
   "changes": "{n} sin guardar",
@@ -16,5 +13,16 @@
   "minutes_ago": "hace {n} min",
   "hours_ago": "hace {n} h",
   "yesterday": "ayer",
-  "days_ago": "hace {n} días"
+  "days_ago": "hace {n} días",
+  "last_commit": "último commit",
+  "github": "GitHub",
+  "github_none": "sin conectar a GitHub",
+  "github_ahead": "↑{n} sin subir",
+  "github_behind": "↓{n} por traer",
+  "github_synced": "al día con {name}",
+  "activity_title": "actividad · {n} semanas",
+  "activity_word": "actividad",
+  "weeks": "{n} semanas",
+  "day_initials": "LMMJVSD",
+  "from_tag": "(del tag)"
 }

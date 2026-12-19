@@ -18,6 +18,7 @@ from menu.ui.menu_screen import Entry, item, section
 
 PROJECT_AREA = "main.area"
 NO_SPLASH = "NO_SPLASH"       # ORBIT_NO_SPLASH, set by the tests: the opening animation is not shown
+NO_TRANSITIONS = "NO_TRANSITIONS"   # ORBIT_NO_TRANSITIONS, set by the tests: menus do not slide
 
 
 def open_search():
@@ -85,7 +86,9 @@ def project_menu(data):
     try:
         while True:
             ui.clear()
-            panel_lines = panel.draw(status.read(), project.name)
+            session = ui.current()
+            rows = session.terminal.size()[1] if session.full_screen else None
+            panel_lines = panel.draw(status.read(), project.name, rows)
             header = [*panel_lines, style.gray(t("main.where", menu=t("common.menu_name"), folder=P.folder())), ""]
             choice = ui.menu(project_entries(), header=header, shortcuts={"ctrl+k": "@search"})
             if choice == "0":
@@ -107,7 +110,7 @@ def choose_project():
     ui.clear()
     screen = ProjectListScreen(P.projects)
     if ui.current().full_screen:
-        return ui.run(screen)
+        return ui.current().run_home(screen)
     return plain_project_list(screen)
 
 
@@ -152,6 +155,7 @@ def main(terminal_factory=None):
     style.use_theme(preferences.get("tema"))
     terminal = (terminal_factory or open_terminal)()
     session = Session(terminal)
+    session.slides = preferences.get("transiciones") and not env(NO_TRANSITIONS)
     ui.use(session)
     style.set_enabled(session.interactive)
     if terminal is not None:

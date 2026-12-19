@@ -87,7 +87,7 @@ class GitShortcutTests(ProgramTestCase):
 
     def test_ctrl_k_works_inside_the_git_menu_too(self):
         self.run_program(
-            pick("1"), assert_on_screen("rama main"), pick("3"), assert_on_screen("Hacer commit"),
+            pick("1"), assert_on_screen("main · "), pick("3"), assert_on_screen("Hacer commit"),
             ctrl("k"), assert_on_screen("Buscar en todo"), esc(),
             assert_on_screen("Hacer commit"), pick("0"), pick("0"), pick("5"))
 

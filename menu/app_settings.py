@@ -1,7 +1,7 @@
-"""Settings of the menu itself (not of a project): how it looks, its language, the opening animation and
-where it keeps its data."""
+"""Settings of the menu itself (not of a project): how it looks, its language, the opening animation, the
+transitions between screens and where it keeps its data."""
 from menu import i18n, ui
-from menu.core import preferences, store
+from menu.core import preferences, store, trash
 from menu.i18n import t
 from menu.system import open_in_explorer
 from menu.ui import style
@@ -76,6 +76,12 @@ def toggle_animation():
     _save("inicio_animado", not preferences.get("inicio_animado"))
 
 
+def toggle_transitions():
+    value = not preferences.get("transiciones")
+    _save("transiciones", value)
+    ui.current().slides = value and ui.current().full_screen
+
+
 def _save(key, value):
     try:
         preferences.set(key, value)
@@ -107,12 +113,15 @@ def app_settings():
                 item("1", t("main.theme"), style.gray(theme_name(style.theme()))),
                 item("2", t("main.language"), style.gray(language_name(i18n.language()))),
                 item("3", t("main.opening_animation"), yes_no(preferences.get("inicio_animado"))),
+                item("4", t("main.transitions"), yes_no(preferences.get("transiciones"))),
                 section(t("main.group_data")),
-                item("4", t("main.open_data_folder"), style.gray(str(store.data_folder()))),
-                item("5", t("main.open_backups_folder"), style.gray(str(store.backups_folder()))),
+                item("5", t("main.open_data_folder"), style.gray(str(store.data_folder()))),
+                item("6", t("main.open_backups_folder"), style.gray(str(store.backups_folder()))),
+                item("7", t("main.open_trash_folder"), style.gray(str(trash.folder()))),
                 item("0", t("main.back_to_list"), keep=True)]
         choice = ui.menu(rows, header=header)
         if choice == "0":
             return
-        {"1": choose_theme, "2": choose_language, "3": toggle_animation,
-         "4": lambda: open_folder(store.data_folder()), "5": lambda: open_folder(store.backups_folder())}[choice]()
+        {"1": choose_theme, "2": choose_language, "3": toggle_animation, "4": toggle_transitions,
+         "5": lambda: open_folder(store.data_folder()), "6": lambda: open_folder(store.backups_folder()),
+         "7": lambda: open_folder(trash.folder())}[choice]()

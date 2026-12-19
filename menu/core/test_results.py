@@ -26,9 +26,23 @@ def last(project_key):
     return None
 
 
+HISTORY = 12   # how many runs the panel draws
+
+
+def history(project_key):
+    """The last runs, oldest first, as True (passed) / False (failed)."""
+    item = _read().get(project_key)
+    runs = item.get("historial") if isinstance(item, dict) else None
+    if isinstance(runs, list) and all(isinstance(r, bool) for r in runs):
+        return runs[-HISTORY:]
+    last_run = last(project_key)
+    return [last_run[0]] if last_run else []
+
+
 def remember(project_key, passed, when=None):
     data = _read()
-    data[project_key] = {"ok": bool(passed), "cuando": when if when is not None else time.time()}
+    runs = (history(project_key) + [bool(passed)])[-HISTORY:]
+    data[project_key] = {"ok": bool(passed), "cuando": when if when is not None else time.time(), "historial": runs}
     try:
         _path().parent.mkdir(parents=True, exist_ok=True)
         _path().write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

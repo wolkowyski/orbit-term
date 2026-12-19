@@ -1,11 +1,11 @@
-"""The menu's own settings (not a project's): theme, language and the opening animation. They live in
+"""The menu's own settings (not a project's): theme, language, the opening animation and the transitions. They live in
 ajustes.json, beside proyectos.json. A missing or broken file just means the defaults."""
 import json
 import os
 
 from menu.core import store
 
-DEFAULTS = {"tema": "clasico", "idioma": "", "inicio_animado": True}
+DEFAULTS = {"tema": "clasico", "idioma": "", "inicio_animado": True, "transiciones": True}
 
 _values = None
 

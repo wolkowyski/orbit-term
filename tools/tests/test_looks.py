@@ -10,13 +10,15 @@ from pathlib import Path
 
 from support import (FakeTerminal, ScriptExhausted, TempRepo, UITestCase, assert_on_screen, char, enter, esc,
                      key, GIT)
-from menu import app, i18n
+from menu import app, i18n, ui
 from menu.core import preferences, store, test_results
 from menu.core import project as P
 from menu.ui import panel, style
 from menu.ui.render import Painter, on_base
 from menu.ui.screen import run
 from menu.ui.splash import Splash
+from menu.ui.menu_screen import item
+from menu.ui.text import strip_ansi
 
 
 class TempDataMixin:
@@ -230,6 +232,49 @@ class SplashTests(TempDataMixin, UITestCase):
         app.main(terminal_factory=lambda: terminal)
 
 
+class TransitionTests(UITestCase):
+    """Menus slide in: from the right when going deeper, from the left when going back."""
+
+    def setUp(self):
+        super().setUp()
+        from menu.ui import screen
+        self.addCleanup(setattr, screen, "SLIDE_FRAME", screen.SLIDE_FRAME)
+        screen.SLIDE_FRAME = 0
+
+    def menu_of(self, *labels):
+        from menu.ui.menu_screen import MenuScreen, item
+        return MenuScreen([item(str(i), label) for i, label in enumerate(labels, 1)])
+
+    def test_deeper_back_and_the_same_menu_again(self):
+        session = self.session()
+        main, git, commit = self.menu_of("Git", "Ajustes"), self.menu_of("Commit", "Ramas"), self.menu_of("Sí")
+        self.assertEqual(session._direction(main), 1)
+        self.assertEqual(session._direction(git), 1)
+        self.assertEqual(session._direction(self.menu_of("Commit", "Ramas")), 0)   # after one of its actions
+        self.assertEqual(session._direction(commit), 1)
+        self.assertEqual(session._direction(self.menu_of("Git", "Ajustes")), -1)  # back to the first
+        self.assertEqual(session._direction(git), 1)
+
+    def test_a_slide_draws_the_menu_moving_into_place(self):
+        session = self.install(enter())
+        session.slides = True
+        frames = []
+        original = self.terminal.write
+        self.terminal.write = lambda data: (frames.append(data), original(data))
+        ui.menu([item("1", "Primera opción"), item("0", "Volver", keep=True)])
+        drawn = [f for f in frames if "Primera opción" in f]
+        self.assertGreaterEqual(len(drawn), 5)  # four frames of the slide and the menu in its place
+        columns = [strip_ansi(f.split("Primera opción")[0]).rsplit("H", 1)[-1] for f in drawn]
+        self.assertGreater(len(columns[0]), len(columns[-1]))
+
+    def test_it_can_be_switched_off(self):
+        session = self.install(enter())
+        session.slides = False
+        before = self.terminal.frames
+        ui.menu([item("1", "Primera opción")])
+        self.assertLessEqual(self.terminal.frames - before, 2)
+
+
 @unittest.skipUnless(GIT, "Git is not installed")
 class PanelTests(TempDataMixin, UITestCase):
     def setUp(self):
@@ -260,15 +305,58 @@ class PanelTests(TempDataMixin, UITestCase):
         self.assertTrue((self.data / "pruebas.json").is_file())
         self.assertEqual(self.repo.git("status", "--porcelain").count("pruebas"), 0)
 
-    def test_the_card_shows_every_fact_with_rows_of_the_same_width(self):
+    def test_the_board_shows_every_fact_and_the_activity_map(self):
         from menu.project import status
-        from menu.ui.text import width
+        from menu.ui.text import strip_ansi
+        test_results.remember(str(self.repo.path), False, time.time() - 600)
         test_results.remember(str(self.repo.path), True, time.time() - 120)
-        lines = panel.draw(status.read(), "Demo")
+        lines = [strip_ansi(line) for line in panel.draw(status.read(), "Demo", rows=40)]
         text = "\n".join(lines)
-        for fact in ("Demo", "main", "2 sin guardar", "2.0.1", "Arreglo del inicio", "pasaron hace 2 min"):
+        for fact in ("Demo", "main", "2 sin guardar", "2.0.1", "Arreglo del inicio", "pasaron hace 2 min",
+                     "ACTIVIDAD · 12 SEMANAS", "sin conectar a GitHub"):
             self.assertIn(fact, text)
-        self.assertEqual(len({width(line) for line in lines}), 1)
+        self.assertEqual(len(lines), 11)
+        self.assertIn("▒", text)   # the two commits of today
+        self.assertIn("●●", text)  # the last two test runs
+
+    def test_the_activity_map_counts_commits_per_day(self):
+        import datetime
+        from menu.ui.text import strip_ansi
+        today = datetime.date(2026, 12, 19)  # a Saturday
+        activity = {today: 8, today - datetime.timedelta(days=1): 1, today - datetime.timedelta(days=7): 3}
+        rows = [strip_ansi(r) for r in panel.heat_rows(activity, today)]
+        self.assertEqual(len(rows), 7)
+        self.assertTrue(rows[5].endswith("▒ █"))      # Saturday: 3 commits last week, 8 today
+        self.assertTrue(rows[4].endswith("░"))        # Friday: 1 commit
+        self.assertTrue(rows[6].endswith("  "))       # Sunday: still to come
+        self.assertEqual(rows[0][0], "L")
+
+    def test_a_short_window_folds_the_panel(self):
+        from menu.project import status
+        from menu.ui.text import strip_ansi
+        lines = [strip_ansi(line) for line in panel.draw(status.read(), "Demo", rows=24)]
+        self.assertEqual(len(lines), 6)
+        self.assertIn("actividad", lines[4])
+
+    def test_the_version_comes_from_the_last_tag_when_there_is_no_version_file(self):
+        from menu.project import status
+        (self.repo.path / "app" / "core" / "constants.py").unlink()
+        self.repo.git("tag", "v0.3.0")
+        s = status.read()
+        self.assertEqual((s.version, s.version_from_tag), ("v0.3.0", True))
+
+    def test_github_shows_what_is_left_to_upload(self):
+        from menu.project import status
+        remote = Path(tempfile.mkdtemp(prefix="remoto "))
+        self.addCleanup(shutil.rmtree, remote, True)
+        self.repo.git("init", "-q", "--bare", str(remote))
+        self.repo.git("remote", "add", "origin", str(remote))
+        self.repo.git("push", "-q", "-u", "origin", "main")
+        self.assertEqual(status.read().upstream, "origin/main")
+        self.repo.git("commit", "-q", "-am", "otro")
+        s = status.read()
+        self.assertEqual((s.ahead, s.behind), (1, 0))
+        self.assertIn("↑1 sin subir", "\n".join(panel.draw(s, "Demo", rows=40)))
 
     def test_a_project_without_git_says_so(self):
         from menu.project import status

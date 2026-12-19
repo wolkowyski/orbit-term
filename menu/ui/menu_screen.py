@@ -369,6 +369,11 @@ class MenuScreen(Screen):
             return style.gray(t("menu.matches", count=count)) if count else style.red(t("menu.no_matches", query=query))
         return ""
 
+    def signature(self):
+        """What makes this menu the same menu when it is drawn again: its numbered options (the recent actions
+        and the texts beside the options change, so they do not count)."""
+        return tuple((e.number, strip_ansi(e.label)) for e in self.entries if e.number)
+
     @staticmethod
     def _prefix(entry, digits):
         """«1. » or «* », right-aligned so «9.» and «10.» line up."""

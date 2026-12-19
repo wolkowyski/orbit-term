@@ -23,9 +23,10 @@ os.environ["XDG_CONFIG_HOME"] = str(_TEMP_HOME / ".config")
 os.environ["ORBIT_MENU_CONFIG"] = str(_TEMP_HOME / "data" / "proyectos.json")
 os.environ["GIT_CONFIG_GLOBAL"] = str(_TEMP_HOME / "gitconfig")
 os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
-for name in ("LANG", "PLAIN", "MENU_CONFIG", "NO_SPLASH", "SPLASH", "PANEL"):
+for name in ("LANG", "PLAIN", "MENU_CONFIG", "NO_SPLASH", "NO_TRANSITIONS", "SPLASH", "PANEL"):
     os.environ.pop("PYKITO_" + name, None)
 os.environ["ORBIT_NO_SPLASH"] = "1"
+os.environ["ORBIT_NO_TRANSITIONS"] = "1"
 os.environ.pop("ORBIT_LANG", None)
 (_TEMP_HOME / "gitconfig").write_text("[user]\n\tname = Orbit Test\n\temail = test@example.com\n"
                                       "[init]\n\tdefaultBranch = main\n", encoding="utf-8")

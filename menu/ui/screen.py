@@ -65,11 +65,18 @@ class Screen:
         return self.marquee.tick(now)
 
 
-def run(screen, terminal, painter, clock=time.monotonic):
-    """Shows `screen` until it finishes and returns its result."""
+SLIDE_STEPS = (8, 5, 3, 1)   # columns away from its place in each frame of the sliding transition
+SLIDE_FRAME = 0.022          # seconds per frame: the whole slide takes less than a tenth of a second
+
+
+def run(screen, terminal, painter, clock=time.monotonic, slide=0):
+    """Shows `screen` until it finishes and returns its result. `slide`: 1 makes the screen come in from the
+    right (going deeper), -1 from the left (going back), 0 just appears."""
     viewport = Viewport()
     screen.clock = clock
     painter.invalidate()
+    if slide:
+        _slide_in(screen, terminal, painter, viewport, slide)
     while not screen.done:
         columns, rows = terminal.size()
         frame = screen.render(columns, rows)
@@ -98,6 +105,17 @@ def run(screen, terminal, painter, clock=time.monotonic):
                 viewport.follow = False  # with the mouse the view does not move by itself
             screen.on_mouse(event, viewport.line_at(event.y), frame)
     return screen.result
+
+
+def _slide_in(screen, terminal, painter, viewport, direction):
+    columns, rows = terminal.size()
+    frame = screen.render(columns, rows)
+    viewport.header, viewport.footer = frame.header, frame.footer
+    visible, _ = viewport.visible(frame.lines, rows, frame.focus)
+    for step in SLIDE_STEPS:
+        painter.paint(visible, None, shift=step * direction)
+        time.sleep(SLIDE_FRAME)
+    painter.invalidate()
 
 
 def _window_cursor(frame, viewport, offset, rows):
