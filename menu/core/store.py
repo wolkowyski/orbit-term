@@ -1,10 +1,11 @@
-"""Where the projects are kept: proyectos.json in the user's settings folder (on Windows %APPDATA%\\PykitoMenu),
+"""Where the projects are kept: proyectos.json in the user's settings folder (on Windows %APPDATA%\\Orbit),
 never inside the menu or inside a project, so the menu can live anywhere and does not touch the projects' Git.
 
 The file format (and its Spanish keys) is the same as always, so existing files keep working."""
 import json
 import os
 import re
+import shutil
 import time
 from pathlib import Path
 
@@ -13,15 +14,27 @@ from menu.i18n import t
 
 
 def config_path():
-    """Where proyectos.json is. The PYKITO_MENU_CONFIG variable can point somewhere else."""
-    custom = os.environ.get(C.CONFIG_ENV)
+    """Where proyectos.json is. The ORBIT_MENU_CONFIG variable can point somewhere else."""
+    custom = C.env(C.CONFIG_ENV)
     if custom:
         return Path(custom)
     if os.name == "nt":
         root = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
     else:
         root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return root / "PykitoMenu" / "proyectos.json"
+    bring_old_data(root / C.OLD_DATA_FOLDER, root / C.DATA_FOLDER)
+    return root / C.DATA_FOLDER / "proyectos.json"
+
+
+def bring_old_data(old, new):
+    """The first time after the change of name, the data of Pykito Menu is copied to Orbit's folder (the old
+    folder stays as it was, just in case)."""
+    if new.exists() or not old.is_dir():
+        return
+    try:
+        shutil.copytree(old, new)
+    except OSError:
+        pass  # then Orbit starts with an empty list; the old folder is still there
 
 
 def data_folder():
@@ -39,7 +52,7 @@ def qt_variable_for(name):
 
 
 def default_excluded(folder):
-    """If the Pykito Menu folder is inside the project, it does not go into zips nor counts as a change."""
+    """If the menu's own folder is inside the project, it does not go into zips nor counts as a change."""
     try:
         relative = C.MENU_ROOT.resolve().relative_to(Path(folder).resolve())
     except (OSError, ValueError):

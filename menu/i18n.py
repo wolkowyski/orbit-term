@@ -2,12 +2,12 @@
 
 Each file is a group: the key "help" in git.json is read as t("git.help"). Nested objects add more dots.
 To add a language, copy the es folder with another name (for example en) and translate the values; choose it
-with the PYKITO_LANG environment variable. A text missing in that language falls back to Spanish."""
+in the menu's settings or with the ORBIT_LANG environment variable. A text missing in that language falls back to Spanish."""
 import json
 import os
 from pathlib import Path
 
-from menu.constants import APP_NAME
+from menu.constants import APP_NAME, env
 
 LANG_DIR = Path(__file__).resolve().parent / "lang"
 DEFAULT_LANGUAGE = "es"
@@ -41,9 +41,9 @@ def read_language(language):
 
 
 def load(language=None):
-    """Loads a language (by default the one in PYKITO_LANG, or Spanish)."""
+    """Loads a language (by default the one in ORBIT_LANG, or Spanish)."""
     global _texts, _language
-    language = language or os.environ.get("PYKITO_LANG") or DEFAULT_LANGUAGE
+    language = language or env("LANG") or DEFAULT_LANGUAGE
     if not (LANG_DIR / language).is_dir():
         language = DEFAULT_LANGUAGE
     texts = read_language(DEFAULT_LANGUAGE)

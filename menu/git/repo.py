@@ -11,6 +11,8 @@ from menu.git.runner import run, colored_lines
 from menu.i18n import t
 from menu.ui import style
 
+OLD_MARKER = "# Entornos virtuales (Pykito Menu)"   # written by the menu before its new name
+
 
 def excluded_names():
     project = P.current
@@ -59,8 +61,8 @@ def ensure_gitignore(base, environments):
         return [], ""
     newline = "\r\n" if b"\r\n" in raw else "\n"
     added = "" if not raw or raw.endswith(b"\n") else newline
-    marker = "# Entornos virtuales (Pykito Menu)"
-    if marker not in text:
+    marker = f"# Entornos virtuales ({C.APP_NAME})"
+    if marker not in text and OLD_MARKER not in text:
         added += ("" if not raw else newline) + marker + newline
     added += "".join(f"/{f}/{newline}" for f in missing)
     try:

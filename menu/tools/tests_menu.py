@@ -25,7 +25,7 @@ def run_tests(arguments, title):
         ui.say(style.red(t("tools.runner_missing", path=RUNNER)))
         ui.pause()
         return
-    with tempfile.TemporaryDirectory(prefix="pykito_tests_") as folder:
+    with tempfile.TemporaryDirectory(prefix="orbit_tests_") as folder:
         report_path = Path(folder) / "report.json"
         command = [sys.executable, str(RUNNER), *arguments, "--json", str(report_path), "--no-color"]
         try:

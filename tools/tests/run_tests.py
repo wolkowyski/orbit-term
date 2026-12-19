@@ -1,4 +1,4 @@
-"""Runs the menu's tests. From the «Pykito Menu» folder:
+"""Runs the menu's tests. From the menu's folder:
 
     python tools/tests/run_tests.py                 all the tests
     python tools/tests/run_tests.py --group git     one group (see --list)

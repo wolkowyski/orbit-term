@@ -25,9 +25,9 @@ class TempDataMixin:
     def use_temp_data(self):
         self.data = Path(tempfile.mkdtemp(prefix="datos tema "))
         self.addCleanup(shutil.rmtree, self.data, True)
-        old = os.environ["PYKITO_MENU_CONFIG"]
-        os.environ["PYKITO_MENU_CONFIG"] = str(self.data / "proyectos.json")
-        self.addCleanup(os.environ.__setitem__, "PYKITO_MENU_CONFIG", old)
+        old = os.environ["ORBIT_MENU_CONFIG"]
+        os.environ["ORBIT_MENU_CONFIG"] = str(self.data / "proyectos.json")
+        self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", old)
         preferences.load()
         self.addCleanup(preferences.load)
         self.addCleanup(style.use_theme, style.theme())
@@ -219,8 +219,8 @@ class SplashTests(TempDataMixin, UITestCase):
             self.assertEqual(terminal.screen.scrolled, 0)
 
     def test_the_menu_opens_with_it_unless_it_is_switched_off(self):
-        os.environ.pop("PYKITO_NO_SPLASH")
-        self.addCleanup(os.environ.__setitem__, "PYKITO_NO_SPLASH", "1")
+        os.environ.pop("ORBIT_NO_SPLASH")
+        self.addCleanup(os.environ.__setitem__, "ORBIT_NO_SPLASH", "1")
         P.projects = [store.new_project("Demo", self.data)]
         store.save(P.projects)
         self.addCleanup(setattr, P, "projects", [])

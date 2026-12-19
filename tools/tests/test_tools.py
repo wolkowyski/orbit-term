@@ -37,7 +37,7 @@ class FolderTestCase(unittest.TestCase):
         self.folder = Path(tempfile.mkdtemp(prefix="tests falsos "))
         self.addCleanup(shutil.rmtree, self.folder, True)
         (self.folder / "test_example.py").write_text(FAKE_TESTS, encoding="utf-8")
-        self.env = dict(os.environ, PYKITO_MENU_CONFIG=str(self.folder / "datos" / "proyectos.json"))
+        self.env = dict(os.environ, ORBIT_MENU_CONFIG=str(self.folder / "datos" / "proyectos.json"))
 
     def run_tests(self, *arguments):
         return subprocess.run([sys.executable, str(RUNNER), "--start-dir", str(self.folder), "--no-color",
@@ -130,9 +130,9 @@ class ToolsMenuTests(UITestCase):
         self.addCleanup(shutil.rmtree, self.folder, True)
         old_runner = tests_menu.RUNNER
         self.addCleanup(setattr, tests_menu, "RUNNER", old_runner)
-        old_config = os.environ["PYKITO_MENU_CONFIG"]
-        os.environ["PYKITO_MENU_CONFIG"] = str(self.folder / "datos" / "proyectos.json")
-        self.addCleanup(os.environ.__setitem__, "PYKITO_MENU_CONFIG", old_config)
+        old_config = os.environ["ORBIT_MENU_CONFIG"]
+        os.environ["ORBIT_MENU_CONFIG"] = str(self.folder / "datos" / "proyectos.json")
+        self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", old_config)
 
     def stand_in(self, report):
         script = self.folder / "falso_runner.py"

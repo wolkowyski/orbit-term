@@ -23,11 +23,11 @@ def pick(number):
 class ProgramTestCase(UITestCase):
     def setUp(self):
         super().setUp()
-        self.data = Path(tempfile.mkdtemp(prefix="datos pykito "))
+        self.data = Path(tempfile.mkdtemp(prefix="datos orbit "))
         self.addCleanup(shutil.rmtree, self.data, True)
-        old = os.environ["PYKITO_MENU_CONFIG"]
-        os.environ["PYKITO_MENU_CONFIG"] = str(self.data / "proyectos.json")
-        self.addCleanup(os.environ.__setitem__, "PYKITO_MENU_CONFIG", old)
+        old = os.environ["ORBIT_MENU_CONFIG"]
+        os.environ["ORBIT_MENU_CONFIG"] = str(self.data / "proyectos.json")
+        self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", old)
         self.folder = Path(tempfile.mkdtemp(prefix="mi proyecto "))
         self.addCleanup(shutil.rmtree, self.folder, True)
         P.projects = []
@@ -52,7 +52,7 @@ class ProgramTestCase(UITestCase):
 class FirstRunTests(ProgramTestCase):
     def test_first_project_is_added_step_by_step(self):
         terminal = self.run_program(
-            assert_on_screen("Bienvenido a Pykito Menu"), *text("Demo"), enter(),
+            assert_on_screen("Bienvenido a Orbit"), *text("Demo"), enter(),
             assert_on_screen("¿En qué carpeta está el proyecto?"), ctrl("a"), *text(str(self.folder)), enter(),
             on_text("Saltar       Atr"),                          # releases: later
             assert_on_screen("tools/tests"), enter(),               # tests: the default
@@ -101,7 +101,7 @@ class ListAndProjectTests(ProgramTestCase):
         self.assertEqual(len(self.saved()), 1)
 
     def test_app_settings_and_tools_open_and_come_back(self):
-        self.run_program(*pick("4"), assert_on_screen("Ajustes de Pykito Menu"), assert_on_screen("carpeta de datos"),
+        self.run_program(*pick("4"), assert_on_screen("Ajustes de Orbit"), assert_on_screen("carpeta de datos"),
                          *pick("0"), *pick("3"), assert_on_screen("Correr todos los tests"),
                          assert_on_screen("Cómo correrlos desde la terminal"), *pick("0"),
                          assert_on_screen("Tus proyectos"), *pick("5"))

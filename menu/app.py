@@ -1,9 +1,9 @@
 """The program: the list of projects, each project's menu, the general search and the menu's own settings."""
 from pathlib import Path
 
-import os
 
 from menu import actions, i18n, ui
+from menu.constants import env
 from menu.app_settings import app_settings
 from menu.core import project as P
 from menu.core import preferences, recents
@@ -17,9 +17,9 @@ from menu.ui import panel, style
 from menu.ui.menu_screen import Entry, item, section
 
 PROJECT_AREA = "main.area"
-NO_SPLASH = "PYKITO_NO_SPLASH"       # set by the tests: the opening animation is not shown
-SPLASH_STYLE = "PYKITO_SPLASH"
-PANEL_STYLE = "PYKITO_PANEL"
+NO_SPLASH = "NO_SPLASH"       # ORBIT_NO_SPLASH, set by the tests: the opening animation is not shown
+SPLASH_STYLE = "SPLASH"
+PANEL_STYLE = "PANEL"
 
 
 def open_search():
@@ -97,7 +97,7 @@ def project_menu(data):
     try:
         while True:
             ui.clear()
-            panel_lines = panel.draw(status.read(), project.name, os.environ.get(PANEL_STYLE, "tarjeta"))
+            panel_lines = panel.draw(status.read(), project.name, env(PANEL_STYLE) or "tarjeta")
             header = [*panel_lines, style.gray(t("main.where", menu=t("common.menu_name"), folder=P.folder())), ""]
             choice = ui.menu(project_entries(), header=header, shortcuts={"ctrl+k": "@search"})
             if choice == "0":
@@ -156,7 +156,7 @@ def main(terminal_factory=None):
     from menu.ui.session import Session
     from menu.ui.splash import Splash
     preferences.load()
-    i18n.load(os.environ.get("PYKITO_LANG") or preferences.get("idioma") or None)
+    i18n.load(env("LANG") or preferences.get("idioma") or None)
     style.use_theme(preferences.get("tema"))
     terminal = (terminal_factory or open_terminal)()
     session = Session(terminal)
@@ -165,8 +165,8 @@ def main(terminal_factory=None):
     if terminal is not None:
         terminal.start()
     try:
-        if session.full_screen and preferences.get("inicio_animado") and not os.environ.get(NO_SPLASH):
-            session.run(Splash(os.environ.get(SPLASH_STYLE, "armado")))
+        if session.full_screen and preferences.get("inicio_animado") and not env(NO_SPLASH):
+            session.run(Splash(env(SPLASH_STYLE) or "armado"))
         main_loop()
     except (KeyboardInterrupt, EOFError):
         pass

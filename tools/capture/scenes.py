@@ -75,12 +75,10 @@ def background():
 
 
 def run_app(script, theme="clasico", panel="tarjeta"):
-    os.environ["PYKITO_PANEL"] = panel
+    os.environ["ORBIT_PANEL"] = panel
     preferences.load()
+    preferences.set("tema", theme)
     terminal = CaptureTerminal(script)
-    original = style.use_theme
-    style.use_theme(theme)
-    preferences._values["tema"] = theme
     try:
         app.main(terminal_factory=lambda: terminal)
     except support.ScriptExhausted:

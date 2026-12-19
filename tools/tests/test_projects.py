@@ -1,6 +1,7 @@
 """Projects: saving them in proyectos.json (with backups), reading broken files, checks and settings."""
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,9 +16,9 @@ from menu.project.settings_menu import SettingsScreen, settings_of
 class StoreTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="config "))
-        self._old = os.environ["PYKITO_MENU_CONFIG"]
-        os.environ["PYKITO_MENU_CONFIG"] = str(self.folder / "proyectos.json")
-        self.addCleanup(os.environ.__setitem__, "PYKITO_MENU_CONFIG", self._old)
+        self._old = os.environ["ORBIT_MENU_CONFIG"]
+        os.environ["ORBIT_MENU_CONFIG"] = str(self.folder / "proyectos.json")
+        self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", self._old)
 
     def test_save_and_load_keep_the_same_format(self):
         project = store.new_project("Mi Proyecto", self.folder)
@@ -126,11 +127,47 @@ class SettingsScreenTests(UITestCase):
         self.assertEqual(ui.run(SettingsScreen(settings_of(["excluded"]), "Volver")), "1")
 
     def test_failed_save_leaves_the_value_as_it_was(self):
-        os.environ["PYKITO_MENU_CONFIG"] = str(self.folder / "no_es_carpeta" / "x.json")
+        os.environ["ORBIT_MENU_CONFIG"] = str(self.folder / "no_es_carpeta" / "x.json")
         (self.folder / "no_es_carpeta").write_text("archivo")
         try:
             with self.assertRaises(OSError):
                 P.current.set("editor", "notepad")
             self.assertEqual(P.current.editor, "code")
         finally:
-            os.environ["PYKITO_MENU_CONFIG"] = str(Path(os.environ["HOME"]) / "data" / "proyectos.json")
+            os.environ["ORBIT_MENU_CONFIG"] = str(Path(os.environ["HOME"]) / "data" / "proyectos.json")
+
+
+class NewNameTests(unittest.TestCase):
+    """The menu used to be called Pykito Menu: what was set up with that name keeps working."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="nombre nuevo "))
+        self.addCleanup(shutil.rmtree, self.folder, True)
+
+    def test_old_environment_variables_still_work(self):
+        from menu.constants import env
+        os.environ["PYKITO_PRUEBA"] = "viejo"
+        self.addCleanup(os.environ.pop, "PYKITO_PRUEBA", None)
+        self.assertEqual(env("PRUEBA"), "viejo")
+        os.environ["ORBIT_PRUEBA"] = "nuevo"
+        self.addCleanup(os.environ.pop, "ORBIT_PRUEBA", None)
+        self.assertEqual(env("PRUEBA"), "nuevo")
+
+    def test_the_old_data_folder_is_copied_once_and_kept(self):
+        old, new = self.folder / "PykitoMenu", self.folder / "Orbit"
+        old.mkdir()
+        (old / "proyectos.json").write_text('{"version": 1, "proyectos": []}', encoding="utf-8")
+        store.bring_old_data(old, new)
+        self.assertTrue((new / "proyectos.json").is_file())
+        self.assertTrue((old / "proyectos.json").is_file())
+        (new / "proyectos.json").write_text("cambiado", encoding="utf-8")
+        store.bring_old_data(old, new)
+        self.assertEqual((new / "proyectos.json").read_text(encoding="utf-8"), "cambiado")
+
+    def test_a_gitignore_written_with_the_old_name_is_not_marked_twice(self):
+        from menu.git.repo import ensure_gitignore
+        (self.folder / ".gitignore").write_text("# Entornos virtuales (Pykito Menu)\n/.venv/\n", encoding="utf-8")
+        added, warning = ensure_gitignore(self.folder, [{"nombre": "Otro", "carpeta": ".venv2", "binding": ""}])
+        text = (self.folder / ".gitignore").read_text(encoding="utf-8")
+        self.assertEqual(added, [".venv2"])
+        self.assertEqual(text.count("# Entornos virtuales"), 1)

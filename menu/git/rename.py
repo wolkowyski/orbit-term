@@ -21,7 +21,7 @@ from menu.ui.menu_screen import item
 # Helper scripts Git runs during the rebase. They get their data from environment variables.
 _SEQUENCE_SCRIPT = """import os, sys
 path = sys.argv[-1]
-target = os.environ["PYKITO_RENAME_HASH"]
+target = os.environ["ORBIT_RENAME_HASH"]
 
 
 def matches(h):
@@ -43,7 +43,7 @@ with open(path, "w", encoding="utf-8") as file:
 """
 
 _MESSAGE_SCRIPT = """import os, shutil, sys
-shutil.copyfile(os.environ["PYKITO_RENAME_MSG"], sys.argv[-1])
+shutil.copyfile(os.environ["ORBIT_RENAME_MSG"], sys.argv[-1])
 """
 
 
@@ -216,7 +216,7 @@ def rename_one():
 
 
 def _rebase_rewording(target, base, message, with_merges):
-    folder = Path(tempfile.mkdtemp(prefix="pykito_"))
+    folder = Path(tempfile.mkdtemp(prefix="orbit_"))
     try:
         message_file = folder / "message.txt"
         message_file.write_text(message + "\n", encoding="utf-8")
@@ -227,8 +227,8 @@ def _rebase_rewording(target, base, message, with_merges):
         python = Path(sys.executable).as_posix()
         environment = {
             **os.environ,
-            "PYKITO_RENAME_HASH": target,
-            "PYKITO_RENAME_MSG": message_file.as_posix(),
+            "ORBIT_RENAME_HASH": target,
+            "ORBIT_RENAME_MSG": message_file.as_posix(),
             "GIT_SEQUENCE_EDITOR": f'"{python}" "{sequence.as_posix()}"',
             "GIT_EDITOR": f'"{python}" "{editor.as_posix()}"',
         }

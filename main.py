@@ -1,4 +1,4 @@
-"""Opens Pykito Menu. Run it with «python main.py» (or a double click)."""
+"""Opens Orbit. Run it with «python main.py» (or a double click)."""
 import sys
 from pathlib import Path
 

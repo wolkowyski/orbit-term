@@ -52,7 +52,7 @@ class DialogTests(UITestCase):
 
     def test_buttons_in_rows(self):
         ui = self.session(on_text("Atrás"))
-        key_, _ = ui.dialog("Pykito Menu", ["¿Qué?"], [("Ambas", "ambas"), ("PySide6", "pyside6"),
+        key_, _ = ui.dialog("Orbit", ["¿Qué?"], [("Ambas", "ambas"), ("PySide6", "pyside6"),
                                                          ("PySide2", "pyside2"), ("Crear venv sin PySide", "ninguna"),
                                                          ("No crear venv", "no"), ("Atrás", "atras")],
                             rows=(3, 1, 2), esc="atras")

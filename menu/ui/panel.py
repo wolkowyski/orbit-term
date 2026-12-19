@@ -72,7 +72,7 @@ def _chip(text, bar):
 def bar(f):
     chips = [_chip(f["name"], style.HIGHLIGHT)]
     if f["branch"] is not None:
-        chips.append(_chip(f"⎇ {f['branch']}", style.BOX))
+        chips.append(_chip(f["branch"], style.BOX))
         mark = "●" if f["changes_color"] == "yellow" else "✓"
         chips.append(_chip(style.color(f["changes_color"], f"{mark} {f['changes']}"), style.BOX))
     if f["version"]:

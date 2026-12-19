@@ -14,18 +14,20 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-# Everything the tests write goes to a temporary home: Git settings, Pykito Menu data...
-_TEMP_HOME = Path(tempfile.mkdtemp(prefix="pykito tests "))
+# Everything the tests write goes to a temporary home: Git settings, Orbit's data...
+_TEMP_HOME = Path(tempfile.mkdtemp(prefix="orbit tests "))
 os.environ["HOME"] = str(_TEMP_HOME)
 os.environ["USERPROFILE"] = str(_TEMP_HOME)
 os.environ["APPDATA"] = str(_TEMP_HOME / "AppData")
 os.environ["XDG_CONFIG_HOME"] = str(_TEMP_HOME / ".config")
-os.environ["PYKITO_MENU_CONFIG"] = str(_TEMP_HOME / "data" / "proyectos.json")
+os.environ["ORBIT_MENU_CONFIG"] = str(_TEMP_HOME / "data" / "proyectos.json")
 os.environ["GIT_CONFIG_GLOBAL"] = str(_TEMP_HOME / "gitconfig")
 os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
-os.environ.pop("PYKITO_LANG", None)
-os.environ["PYKITO_NO_SPLASH"] = "1"
-(_TEMP_HOME / "gitconfig").write_text("[user]\n\tname = Pykito Test\n\temail = test@example.com\n"
+for name in ("LANG", "PLAIN", "MENU_CONFIG", "NO_SPLASH", "SPLASH", "PANEL"):
+    os.environ.pop("PYKITO_" + name, None)
+os.environ["ORBIT_NO_SPLASH"] = "1"
+os.environ.pop("ORBIT_LANG", None)
+(_TEMP_HOME / "gitconfig").write_text("[user]\n\tname = Orbit Test\n\temail = test@example.com\n"
                                       "[init]\n\tdefaultBranch = main\n", encoding="utf-8")
 
 from menu.term.base import Terminal  # noqa: E402
@@ -316,7 +318,7 @@ class UITestCase(unittest.TestCase):
 
 
 class TempRepo:
-    """A temporary folder (with a space in its name, like «Pykito Menu») that can become a Git repository.
+    """A temporary folder (with a space in its name, like «Mis Proyectos») that can become a Git repository.
     It is deleted at the end."""
 
     def __init__(self, init=True, commits=()):
