@@ -29,7 +29,7 @@
 
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/any-dark.svg"><img src="docs/img/icons/any-light.svg" alt="" width="36"></picture><br>Any language | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/calm-dark.svg"><img src="docs/img/icons/calm-light.svg" alt="" width="36"></picture><br>Nothing gets lost | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/light-dark.svg"><img src="docs/img/icons/light-light.svg" alt="" width="36"></picture><br>Light |
 |---|---|---|
-| It reads the files your project already has, like `package.json` or `Cargo.toml`, and knows how to start it, test it and build it. There is nothing to set up. | The files, commits and branches you undo or delete stay in a trash for 14 days. Dangerous actions ask you to type a word first. | Only Python, with no other package. It opens in 79 ms, and reads your projects while you choose. |
+| It reads the files your project already has, like `package.json` or `Cargo.toml`, and knows how to start it, test it and build it. There is nothing to set up. | The files, commits and branches you undo or delete stay in a trash for 14 days. Dangerous actions ask you to type a word first. | Only Python, with no other package. It opens in 93 ms, and reads your projects while you choose. |
 
 Each project starts in its own way. After a month away from one, it is hard to remember whether it was `npm run dev`, `cargo run` or a script, and what was left half done. Orbit puts all of them on one screen with their state, and gives each one the same menu.
 
@@ -155,12 +155,12 @@ You choose them in Settings, and the screen changes as you go through the list. 
 
 ## Faster than version 1
 
-<img src="docs/img/en/speed.svg" alt="Milliseconds before and after: open Orbit 178 and 79, list 60 branches 3475 and 53, open the history 776 and 105, find deleted commits 4767 and 48, open a project 242 and 136" width="100%">
+<img src="docs/img/en/speed.svg" alt="Milliseconds before and after: open Orbit 148 and 93, list 60 branches 3132 and 47, open the history 572 and 88, find deleted commits 4193 and 38, open a project 228 and 125" width="100%">
 
 <details>
 <summary>How it was measured</summary>
 
-The same computer (Ryzen 5 7600, Windows 11, Python 3.14) and the same work in both versions, the median of several runs. "Open Orbit" goes from the process to the first drawn list, and 22 of those milliseconds are Python itself. The other four use a made-up repository with 51,000 commits, 60 branches and 165 entries in its reflog.
+The same computer (Ryzen 5 7600, Windows 11, Python 3.14) and the same work in both versions, run in turns, and the median of all the runs. "Open Orbit" goes from the process to the first drawn list, and 20 of those milliseconds are Python itself. The other four use a made-up repository with 51,000 commits, 60 branches and 165 entries in its reflog.
 
 Version 1 asked Git once per branch and once per commit; version 2 asks once. It also drew the whole screen for every key, and now it writes only the rows that changed.
 
