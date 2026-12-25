@@ -30,14 +30,14 @@ Issues = "https://github.com/wolkowyski/orbit-term/issues"
 [project.scripts]
 orbit = "orbit.cli:main"
 
-[tool.setuptools]
-packages = ["orbit", "orbit.core", "orbit.git", "orbit.project", "orbit.project.pytest_live", "orbit.term", "orbit.ui"]
+[tool.setuptools.packages.find]
+include = ["orbit*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "orbit.__version__" }
 
 [tool.setuptools.package-data]
-orbit = ["lang/*/*.json", "themes/*.json", "assets/*.json"]
+"*" = ["*.json"]
 
 [tool.ruff]
 line-length = 120
