@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="package.json, pyproject.toml, Cargo.toml and other files go into Orbit, and come out as Start, Tests, Build, Check and Install">
+<style>.flow { animation: flow 1.6s linear infinite } @keyframes flow { to { stroke-dashoffset: -28 } } .turn { transform-origin: 480px 215px; animation: turn 9s linear infinite } @keyframes turn { to { transform: rotate(360deg) } }@media (prefers-reduced-motion: reduce) { * { animation: none !important } }</style>
+<rect width="960" height="430" rx="14" fill="#0F1117"/>
+<text x="150" y="44" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8B93A7" text-anchor="middle" font-weight="400" >What your project already has</text>
+<text x="480" y="44" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8B93A7" text-anchor="middle" font-weight="400" >Orbit reads it</text>
+<text x="790" y="44" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8B93A7" text-anchor="middle" font-weight="400" >What you can do</text>
+<path d="M254,85 C340,85 340,215 412,215" fill="none" stroke="#9ECE6A" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-0.0s" opacity=".8"/>
+<rect x="46" y="66" width="208" height="38" rx="10" fill="#171A24" stroke="#2A3042" />
+<rect x="46" y="66" width="5" height="38" rx="2" fill="#9ECE6A"/>
+<text x="66" y="91" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15.5" fill="#E6E9F2" text-anchor="start" font-weight="400" >package.json</text>
+<path d="M254,135 C340,135 340,215 412,215" fill="none" stroke="#E0AF68" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-0.7s" opacity=".8"/>
+<rect x="46" y="116" width="208" height="38" rx="10" fill="#171A24" stroke="#2A3042" />
+<rect x="46" y="116" width="5" height="38" rx="2" fill="#E0AF68"/>
+<text x="66" y="141" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15.5" fill="#E6E9F2" text-anchor="start" font-weight="400" >pyproject.toml</text>
+<path d="M254,185 C340,185 340,215 412,215" fill="none" stroke="#F7768E" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-1.4s" opacity=".8"/>
+<rect x="46" y="166" width="208" height="38" rx="10" fill="#171A24" stroke="#2A3042" />
+<rect x="46" y="166" width="5" height="38" rx="2" fill="#F7768E"/>
+<text x="66" y="191" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15.5" fill="#E6E9F2" text-anchor="start" font-weight="400" >Cargo.toml</text>
+<path d="M254,235 C340,235 340,215 412,215" fill="none" stroke="#7DCFFF" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-2.1s" opacity=".8"/>
+<rect x="46" y="216" width="208" height="38" rx="10" fill="#171A24" stroke="#2A3042" />
+<rect x="46" y="216" width="5" height="38" rx="2" fill="#7DCFFF"/>
+<text x="66" y="241" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15.5" fill="#E6E9F2" text-anchor="start" font-weight="400" >go.mod</text>
+<path d="M254,285 C340,285 340,215 412,215" fill="none" stroke="#F7768E" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-2.8s" opacity=".8"/>
+<rect x="46" y="266" width="208" height="38" rx="10" fill="#171A24" stroke="#2A3042" />
+<rect x="46" y="266" width="5" height="38" rx="2" fill="#F7768E"/>
+<text x="66" y="291" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15.5" fill="#E6E9F2" text-anchor="start" font-weight="400" >pom.xml</text>
+<path d="M254,335 C340,335 340,215 412,215" fill="none" stroke="#7AA2F7" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-3.5s" opacity=".8"/>
+<rect x="46" y="316" width="208" height="38" rx="10" fill="#171A24" stroke="#2A3042" />
+<rect x="46" y="316" width="5" height="38" rx="2" fill="#7AA2F7"/>
+<text x="66" y="341" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15.5" fill="#E6E9F2" text-anchor="start" font-weight="400" >compose.yaml</text>
+<text x="150" y="392" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#8B93A7" text-anchor="middle" font-weight="400" >and 13 more</text>
+<circle cx="480" cy="215" r="66" fill="#171A24"/>
+<path d="M433,262 A66,66 0 0 1 527,168" fill="none" stroke="#7DCFFF" stroke-width="9" stroke-linecap="round"/>
+<path d="M527,168 A66,66 0 0 1 433,262" fill="none" stroke="#3D6E8C" stroke-width="9" stroke-linecap="round"/>
+<g class="turn"><circle cx="527" cy="168" r="15" fill="#0F1117"/><circle cx="527" cy="168" r="10" fill="#E0AF68"/></g>
+<path d="M465,188 L496,215 L465,242" fill="none" stroke="#E6E9F2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M548,215 C610,215 600,96 664,96" fill="none" stroke="#9ECE6A" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-0.0s" opacity=".8"/>
+<rect x="664" y="74" width="252" height="44" rx="10" fill="#171A24" stroke="#2A3042" />
+<text x="682" y="102" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" fill="#8B93A7" text-anchor="start" font-weight="400" >1</text>
+<text x="704" y="102" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="start" font-weight="600" >Start</text>
+<text x="900" y="102" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="13.5" fill="#9ECE6A" text-anchor="end" font-weight="400" >npm run dev</text>
+<path d="M548,215 C610,215 600,154 664,154" fill="none" stroke="#F7768E" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-0.9s" opacity=".8"/>
+<rect x="664" y="132" width="252" height="44" rx="10" fill="#171A24" stroke="#2A3042" />
+<text x="682" y="160" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" fill="#8B93A7" text-anchor="start" font-weight="400" >2</text>
+<text x="704" y="160" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="start" font-weight="600" >Tests</text>
+<text x="900" y="160" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="13.5" fill="#F7768E" text-anchor="end" font-weight="400" >cargo test</text>
+<path d="M548,215 C610,215 600,212 664,212" fill="none" stroke="#F7768E" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-1.8s" opacity=".8"/>
+<rect x="664" y="190" width="252" height="44" rx="10" fill="#171A24" stroke="#2A3042" />
+<text x="682" y="218" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" fill="#8B93A7" text-anchor="start" font-weight="400" >3</text>
+<text x="704" y="218" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="start" font-weight="600" >Build</text>
+<text x="900" y="218" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="13.5" fill="#F7768E" text-anchor="end" font-weight="400" >mvn package</text>
+<path d="M548,215 C610,215 600,270 664,270" fill="none" stroke="#E0AF68" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-2.7s" opacity=".8"/>
+<rect x="664" y="248" width="252" height="44" rx="10" fill="#171A24" stroke="#2A3042" />
+<text x="682" y="276" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" fill="#8B93A7" text-anchor="start" font-weight="400" >4</text>
+<text x="704" y="276" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="start" font-weight="600" >Check</text>
+<text x="900" y="276" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="13.5" fill="#E0AF68" text-anchor="end" font-weight="400" >ruff check .</text>
+<path d="M548,215 C610,215 600,328 664,328" fill="none" stroke="#7DCFFF" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-3.6s" opacity=".8"/>
+<rect x="664" y="306" width="252" height="44" rx="10" fill="#171A24" stroke="#2A3042" />
+<text x="682" y="334" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" fill="#8B93A7" text-anchor="start" font-weight="400" >5</text>
+<text x="704" y="334" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="start" font-weight="600" >Install</text>
+<text x="900" y="334" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="13.5" fill="#7DCFFF" text-anchor="end" font-weight="400" >go mod tidy</text>
+<text x="790" y="392" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#8B93A7" text-anchor="middle" font-weight="400" >The same menu for all of them</text>
+</svg>
