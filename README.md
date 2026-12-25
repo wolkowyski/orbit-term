@@ -45,15 +45,15 @@ Orbit reads the files each project already has and gives all of them the same me
 
 </div>
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/problem-dark.svg"><img src="docs/img/icons/problem-light.svg" alt="" width="26"></picture> The problem
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/problem-dark.svg"><img src="docs/img/icons/problem-light.svg" alt="" width="26" align="absmiddle"></picture> The problem
 
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/terminal-dark.svg"><img src="docs/img/icons/terminal-light.svg" alt="" width="36"></picture><br>Each project starts in its own way | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/folder-dark.svg"><img src="docs/img/icons/folder-light.svg" alt="" width="36"></picture><br>Work is left half done | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/branch-dark.svg"><img src="docs/img/icons/branch-light.svg" alt="" width="36"></picture><br>Going back with Git is risky |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/terminal-dark.svg"><img src="docs/img/icons/terminal-light.svg" alt="" width="36" align="absmiddle"></picture><br>Each project starts in its own way | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/folder-dark.svg"><img src="docs/img/icons/folder-light.svg" alt="" width="36" align="absmiddle"></picture><br>Work is left half done | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/branch-dark.svg"><img src="docs/img/icons/branch-light.svg" alt="" width="36" align="absmiddle"></picture><br>Going back with Git is risky |
 |:---:|:---:|:---:|
 | <code>npm run dev</code> in one, <code>cargo run</code> in another, a script in the next. After a month away you have to look it up again. | Changes without a commit, commits that were never uploaded, a test that fails. With many folders, it is hard to remember where. | Undoing changes or returning to an old commit deletes things, and the command does not say which ones. |
 
 An editor helps with the project that is open. Orbit is for the moment before that: choosing what to work on, seeing how it was left, and doing the usual things without remembering how each project does them.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/what-dark.svg"><img src="docs/img/icons/what-light.svg" alt="" width="26"></picture> What it does
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/what-dark.svg"><img src="docs/img/icons/what-light.svg" alt="" width="26" align="absmiddle"></picture> What it does
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/how-phone.svg">
@@ -82,7 +82,7 @@ Without any of those files, it says which language most of the code is in, and t
 
 </details>
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/install-dark.svg"><img src="docs/img/icons/install-light.svg" alt="" width="26"></picture> Installation
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/install-dark.svg"><img src="docs/img/icons/install-light.svg" alt="" width="26" align="absmiddle"></picture> Installation
 
 <details open>
 <summary><b>Windows</b></summary>
@@ -146,7 +146,7 @@ python main.py
 
 The first time, choose **Search a folder** and Orbit adds every project it finds inside. It speaks English and Spanish, and starts in the language of your computer. Git is optional: without it, everything but its menu works.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/features-dark.svg"><img src="docs/img/icons/features-light.svg" alt="" width="26"></picture> Features
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/features-dark.svg"><img src="docs/img/icons/features-light.svg" alt="" width="26" align="absmiddle"></picture> Features
 
 ### What did I leave half done?
 
@@ -213,15 +213,9 @@ A few letters of the path are enough. The code appears beside the list, and `Ent
 
 ### And also
 
-| | |
-|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22"></picture> &nbsp;**Packages** | See which ones are out of date, mark them and update them. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22"></picture> &nbsp;**GitHub** | Pull requests, issues and checks, with GitHub CLI installed. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22"></picture> &nbsp;**Free up space** | Finds caches, builds and `node_modules`, with their size. It never touches a file that Git keeps. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22"></picture> &nbsp;**Your activity** | A year of commits in all your projects, day by day. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22"></picture> &nbsp;**To-do list** | A short list per project, kept outside the repository. |
+<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Packages</b></td><td>See which ones are out of date, mark them and update them.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues and checks, with GitHub CLI installed.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Free up space</b></td><td>Finds caches, builds and <code>node_modules</code>, with their size. It never touches a file that Git keeps.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Your activity</b></td><td>A year of commits in all your projects, day by day.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>To-do list</b></td><td>A short list per project, kept outside the repository.</td></tr></table>
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26"></picture> Keys
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Keys
 
 Everything can be done with the mouse too.
 
@@ -235,7 +229,7 @@ Everything can be done with the mouse too.
 | `Esc` | clear what you typed, or go back |
 | `F1` | all the keys |
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/terminal-dark.svg"><img src="docs/img/icons/terminal-light.svg" alt="" width="26"></picture> Command line
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/terminal-dark.svg"><img src="docs/img/icons/terminal-light.svg" alt="" width="26" align="absmiddle"></picture> Command line
 
 For the times you do not need the screen. `--run` and `--test` end with the code of the program, so they also work inside a script.
 
@@ -248,13 +242,13 @@ orbit --list             # every project, with its state
 orbit --add              # add this folder
 ```
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/themes-dark.svg"><img src="docs/img/icons/themes-light.svg" alt="" width="26"></picture> Themes
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/themes-dark.svg"><img src="docs/img/icons/themes-light.svg" alt="" width="26" align="absmiddle"></picture> Themes
 
 <img src="docs/img/themes.webp" alt="The board of a project in six themes: Night, Light, Ember, Forest, Sakura and Amber" width="100%">
 
 There are ten, and the screen changes as you go through the list. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. A theme is a file of colors, so you can write your own.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26"></picture> How it is made
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26" align="absmiddle"></picture> How it is made
 
 Orbit is written in Python with its standard library only. It draws the screens itself, asks Git by running `git`, and learns what a project can do by reading its files.
 
@@ -269,7 +263,7 @@ On a Ryzen 5 7600 with Windows 11 and Python 3.14, with a made-up repository. Ea
 
 [docs/architecture.md](docs/architecture.md) has the diagrams of each part, and where to touch to add a technology, an action, a language or a theme.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/questions-dark.svg"><img src="docs/img/icons/questions-light.svg" alt="" width="26"></picture> Questions
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/questions-dark.svg"><img src="docs/img/icons/questions-light.svg" alt="" width="26" align="absmiddle"></picture> Questions
 
 <details>
 <summary><b>Does it write anything inside my projects?</b></summary>
@@ -299,7 +293,7 @@ No. For a complex rebase or a line-by-line commit, use Git itself or something l
 
 </details>
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="26"></picture> Contributing
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="26" align="absmiddle"></picture> Contributing
 
 ```bash
 python tests/run.py      # all the tests, several files at a time
@@ -308,7 +302,7 @@ python tools/demo.py     # Orbit with seven made-up projects
 
 The tests press keys and click on a pretend terminal, and use temporary repositories: they never touch yours. They run on Windows, Linux and macOS with every change. If something fails or a technology is missing, [open an issue](https://github.com/wolkowyski/orbit-term/issues).
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/license-dark.svg"><img src="docs/img/icons/license-light.svg" alt="" width="26"></picture> License
+## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/license-dark.svg"><img src="docs/img/icons/license-light.svg" alt="" width="26" align="absmiddle"></picture> License
 
 [MIT](LICENSE) © Braian Leonel Wolkowyski
 
