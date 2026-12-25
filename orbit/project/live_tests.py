@@ -161,9 +161,10 @@ class LiveTestsScreen(Screen):
         labels = self.labels()
         lit = self.hover if self.mouse_mode else self._focused(labels)
         names = [label for _, label in labels]
-        for i, (start, end, _) in enumerate(buttons.layout(names, wide)):
-            zones[("button", i)] = (len(lines), left + start, left + end)
-        lines.append(buttons.row(names, lit, wide))
+        boxes, places = buttons.draw(names, lit, wide)
+        for i, (row, start, end) in enumerate(places):
+            zones[("button", i)] = (len(lines) + row, left + start, left + end)
+        lines += boxes
         return Frame([margin + line for line in lines], zones, header=header, footer=len(lines) - first_footer)
 
     def _footer(self, room):

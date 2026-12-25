@@ -173,9 +173,10 @@ class SplitScreen(Screen):
         if options:
             names = [name for _, name in options]
             lit = next((i for i, (action, _) in enumerate(options) if self.hover == ("button", action)), -1)
-            for (action, _), (start, end, _) in zip(options, buttons.layout(names, usable), strict=True):
-                zones[("button", action)] = (len(lines), start, end)
-            lines.append(buttons.row(names, lit, usable))
+            boxes, places = buttons.draw(names, lit, usable)
+            for (action, _), (row, start, end) in zip(options, places, strict=True):
+                zones[("button", action)] = (len(lines) + row, start, end)
+            lines += boxes
         lines.append(clip(style.keys(self.help_bar), usable))
         return lines, zones
 
