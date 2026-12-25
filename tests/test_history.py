@@ -56,6 +56,19 @@ class RibbonTests(unittest.TestCase):
         self.assertIn("◆v1.0", rows[3])
         self.assertEqual(rows[3].rstrip()[-1], "▲")  # under the newest commit, the chosen one
 
+    def test_a_tag_on_one_of_the_newest_commits_is_named_to_its_left(self):
+        points = [graph.Point(1000.0), graph.Point(2000.0, tags=("v1.0",)), graph.Point(2000.0)]
+        marks = [drawn(graph.ribbon(points, 30, selected=n)[-1]) for n in (0, 1, 2)]
+        self.assertEqual(marks[0], "▲" + "v1.0◆".rjust(27))
+        self.assertEqual(marks[1], "v1.0◆▲".rjust(28))
+        self.assertEqual(marks[2], "v1.0◆ ▲".rjust(30))
+
+    def test_a_history_of_years_says_the_year(self):
+        now = 1_800_000_000.0
+        for days, expected in ((60, r"^\d\d/\d\d "), (900, r"^\d\d/20\d\d ")):
+            rows = graph.ribbon([graph.Point(now - days * 86400), graph.Point(now)], 60, now=now)
+            self.assertRegex(drawn(rows[0]), expected)
+
     def test_commits_made_close_together_are_still_apart(self):
         points = [graph.Point(1000.0 + i) for i in range(5)]
         self.assertEqual(sorted(graph.spread(points, 1000.0, 2_000_000.0, 40).values()), [0, 2, 4, 6, 8])
@@ -84,7 +97,6 @@ class HistoryScreenTests(GitTestCase):
             assert_on_screen("├─╯"),
             assert_on_screen("tercero ◆ v0.2"),
             assert_on_screen("una idea (idea)"),
-            assert_on_screen("◆v0.2"),
             assert_on_screen("+ idea.txt +1"),
             key("down"),
             key("down"),

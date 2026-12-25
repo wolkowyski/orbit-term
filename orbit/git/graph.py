@@ -150,19 +150,20 @@ def ribbon(points, columns, selected=None, now=None, day_names=(), today_name=""
     last = max(max(p.when for p in points), now or 0)
     label_row = [(" ", None)] * columns
     span_days = (last - first) / 86400
-    day = datetime.date.fromtimestamp(first)
+    day = first_day = datetime.date.fromtimestamp(first)
     end = datetime.date.fromtimestamp(last)
     step = 1 if span_days <= 10 else 7 if span_days <= 70 else 30
     used_until = -1
     while day <= end:
-        stamp = datetime.datetime.combine(day, datetime.time()).timestamp()
-        x = place(max(stamp, first), first, last, columns)
+        # Windows cannot say when a day of 1970 began, and the first one is at the edge anyway.
+        stamp = first if day == first_day else datetime.datetime.combine(day, datetime.time()).timestamp()
+        x = place(stamp, first, last, columns)
         if day == end and today_name:
             text = today_name
         elif step == 1 and day_names:
             text = day_names[day.weekday()]
         else:
-            text = day.strftime("%d/%m")
+            text = day.strftime("%d/%m" if span_days <= 365 else "%m/%Y")
         if x > used_until and x + len(text) <= columns:
             for i, char in enumerate(text):
                 label_row[x + i] = (char, "gray")
@@ -186,11 +187,12 @@ def ribbon(points, columns, selected=None, now=None, day_names=(), today_name=""
         marks[chosen] = ("▲", "cyan")
     for i, p in enumerate(points):
         if p.tags:
-            x = xs[i] if xs[i] != chosen else xs[i] + 1
-            name = "◆" + p.tags[0]
-            if x + len(name) <= columns and all(c == " " for c, _ in marks[x : x + len(name)]):
-                for k, char in enumerate(name):
-                    marks[x + k] = (char, "yellow")
+            tag, aside = p.tags[0], int(xs[i] == chosen)
+            # The name goes to the left when there is no room to the right, where the newest commits are.
+            for name, x in ((f"◆{tag}", xs[i] + aside), (f"{tag}◆", xs[i] - aside - len(tag))):
+                if 0 <= x <= columns - len(name) and all(c == " " for c, _ in marks[x : x + len(name)]):
+                    marks[x : x + len(name)] = [(char, "yellow") for char in name]
+                    break
     rows = [label_row, head_row]
     if any(c != " " for c, _ in other_row):
         rows.append(other_row)
