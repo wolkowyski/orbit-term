@@ -2,6 +2,7 @@
 
 import time
 import unittest
+from unittest import mock
 
 from support import GIT, GitTestCase, TempRepo, assert_on_screen, char, ctrl, enter, esc, text
 
@@ -121,6 +122,12 @@ class DeletedCommitsTests(GitTestCase):
         self.assertIn("está vacía", said)
         self.assertEqual(self.repo.git("log", "--format=%s", "rescate").splitlines(), ["tercero", "segundo", "primero"])
         self.assertEqual(self.repo.git("for-each-ref", "refs/orbit"), "")
+
+    def test_commits_stay_if_the_trash_cannot_keep_them(self):
+        with mock.patch.object(trash, "save_commits", side_effect=OSError("disco lleno")):
+            said = self.act(history.delete_last_commits, char("3"), enter(), esc(), *text("BORRAR"), enter())
+        self.assertIn("no se borró nada", said)
+        self.assertEqual(self.log(), ["tercero", "segundo", "primero"])
 
     def test_delete_forever_removes_the_reference(self):
         self.delete_two()

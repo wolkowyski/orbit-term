@@ -1,150 +1,191 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-oscuro.svg">
-    <img src="docs/img/logo-claro.svg" alt="Orbit" width="380">
-  </picture>
-</p>
+<div align="center">
 
-<p align="center"><b>Tus proyectos de Python, a un toque.</b><br>
-Un menú de terminal para abrir tus programas, correr sus tests, manejar Git, entornos virtuales y versiones,
-todo con el ratón o el teclado.</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.svg">
+  <img src="docs/img/logo-light.svg" alt="Orbit" width="400">
+</picture>
 
-<p align="center">
-  <a href="https://github.com/wolkowyski/orbit-term/actions/workflows/tests.yml"><img src="https://github.com/wolkowyski/orbit-term/actions/workflows/tests.yml/badge.svg" alt="Pruebas"></a>
-  <img src="https://img.shields.io/badge/python-3.10%2B-3776AB" alt="Python 3.10 o más nuevo">
-  <img src="https://img.shields.io/badge/dependencias-ninguna-9ECE6A" alt="Sin dependencias">
-  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-7DCFFF" alt="Windows, Linux y macOS">
-  <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-E0AF68" alt="Español e inglés">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-8B93A7" alt="Licencia MIT"></a>
-</p>
+**Every project you have, in one terminal screen: start it, test it, save it and publish it, whatever its language.**
 
-<p align="center"><img src="docs/img/demo.gif" alt="Orbit abriendo, entrando a un proyecto con su panel, al menú de Git, al historial y buscando una acción" width="860"></p>
+<a href="https://github.com/wolkowyski/orbit-term/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/wolkowyski/orbit-term/tests.yml?branch=main&style=flat-square&labelColor=171A24&color=9ECE6A&label=tests" alt="tests"></a>
+<a href="https://github.com/wolkowyski/orbit-term/releases/latest"><img src="https://img.shields.io/github/v/release/wolkowyski/orbit-term?style=flat-square&labelColor=171A24&color=7DCFFF&label=version" alt="version"></a>
+<img src="https://img.shields.io/badge/Python-3.11%2B-E0AF68?style=flat-square&labelColor=171A24&logo=python&logoColor=white" alt="Python: 3.11+">
+<img src="https://img.shields.io/badge/dependencies-none-9ECE6A?style=flat-square&labelColor=171A24" alt="dependencies: none">
+<img src="https://img.shields.io/badge/works%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-7AA2F7?style=flat-square&labelColor=171A24" alt="works on: Windows · Linux · macOS">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8B93A7?style=flat-square&labelColor=171A24" alt="license: MIT"></a>
 
-## Qué es
+**English** | [Español](README.es.md)
 
-Orbit junta en una sola pantalla lo que hacés todos los días con un proyecto de Python o PySide. Elegís el
-proyecto y tenés a mano iniciarlo, correr sus tests, hacer un commit, crear una rama, volver a una versión
-anterior o armar el zip de una release, sin acordarte de ningún comando.
+[How it works](#it-already-knows-your-project) &nbsp;|&nbsp; [Tests](#tests-one-by-one-while-they-run) &nbsp;|&nbsp; [Git](#git-with-a-way-back) &nbsp;|&nbsp; [Install](#install) &nbsp;|&nbsp; [Command line](#without-opening-it) &nbsp;|&nbsp; [Themes](#ten-themes)
 
-Está pensado para quien no quiere pelearse con la terminal: todo se explica con palabras simples, las acciones
-peligrosas piden confirmación y nada se borra sin avisar.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/en/tour-still.webp">
+  <img src="docs/img/en/tour.webp" alt="Orbit opens with its list of projects. One is found by typing, its board shows changes, tests and activity, then come the unsaved changes and the history" width="100%">
+</picture>
 
-## Lo que trae
+<sub>The real program with made-up projects. It is not sped up. You can open the same ones with <code>python tools/demo.py</code>.</sub>
 
-- **Panel del proyecto:** al entrar ves la rama, la versión del último tag, los cambios sin guardar, el último
-  commit, si estás al día con GitHub, cómo vienen los tests y un mapa de actividad de las últimas 12 semanas.
-- **Git sin comandos:** commits, tags, zips, volver atrás sin perder nada, renombrar commits viejos, recuperar lo
-  borrado, ramas y fusiones con conflictos resueltos paso a paso.
-- **Historial gráfico:** las ramas dibujadas como rieles, con una cinta de tiempo arriba que marca los tags y el
-  commit elegido. Elegís uno y ves sus archivos, sus cambios o volvés a él.
-- **Conectado a GitHub:** subir y traer con un toque, conectar o cambiar el repositorio, y empezar un proyecto
-  nuevo trayéndolo de GitHub. Si los dos lados cambiaron, Orbit te deja traer primero o subir forzando.
-- **Papelera:** lo que descartás o borrás queda 14 días en la papelera y se puede recuperar, archivos y commits.
-- **Tests en vivo:** cada grupo de tests se llena de puntos verdes, rojos o grises mientras corre. Si algo
-  falla, lo abrís en el editor en la línea justa o repetís solo ese test.
-- **Buscar en todo:** `Ctrl+K` encuentra cualquier acción del proyecto, y lo usado hace poco aparece primero.
-- **Ratón de verdad:** clic, rueda, selección arrastrando y doble clic para copiar, en Windows y en Linux/macOS.
-- **Entornos virtuales:** crea el venv con la versión de Python y de PySide que necesites.
-- **Temas de color:** se eligen en Ajustes y la pantalla los muestra mientras pasás por cada uno.
-- **Transiciones:** los menús entran deslizando hacia el lado al que vas. Se apagan en Ajustes.
-- **Español e inglés:** se cambia en Ajustes; sumar otro idioma es copiar una carpeta y traducir.
-- **Sin instalar nada:** solo usa lo que ya trae Python.
+</div>
 
-## Capturas
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/any-dark.svg"><img src="docs/img/icons/any-light.svg" alt="" width="36"></picture><br>Any language | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/calm-dark.svg"><img src="docs/img/icons/calm-light.svg" alt="" width="36"></picture><br>Nothing gets lost | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/light-dark.svg"><img src="docs/img/icons/light-light.svg" alt="" width="36"></picture><br>Light |
+|---|---|---|
+| It reads the files your project already has, like `package.json` or `Cargo.toml`, and knows how to start it, test it and build it. There is nothing to set up. | The files, commits and branches you undo or delete stay in a trash for 14 days. Dangerous actions ask you to type a word first. | Only Python, with no other package. It opens in 79 ms, and reads your projects while you choose. |
 
-| Tus proyectos | Un proyecto con su panel |
-| --- | --- |
-| <img src="docs/img/lista.png" alt="Lista de proyectos"> | <img src="docs/img/proyecto.png" alt="Menú de un proyecto con su panel y el mapa de actividad"> |
-| **Historial gráfico** | **Tests en vivo** |
-| <img src="docs/img/historial.png" alt="Historial con las ramas como rieles y la cinta de tiempo"> | <img src="docs/img/tests-en-vivo.png" alt="Tests corriendo con puntos por grupo"> |
-| **Menú de Git** | **Ajustes de Orbit** |
-| <img src="docs/img/git.png" alt="Menú de Git"> | <img src="docs/img/ajustes.png" alt="Ajustes de Orbit"> |
+Each project starts in its own way. After a month away from one, it is hard to remember whether it was `npm run dev`, `cargo run` or a script, and what was left half done. Orbit puts all of them on one screen with their state, and gives each one the same menu.
 
-<p align="center"><img src="docs/img/temas.png" alt="El menú de un proyecto en cuatro temas de color" width="860"></p>
+## It already knows your project
 
-## Empezar
+<img src="docs/img/en/how.svg" alt="package.json, pyproject.toml, Cargo.toml, go.mod, pom.xml and compose.yaml go into Orbit, and come out as the same five tasks: start, tests, build, check and install" width="100%">
 
-Necesitás Python 3.10 o más nuevo. Git es opcional: sin Git funciona todo menos su menú.
+A repository with a `backend` and a `frontend` gets the tasks of both. If Orbit guesses wrong, you choose the command in Settings or add your own. For Python, it uses the project's virtual environment by itself.
 
+<details>
+<summary>The 19 technologies it recognizes</summary>
+
+| Technology | It looks for |
+|---|---|
+| Python | `pyproject.toml`, `requirements.txt`, `main.py`, `manage.py`, pytest or unittest, uv, Poetry, poe, pdm |
+| Node.js | the scripts of `package.json`, with npm, pnpm, Yarn or Bun, whichever the project uses |
+| Rust, Go, Zig, Swift | `Cargo.toml`, `go.mod` (and each `cmd/`), `build.zig`, `Package.swift` |
+| Java and Kotlin | `pom.xml`, `build.gradle`, Spring Boot, and the `mvnw` or `gradlew` of the project |
+| .NET, PHP, Ruby, Elixir, Dart | `*.csproj`, `composer.json`, Laravel, `Gemfile`, Rails, `mix.exs`, Phoenix, `pubspec.yaml`, Flutter |
+| Deno, C and C++ | the tasks of `deno.json`, `CMakeLists.txt` |
+| Make, just, Docker Compose | the targets of the `Makefile`, the recipes of the `justfile`, `compose.yaml` |
+| A page | `index.html`: it serves it and opens the browser |
+
+Without any of those files, it says which language most of the code is in, and the rest of the menu works the same.
+
+</details>
+
+## Tests, one by one, while they run
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/en/tests-still.webp">
+  <img src="docs/img/en/tests.webp" alt="141 tests of five files fill rows of dots while they run. One turns red, and its name, the reason and the line appear under the list" width="100%">
+</picture>
+
+<sub>141 real tests in about four seconds, with a failure on purpose.</sub>
+
+Each file is a row and each test a dot. When one fails you see why and in which line, and you can open it in your editor or run only that one again. It works with unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha and `node --test`. With any other tool you see its output as it comes.
+
+## Git, with a way back
+
+<img src="docs/img/en/states.svg" alt="Unsaved work can be put aside, committed or undone. What is undone or deleted goes to Orbit's trash for 14 days, and comes back from there. Commits are uploaded to GitHub and brought back" width="100%">
+
+The Git menu says what it is going to do in plain words, and shows the commits or files involved before doing it.
+
+| | |
+|---|---|
+| <img src="docs/img/en/changes.webp" alt="Two changed files marked, with the diff of the first one beside them" width="100%"><br>**Pick what goes into the commit.** Mark files, see what changed in each one, and save or undo only those. | <img src="docs/img/en/history.webp" alt="The history with a branch drawn as rails, a timeline on top and the detail of a commit" width="100%"><br>**The history, drawn.** Branches as rails, versions and what is not uploaded yet. From here you go back to any commit. |
+
+There is more in the menu: merging with the conflicts solved file by file, renaming old commits, recovering deleted ones, putting changes aside for later, and searching commits by message, code or person. With [GitHub CLI](https://cli.github.com) installed, it also lists pull requests, issues and the checks of the last commits.
+
+**Publishing a version** takes three keys. Orbit proposes the number from what changed, writes it in the file where your project keeps it, adds the notes to `CHANGELOG.md` if there is one, and makes the commit and the tag.
+
+## Everything else in a project
+
+<img src="docs/img/en/home.webp" alt="The list of projects with the technology, branch, unsaved changes, commits to upload, last commit and activity of each one" width="100%">
+
+The first screen answers what you left half done: unsaved changes, commits that are not uploaded, tests that failed. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/files-dark.svg"><img src="docs/img/icons/files-light.svg" alt="" width="28"></picture> **Files** | Browse with a preview, or find any file with a few letters of its path. Search a text or list the TODOs, and open the editor at that line. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="28"></picture> **Packages** | See which ones have a new version, mark them and update them. For npm, pip, Cargo, Go, Composer, Bundler and others. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/commands-dark.svg"><img src="docs/img/icons/commands-light.svg" alt="" width="28"></picture> **Commands** | Everything your project can run, plus the commands you add. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="28"></picture> **Free up space** | Finds caches, builds and `node_modules` with their size. Only what your tools can make again, never a file that Git keeps. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="28"></picture> **Your activity** | A year of your commits in all your projects, day by day. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="28"></picture> **To-do list** | A short list per project, kept outside the repository. |
+
+| | |
+|---|---|
+| <img src="docs/img/en/activity.webp" alt="A map of a year of commits, and under it the commits of the marked day in each project" width="100%"><br>**Your activity.** What you did each day, in all your projects. | <img src="docs/img/en/files.webp" alt="The file explorer with a file found by typing, and its code beside it" width="100%"><br>**The files.** A few letters are enough to find one. |
+| <img src="docs/img/en/project.webp" alt="The board of a project: changes, tests, last commit, GitHub and a map of twelve weeks, with the menu under it" width="100%"><br>**A project.** Its state on top, and the same menu for all of them. | <img src="docs/img/en/release.webp" alt="The window that publishes version 1.5.0, with what is new and what was fixed" width="100%"><br>**A new version.** The notes come from your commits. |
+
+## Install
+
+You need Python 3.11 or newer. Git is optional: without it, everything but its menu works.
+
+```bash
+pipx install git+https://github.com/wolkowyski/orbit-term
+orbit
 ```
+
+With [uv](https://docs.astral.sh/uv/), `uv tool install git+https://github.com/wolkowyski/orbit-term`. Without installing anything:
+
+```bash
 git clone https://github.com/wolkowyski/orbit-term.git
 cd orbit-term
 python main.py
 ```
 
-La primera vez te pide el nombre y la carpeta de tu primer proyecto. Después todo se elige desde el menú.
+The first time, choose **Search a folder** and Orbit adds every project it finds inside. It speaks English and Spanish, by default the language of your computer.
 
-## Teclas
+It works with the mouse or the keyboard:
 
-| Tecla | Qué hace |
-| --- | --- |
-| Flechas y Enter | moverse y elegir |
-| Un número y Enter | elegir esa opción directo |
-| Escribir una palabra | filtra la lista |
-| `Ctrl+K` | buscar cualquier acción del proyecto |
-| Esc | borrar lo escrito o volver |
-| `F1` o `?` | ver todas las teclas |
-| Ratón | clic para elegir, rueda para subir y bajar, arrastrar para seleccionar |
+| Key | What it does |
+|---|---|
+| Arrows and `Enter`, or a number and `Enter` | choose |
+| Any word | filter the list |
+| `Ctrl+K` | find any action, setting or project |
+| `Ctrl+F` on the list | mark a favorite |
+| `Shift` and the arrows | scroll what is beside a list |
+| `Esc` | clear what you typed, or go back |
+| `F1` | all the keys |
 
-## Pruebas
+## Without opening it
 
-Orbit tiene más de 260 pruebas automáticas. Simulan teclas, clics y pantallas, así que son rápidas y nunca tocan
-tu terminal, tus archivos ni tus repositorios. Las de GitHub usan un servidor de prueba en una carpeta temporal.
-
-```
-python tools/tests/run_tests.py                 todas
-python tools/tests/run_tests.py --list          ver los grupos
-python tools/tests/run_tests.py --group git     un grupo
-python tools/tests/run_tests.py --failed        repetir las que fallaron
-python tools/tests/run_tests.py --events        avisar cada prueba mientras corre
-```
-
-También se corren desde el propio menú, en **Herramientas**, y solas en GitHub cada vez que se sube algo, en
-Windows, Linux y macOS.
-
-## Cómo está armado
-
-```
-main.py              abre Orbit
-menu/
-  app.py             lista de proyectos, menú de cada proyecto y búsqueda general
-  app_settings.py    ajustes de Orbit: tema, idioma y animación
-  actions.py         todas las acciones con nombre: de acá salen menús, búsqueda y recientes
-  ui/                piezas de pantalla: menús, preguntas, visor, panel e inicio
-  term/              teclado y ratón de Windows y de Linux/macOS
-  core/              proyectos.json, ajustes.json, recientes, papelera y validaciones
-  git/               menú de Git, historial gráfico, GitHub y papelera
-  project/           ajustes del proyecto, asistente, entornos, ejecución y panel
-  tools/             Herramientas: correr las pruebas en vivo y mostrar sus resultados
-  lang/es · lang/en  todos los textos de pantalla
-  themes/            las paletas de color
-  assets/            el logo
-tools/
-  tests/             las pruebas y el programa que las corre
-  capture/           genera las capturas de este README
+```bash
+orbit                    # the list of projects
+orbit solar              # opens the project that starts like that
+orbit solar --run        # starts it here, without opening Orbit
+orbit solar --run lint   # one of its tasks
+orbit --test             # the tests of the project of this folder
+orbit --list             # every project with its state
+orbit --add              # adds this folder
 ```
 
-En [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) hay diagramas de cómo se conectan las partes, cómo viaja una
-tecla hasta una acción y cómo funcionan las pruebas.
+`--run` and `--test` end with the code of the program, so they can be used in a script.
 
-## Personalizar
+## Ten themes
 
-- **Un tema nuevo:** un archivo en `menu/themes/` con sus colores (códigos de terminal o `#rrggbb`) y su nombre
-  en `menu/lang/*/themes.json`.
-- **Un idioma nuevo:** copiar `menu/lang/es` con otro nombre y traducir los textos. Lo que falte sale en español.
-- **Variables de entorno:** `ORBIT_LANG` (idioma), `ORBIT_PLAIN=1` (texto simple, sin pantalla completa),
-  `ORBIT_MENU_CONFIG` (usar otro `proyectos.json`), `ORBIT_NO_TRANSITIONS=1` (sin deslizar entre menús).
+<img src="docs/img/themes.webp" alt="The board of a project in six themes: Night, Light, Ember, Forest, Sakura and Amber" width="100%">
 
-Tus proyectos se guardan en `proyectos.json`, en la carpeta de configuración de tu usuario (en Windows,
-`%APPDATA%\Orbit`), nunca dentro de los proyectos.
+You choose them in Settings, and the screen changes as you go through the list. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. A theme is a file of colors in `orbit/themes/`.
 
-## De dónde viene
+## Faster than version 1
 
-Orbit empezó como **Pykito Menu**, el menú de terminal de [disruptedtag](https://github.com/disruptedtag).
-Lo que se configuró con ese nombre sigue funcionando: los datos se copian solos a la carpeta nueva y las
-variables `PYKITO_` siguen andando.
+<img src="docs/img/en/speed.svg" alt="Milliseconds before and after: open Orbit 178 and 79, list 60 branches 3475 and 53, open the history 776 and 105, find deleted commits 4767 and 48, open a project 242 and 136" width="100%">
 
-## Licencia
+<details>
+<summary>How it was measured</summary>
 
-Orbit se comparte con la [licencia MIT](LICENSE): podés usarlo, cambiarlo y compartirlo, siempre que se mantenga el aviso
-de quiénes lo hicieron.
+The same computer (Ryzen 5 7600, Windows 11, Python 3.14) and the same work in both versions, the median of several runs. "Open Orbit" goes from the process to the first drawn list, and 22 of those milliseconds are Python itself. The other four use a made-up repository with 51,000 commits, 60 branches and 165 entries in its reflog.
+
+Version 1 asked Git once per branch and once per commit; version 2 asks once. It also drew the whole screen for every key, and now it writes only the rows that changed.
+
+</details>
+
+## What it is not for
+
+Orbit does not replace your editor, and it is not a full Git client: for a complex rebase or a line-by-line commit, use Git itself or something like [lazygit](https://github.com/jesseduffield/lazygit). It does not deploy anything either. And it only sees the projects on this computer.
+
+## How it is made
+
+Only the standard library: no framework draws the screens. [docs/architecture.md](docs/architecture.md) explains the parts, with diagrams, and where to touch to add a technology, an action, a language or a theme.
+
+```bash
+python tests/run.py          # all the tests, several files at a time
+python tests/run.py sync     # one file
+python tools/demo.py         # Orbit with made-up projects
+```
+
+There are more than 340 tests. They press keys and click on a pretend terminal, and use temporary repositories: they never touch yours. They run on Windows, Linux and macOS with every change.
+
+Your list of projects and settings are in your user's configuration folder (`%APPDATA%\Orbit` on Windows, `~/.config/Orbit` on Linux and macOS), never inside a project. Orbit sends nothing anywhere: the only connections are the ones Git, `gh` or your package manager make when you ask for them.
+
+## Where it comes from
+
+Orbit started as **Pykito Menu**, a terminal menu for Python projects by [disruptedtag](https://github.com/disruptedtag). What was set up with that name still works.
+
+[MIT](LICENSE) © Braian Leonel Wolkowyski

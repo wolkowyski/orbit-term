@@ -211,7 +211,7 @@
   "branch_deleted_safe": " Its commits were already merged, nothing was lost.",
   "branch_unique_intro": "The branch '{name}' has commits that are NOT in the other branches:",
   "branch_unique_unknown": "(they couldn't be listed)",
-  "branch_unique_lost": "If you delete it, those commits are lost.",
+  "branch_unique_trash": "They stay in {app}'s trash for some days, and can come back from there.",
   "branch_delete_title": "Delete the branch {name}",
   "repo_delete_intro": "This deletes ALL the Git history of this folder:",
   "repo_delete_commits": "   - {n} {n:commit|commits}",

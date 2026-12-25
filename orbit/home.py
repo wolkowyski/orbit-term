@@ -20,7 +20,7 @@ from orbit.ui.textfield import TextField
 WIDEST = 118
 READERS = 4  # projects read at the same time
 BUTTONS = ("add", "scan", "clone", "activity", "settings", "exit")
-SPARK = "▁▂▃▄▅▆▇█"
+SPARK = "▁▂▃▄▅▆▇"  # without the full block: it would touch the row above
 
 FRESH = 20  # seconds during which a state is not read again
 
@@ -87,7 +87,8 @@ def spark(activity, today=None):
         if 0 <= week < ACTIVITY_WEEKS:
             totals[week] += commits
     top = max(totals) or 1
-    return "".join(style.gray(SPARK[0]) if n == 0 else style.green(SPARK[max(1, round(n / top * 7))]) for n in totals)
+    heights = [max(1, round(n / top * (len(SPARK) - 1))) if n else 0 for n in totals]
+    return "".join(style.green(SPARK[h]) if h else style.gray(SPARK[0]) for h in heights)
 
 
 class HomeScreen(Screen):

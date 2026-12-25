@@ -5,7 +5,7 @@ import time
 from orbit import ui
 from orbit.core import files
 from orbit.core import project as P
-from orbit.git import repo
+from orbit.git import history, repo
 from orbit.git.pickers import choose_branch, new_branch_validator
 from orbit.git.runner import file_names, run
 from orbit.i18n import t
@@ -154,20 +154,26 @@ def delete_branch():
     if not branch:
         return
     others = [b for b in repo.list_branches() if b != branch]
-    unique = run("log", "--oneline", branch, "--not", *others).out if others else ""
-    if run("branch", "-d", branch).ok or (others and not unique and run("branch", "-D", branch).ok):
+    only_here = (branch, "--not", "HEAD", *others)
+    unique = run("log", "--oneline", *only_here)
+    if run("branch", "-d", branch).ok or (unique.ok and not unique.lines and run("branch", "-D", branch).ok):
         # «-d» only checks the current branch; if every commit is in some other branch, nothing is lost either.
         run("config", "--remove-section", f"branch.{branch}")
         ui.say(style.green(t("git.branch_deleted", name=branch)) + t("git.branch_deleted_safe"))
         return
     warnings = [(t("git.branch_unique_intro", name=branch), "yellow"), ""]
-    warnings += unique.splitlines() or [t("git.branch_unique_unknown")]
-    warnings += ["", (t("git.branch_unique_lost"), "warning")]
-    if ui.confirm_typing(t("git.branch_delete_title", name=branch), warnings, t("git.word_delete")):
-        run("branch", "-D", branch, show=True)
+    warnings += unique.lines or [t("git.branch_unique_unknown")]
+    warnings += ["", (t("git.branch_unique_trash"), "gray")]
+    if not ui.confirm_typing(t("git.branch_delete_title", name=branch), warnings, t("git.word_delete")):
+        ui.say(t("common.cancelled"))
+        return
+    kept = history.keep_in_trash(branch, *only_here)
+    if kept is None:
+        return
+    if run("branch", "-D", branch, show=True).ok:
         run("config", "--remove-section", f"branch.{branch}")
     else:
-        ui.say(t("common.cancelled"))
+        history.forget_trash_entry(kept)
 
 
 def delete_repository():

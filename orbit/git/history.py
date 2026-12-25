@@ -24,15 +24,14 @@ def show_history():
         return
     from orbit.git import history_screen
 
-    selected = 0
+    place = 0, history_screen.BATCH
     while True:
-        commits = history_screen.load()
-        screen = history_screen.HistoryScreen(commits, repo.current_branch(), selected)
+        screen = history_screen.HistoryScreen(repo.current_branch(), *place)
         result = ui.current().run(screen)
         if result is None:
             return
         action, commit = result
-        selected = screen.selected
+        place = screen.selected, screen.limit
         ui.clear()
         if action == "show":
             show_commit(commit)
@@ -187,12 +186,13 @@ def delete_last_commits():
     if not ui.confirm_typing(t("git.delete_commits_title"), warnings, t("git.word_delete")):
         ui.say(t("common.cancelled"))
         return
-    kept = keep_in_trash(doomed)
+    kept = keep_in_trash(repo.current_branch(), f"{target}..HEAD")
+    if kept is None:
+        return
     with repo.keep_excluded():
         ok = run("reset", "--hard", target).ok
     if not ok:
-        if kept:
-            forget_trash_entry(kept)
+        forget_trash_entry(kept)
         ui.say("")
         ui.say(style.red(t("git.delete_commits_failed")))
         return
@@ -205,18 +205,26 @@ def delete_last_commits():
 TRASH_REF_PREFIX = "refs/orbit/papelera/"
 
 
-def keep_in_trash(doomed):
-    """Before removing commits, a reference keeps them and Orbit's trash remembers them, so they can come back
-    long after Git would have cleaned them up. Returns the entry, or None if it could not be kept."""
-    listing = run("log", "--no-walk=unsorted", "--format=%h  %s", *doomed).lines
+def keep_in_trash(branch, *which):
+    """Before removing commits (`which`: as `git log` takes them), a reference keeps them and Orbit's trash remembers
+    them, so they can come back long after Git would have cleaned them up. Returns the entry, or None if it could not
+    be kept."""
+    found = run("log", "--format=%H %h  %s", *which)
+    if not found.lines:
+        ui.say(style.yellow(t("trash.save_failed", error=found.error)))
+        return None
+    newest = found.lines[0].split()[0]
+    listing = [line.split(" ", 1)[1] for line in found.lines]
     try:
-        entry = trash.save_commits(P.current.folder_text, P.current.name, repo.current_branch(), "", listing)
+        entry = trash.save_commits(P.current.folder_text, P.current.name, branch, "", listing)
     except OSError as error:
         ui.say(style.yellow(t("trash.save_failed", error=error)))
         return None
     entry.ref = TRASH_REF_PREFIX + entry.id
-    if not run("update-ref", entry.ref, doomed[0]).ok:
+    kept = run("update-ref", entry.ref, newest)
+    if not kept.ok:
         trash.remove(entry)
+        ui.say(style.yellow(t("trash.save_failed", error=kept.error)))
         return None
     trash.update(entry)
     ui.say(style.gray(t("trash.saved_commits", days=trash.KEEP_DAYS)))

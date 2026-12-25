@@ -14,7 +14,7 @@ from orbit.ui import style
 from orbit.ui.split import SplitScreen
 from orbit.ui.text import cut, width
 
-LIMIT = 200  # commits read
+BATCH = 200  # commits read each time the end of the list is reached
 
 
 @dataclass
@@ -37,7 +37,7 @@ class Commit:
         return [n for n in names if n and n != "HEAD" and not n.startswith("tag: ")]
 
 
-def load(limit=LIMIT):
+def load(limit):
     """The newest commits of every branch, in an order that draws well."""
     fields = "%H%x1f%h%x1f%P%x1f%ct%x1f%an%x1f%D%x1f%s"
     out = run("log", *EVERY_BRANCH, f"-{limit}", f"--format={fields}").lines
@@ -114,13 +114,28 @@ class HistoryScreen(SplitScreen):
     keys = {"enter": "show", "v": "revert", "right": "show"}
     list_part = 0.62
 
-    def __init__(self, commits, branch, selected=0):
+    def __init__(self, branch, selected, limit):
         super().__init__(selected)
-        self.commits, self.branch = {c.full: c for c in commits}, branch
-        self.graph = graph.build([(c.full, c.parents) for c in commits])
-        self.rail_width = graph.width_of(self.graph)
+        self.branch = branch
+        self._read(limit)
         self.crumbs, self.right = (P.current.name, t("history.title")), style.green(branch)
         self.help_bar = t("history.keys")
+
+    def _read(self, limit):
+        commits = load(limit)
+        self.limit, self.has_more = limit, len(commits) == limit
+        self.commits = {c.full: c for c in commits}
+        self.graph = graph.build([(c.full, c.parents) for c in commits])
+        self.rail_width = graph.width_of(self.graph)
+        self._choosable = [row.commit for row in self.graph]
+        self._drawn = {}
+
+    def select(self, position):
+        super().select(position)
+        if self.has_more and self.selected == len(self._choosable) - 1:
+            marked = self.current()
+            self._read(self.limit + BATCH)
+            self.selected = self._choosable.index(marked)  # older commits can move the rows of other branches
 
     def options(self):
         return [("show", t("history.see_changes")), ("revert", t("history.go_back_here"))]
@@ -138,6 +153,11 @@ class HistoryScreen(SplitScreen):
         return [*map(_cells, ribbon), style.rule(room)]
 
     def rows(self, room):
+        if room not in self._drawn:
+            self._drawn = {room: self._draw(room)}
+        return self._drawn[room]
+
+    def _draw(self, room):
         lines = []
         for row in self.graph:
             if row.above:

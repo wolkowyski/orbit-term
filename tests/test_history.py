@@ -1,10 +1,11 @@
 """The history as a picture: the rails, the timeline ribbon and the screen that joins them."""
 
 import unittest
+from unittest import mock
 
 from support import GIT, GitTestCase, assert_on_screen, char, enter, esc, key, on_text, wait_for
 
-from orbit.git import graph, history
+from orbit.git import graph, history, history_screen
 
 
 def drawn(cells):
@@ -103,12 +104,31 @@ class HistoryScreenTests(GitTestCase):
             esc(),
         )
 
+    def test_the_end_of_the_list_brings_older_commits(self):
+        self.repo.git("branch", "-q", "-D", "idea")  # with a single tip, commits of the same second keep their order
+        self.repo.git("tag", "-d", "v0.2")
+        self.repo.commit("c.txt", "c\n", "cuarto")
+        self.repo.commit("d.txt", "d\n", "quinto")
+        with mock.patch.object(history_screen, "BATCH", 2):
+            self.act(
+                history.show_history,
+                key("end"),
+                assert_on_screen("+ c.txt +1"),  # the marked one is still the same
+                enter(),
+                wait_for("diff --git a/c.txt"),
+                esc(),
+                assert_on_screen("+ c.txt +1"),
+                *[key("end")] * 4,
+                assert_on_screen("+ a.txt +1"),
+                esc(),
+            )
+
     def test_go_back_to_a_commit_from_the_history(self):
         self.act(
             history.show_history,
             key("end"),
             on_text("Volver acá"),
-            assert_on_screen("27"[:0] or "primero"),
+            assert_on_screen("primero"),
             esc(),
             char("s"),
             wait_for("Listo. Para regresar"),

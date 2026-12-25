@@ -1,5 +1,5 @@
-"""Orbit's trash for the open project: what «Deshacer cambios» and «Borrar los últimos commits» removed, kept for
-a while so it can come back. Also the cleanup of old entries when Orbit opens."""
+"""Orbit's trash for the open project: what undoing changes and deleting commits removed, kept for a while so it can
+come back. Also the cleanup of old entries when Orbit opens."""
 
 import math
 import time
@@ -103,7 +103,9 @@ def _restore_commits(entry):
         ui.say(style.red(t("trash.commits_gone")))
         trash.remove(entry)
         return
-    suggestion = "recuperado-" + time.strftime("%Y%m%d-%H%M", time.localtime(entry.when))
+    suggestion = entry.branch
+    if not suggestion or run("show-ref", "--verify", "--quiet", f"refs/heads/{suggestion}").ok:
+        suggestion = "recuperado-" + time.strftime("%Y%m%d-%H%M", time.localtime(entry.when))
     ui.say(t("trash.branch_hint", name=suggestion))
     name = ui.ask(t("trash.branch_question"), new_branch_validator(t("git.empty_cancels")), value=suggestion)
     if not name:
