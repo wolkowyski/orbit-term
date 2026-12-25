@@ -125,6 +125,9 @@ class Dialog(Screen):
             else:
                 self.field.key(key)
             return
+        self._key_on_buttons(key)
+
+    def _key_on_buttons(self, key):
         if key.name in ("left", "right"):
             step = -1 if key.name == "left" else 1
             if self.focus is None:

@@ -191,46 +191,54 @@ def upload(asked=False):
     if not ahead and not tags:
         ui.say(style.green(t("sync.nothing_to_upload")))
         return
-    force = False
-    if behind and ahead:
-        warnings = [
+    if behind:
+        choice = _both_moved(behind, ahead)
+        if choice == "bring":
+            download()
+            return
+        agreed = choice == "force"
+    else:
+        agreed = asked or _agree_to_upload(branch, f"{upstream}..HEAD" if exists else "HEAD", ahead, tags)
+    if not agreed:
+        ui.say(t("common.cancelled"))
+        return
+    _push(branch, tags, new=not exists, force=bool(behind))
+
+
+def _both_moved(behind, ahead):
+    """The server and this computer have commits the other lacks: "bring" them first, "force" (after typing a word,
+    because it deletes the ones of the server) or None."""
+    warning = (t("sync.force_warning", n=behind), "warning")
+    choice, _ = ui.dialog(
+        t("sync.upload_title"),
+        [
             (t("sync.diverged", behind=behind, ahead=ahead), "yellow"),
             "",
             t("sync.diverged_bring_first"),
             "",
-            (t("sync.force_warning", n=behind), "warning"),
-        ]
-        choice, _ = ui.dialog(
-            t("sync.upload_title"),
-            warnings,
-            [
-                Button(t("sync.bring_first"), "bring"),
-                Button(t("sync.force"), "force"),
-                Button(t("common.cancel"), "no"),
-            ],
-            esc="no",
-        )
-        if choice == "bring":
-            download()
-            return
-        if choice != "force" or not ui.confirm_typing(
-            t("sync.force_title"), [(t("sync.force_warning", n=behind), "warning")], t("sync.word_force")
-        ):
-            ui.say(t("common.cancelled"))
-            return
-        force = True
-    else:
-        listing = run("log", "--oneline", f"{upstream}..HEAD" if exists else "HEAD", "-n", "15").lines
-        lines = [t("sync.will_upload", n=ahead, branch=branch), ""] + [f"   - {line}" for line in listing]
-        if ahead > 15:
-            lines.append(style.gray(t("sync.and_more", n=ahead - 15)))
-        if tags:
-            lines += ["", t("sync.tags_too", names=", ".join(tags))]
-        if not asked and not ui.yes_no(t("sync.upload_title"), lines):
-            ui.say(t("common.cancelled"))
-            return
+            warning,
+        ],
+        [Button(t("sync.bring_first"), "bring"), Button(t("sync.force"), "force"), Button(t("common.cancel"), "no")],
+        esc="no",
+    )
+    if choice == "force" and not ui.confirm_typing(t("sync.force_title"), [warning], t("sync.word_force")):
+        return None
+    return choice if choice != "no" else None
+
+
+def _agree_to_upload(branch, commits, ahead, tags):
+    lines = [t("sync.will_upload", n=ahead, branch=branch), ""]
+    lines += [f"   - {line}" for line in run("log", "--oneline", commits, "-n", "15").lines]
+    if ahead > 15:
+        lines.append(style.gray(t("sync.and_more", n=ahead - 15)))
+    if tags:
+        lines += ["", t("sync.tags_too", names=", ".join(tags))]
+    return ui.yes_no(t("sync.upload_title"), lines)
+
+
+def _push(branch, tags, new, force):
     args = ["push", "--force-with-lease" if force else "--quiet", REMOTE, branch]
-    if not exists or not run("rev-parse", "--verify", "--quiet", "@{u}").ok:
+    if new or not run("rev-parse", "--verify", "--quiet", "@{u}").ok:
         args.insert(1, "--set-upstream")
     pushed = remote_run(*args)
     if not pushed.ok:

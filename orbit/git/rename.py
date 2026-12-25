@@ -6,6 +6,7 @@ import tempfile
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from orbit import constants as C
 from orbit import ui
@@ -72,119 +73,165 @@ def rename_commit():
         restore_backup()
 
 
+class Plan(NamedTuple):
+    """What renaming a commit touches: the commits that are made again and the names that point at them."""
+
+    target: str
+    old_message: str
+    body: str  # the rest of the message, which is kept
+    base: str | None  # the commit before it; None when it is the first one
+    is_last: bool
+    with_merges: bool
+    affected: set
+    branch: str
+    tags: list  # [(name, commit)]
+    annotated: list
+    tips: dict  # {branch: commit}
+    movable: list  # other branches that end in one of those commits
+    apart: list  # other branches that have the commit and work of their own: they keep the old one
+
+    @property
+    def commits(self):
+        """Which commits are made again, as the arguments «git log» wants."""
+        return ["-1", "HEAD"] if self.is_last else [f"{self.base}..HEAD"] if self.base else ["HEAD"]
+
+
+def _study(target):
+    parent = run("rev-parse", "--verify", "--quiet", f"{target}^")
+    base = parent.out if parent.ok else None
+    is_last = target == run("rev-parse", "HEAD").out
+    affected = {target}
+    if not is_last:
+        affected |= set(run("rev-list", "--ancestry-path", f"{target}..HEAD").words)
+    tags, annotated = repo.tags_on(affected)
+    own, tips = repo.current_branch(), branch_tips()
+
+    def other(branch):
+        return branch != own and not branch.startswith(C.BACKUP_BRANCH_PREFIX)
+
+    movable = [b for b, h in tips.items() if other(b) and h in affected]
+    containing = run("branch", "--contains", target, "--format=%(refname:short)").words
+    plan = Plan(
+        target=target,
+        old_message=run("log", "-1", "--format=%s", target).out,
+        body=message_body(run("log", "-1", "--format=%B", target).out),
+        base=base,
+        is_last=is_last,
+        with_merges=False,
+        affected=affected,
+        branch=own,
+        tags=tags,
+        annotated=annotated,
+        tips=tips,
+        movable=movable,
+        apart=[b for b in containing if other(b) and b not in movable],
+    )
+    return plan._replace(with_merges=not is_last and bool(run("rev-list", "--merges", *plan.commits).out))
+
+
+def _confirm(plan, new_message):
+    """Says everything that is going to change. Several commits need a word typed; the last one, a yes."""
+    lines = [
+        t("git.rename_old_line", message=plan.old_message),
+        t("git.rename_new_line", message=new_message),
+        "",
+    ]
+    if plan.is_last:
+        lines.append(t("git.rename_last_note"))
+    else:
+        lines += [(t("git.rename_rewrite_count", n=len(plan.affected)), "warning"), t("git.rename_codes_change")]
+    published = run("branch", "-r", "--contains", plan.target, "--format=%(refname:short)").words
+    tags, annotated, apart = ", ".join(n for n, _ in plan.tags), ", ".join(plan.annotated), ", ".join(plan.apart)
+    for applies, line, color in (
+        (plan.with_merges, t("git.rename_merges_kept"), "yellow"),
+        (tags, t("git.rename_tags_move", names=tags), "yellow"),
+        (annotated, t("git.rename_annotated", names=annotated), "warning"),
+        (apart, t("git.rename_branches_kept", names=apart), "yellow"),
+        (plan.body, t("git.rename_body_kept"), "gray"),
+        (published, t("git.rename_published", names=", ".join(published)), "warning"),
+    ):
+        if applies:
+            lines.append((line, color))
+    if plan.is_last:
+        return ui.yes_no(t("git.rename_title_one"), lines)
+    return ui.confirm_typing(t("git.rename_title_many"), lines, t("git.word_rename"))
+
+
+def _back_up(plan, to_move):
+    """A branch with the commits as they were and, in its description, where each name pointed. Returns its name,
+    or None if it could not be made."""
+    name = f"{C.BACKUP_BRANCH_PREFIX}{datetime.now():%Y%m%d-%H%M%S}"
+    if not run("branch", name, "HEAD").ok:
+        ui.say(style.red(t("git.rename_backup_failed")))
+        return None
+    note = ["origen|" + plan.branch]
+    note += [f"tag|{n}|{h}" for n, h in plan.tags]
+    note += [f"rama|{n}|{plan.tips[n]}" for n in to_move]
+    run("config", f"branch.{name}.description", "\n".join(note))
+    return name
+
+
+def _rewrite(plan, message, backup):
+    if plan.is_last:
+        if run("commit", "--amend", "-m", message).ok:
+            return True
+        ui.say(style.red(t("git.rename_failed_message")))
+        return False
+    result = _rebase_rewording(plan.target, plan.base, message, plan.with_merges)
+    if result.returncode == 0:
+        return True
+    run("rebase", "--abort")
+    run("branch", "-D", backup)
+    ui.say(style.red(t("git.rename_failed")))
+    ui.say((result.stdout + result.stderr).strip())
+    return False
+
+
+def _move_names(plan, to_move, mapping, unsure):
+    """Points the tags and the branches at the new commits. Returns ([moved], [the ones that could not be])."""
+    moved, not_moved = [], []
+    names = [("tag", name, commit) for name, commit in plan.tags]
+    names += [("branch", name, plan.tips[name]) for name in to_move]
+    for kind, name, commit in names:
+        if commit in unsure:
+            not_moved.append(name)
+        elif mapping[commit] != commit:
+            run(kind, "-f", name, mapping[commit])
+            moved.append(name)
+    return moved, not_moved
+
+
 def rename_one():
     if not repo.on_a_branch() or not repo.require_clean() or not repo.ensure_identity():
         return
     target = choose_commit(t("git.pick_commit_to_rename"), branch_only=True)
     if not target:
         return
-    target = run("rev-parse", target).out
-    head = run("rev-parse", "HEAD").out
-    is_last = target == head
-    parent = run("rev-parse", "--verify", "--quiet", f"{target}^")
-    base = parent.out if parent.ok else None
-    range_args = ["-1", "HEAD"] if is_last else ([f"{base}..HEAD"] if base else ["HEAD"])
-    with_merges = (not is_last) and bool(run("rev-list", "--merges", *range_args).out)
-
-    old_message = run("log", "-1", "--format=%s", target).out
-    body = message_body(run("log", "-1", "--format=%B", target).out)
+    plan = _study(run("rev-parse", target).out)
     ui.say("")
-    ui.say(t("git.rename_current", message=style.yellow(old_message)))
+    ui.say(t("git.rename_current", message=style.yellow(plan.old_message)))
     new_message = ui.ask(t("git.rename_question"))
     if not new_message:
         return
-
-    old = signatures(*range_args)
-    affected = {target}
-    if not is_last:
-        affected |= set(run("rev-list", "--ancestry-path", f"{target}..HEAD").words)
-    tags, annotated = repo.tags_on(affected)
-    tips = branch_tips()
-    own_branch = repo.current_branch()
-
-    def not_ours(branch):
-        return branch == own_branch or branch.startswith(C.BACKUP_BRANCH_PREFIX)
-
-    movable = [b for b, h in tips.items() if not not_ours(b) and h in affected]
-    containing = run("branch", "--contains", target, "--format=%(refname:short)").words
-    with_own_history = [b for b in containing if not not_ours(b) and b not in movable]
-
-    warnings = [t("git.rename_old_line", message=old_message), t("git.rename_new_line", message=new_message), ""]
-    if is_last:
-        warnings.append(t("git.rename_last_note"))
-    else:
-        warnings += [(t("git.rename_rewrite_count", n=len(affected)), "warning"), t("git.rename_codes_change")]
-        if with_merges:
-            warnings.append((t("git.rename_merges_kept"), "yellow"))
-    if tags:
-        warnings.append((t("git.rename_tags_move", names=", ".join(n for n, _ in tags)), "yellow"))
-    if annotated:
-        warnings.append((t("git.rename_annotated", names=", ".join(annotated)), "warning"))
-    if with_own_history:
-        warnings.append((t("git.rename_branches_kept", names=", ".join(with_own_history)), "yellow"))
-    if body:
-        warnings.append((t("git.rename_body_kept"), "gray"))
-    published = run("branch", "-r", "--contains", target, "--format=%(refname:short)").words
-    if published:
-        warnings.append((t("git.rename_published", names=", ".join(published)), "warning"))
-    confirmed = (
-        ui.yes_no(t("git.rename_title_one"), warnings)
-        if is_last
-        else ui.confirm_typing(t("git.rename_title_many"), warnings, t("git.word_rename"))
-    )
-    if not confirmed:
+    if not _confirm(plan, new_message):
         ui.say(t("common.cancelled"))
         return
-    to_move = []
-    if movable and ui.confirm(t("git.rename_move_branches", names=", ".join(movable))):
-        to_move = movable
-
-    backup = None
-    if not is_last:  # a backup only when several commits are rebuilt
-        backup = f"{C.BACKUP_BRANCH_PREFIX}{datetime.now():%Y%m%d-%H%M%S}"
-        if not run("branch", backup, "HEAD").ok:
-            ui.say(style.red(t("git.rename_backup_failed")))
+    movable = plan.movable
+    to_move = movable if movable and ui.confirm(t("git.rename_move_branches", names=", ".join(movable))) else []
+    old, backup = signatures(*plan.commits), None
+    if not plan.is_last:  # a backup only when several commits are made again
+        backup = _back_up(plan, to_move)
+        if not backup:
             return
-        note = ["origen|" + own_branch]
-        note += [f"tag|{n}|{h}" for n, h in tags]
-        note += [f"rama|{n}|{tips[n]}" for n in to_move]
-        run("config", f"branch.{backup}.description", "\n".join(note))
-
-    full_message = new_message + ("\n\n" + body if body else "")
-    if is_last:
-        if not run("commit", "--amend", "-m", full_message).ok:
-            ui.say(style.red(t("git.rename_failed_message")))
-            return
-    else:
-        result = _rebase_rewording(target, base, full_message, with_merges)
-        if result.returncode != 0:
-            run("rebase", "--abort")
-            run("branch", "-D", backup)
-            ui.say(style.red(t("git.rename_failed")))
-            ui.say((result.stdout + result.stderr).strip())
-            return
-
-    new = signatures(*range_args)
-    mapping, unsure = pair(old, new)
+    if not _rewrite(plan, new_message + ("\n\n" + plan.body if plan.body else ""), backup):
+        return
+    new = signatures(*plan.commits)
     if len(new) != len(old):
         ui.say(style.red(t("git.rename_mismatch")))
         if backup:
             ui.say(t("git.rename_backup_where", name=backup))
         return
-    moved, not_moved = [], []
-    for name, commit in tags:
-        if commit in unsure:
-            not_moved.append(name)
-        elif mapping[commit] != commit:
-            run("tag", "-f", name, mapping[commit])
-            moved.append(name)
-    for name in to_move:
-        commit = tips[name]
-        if commit in unsure:
-            not_moved.append(name)
-        elif mapping[commit] != commit:
-            run("branch", "-f", name, mapping[commit])
-            moved.append(name)
+    moved, not_moved = _move_names(plan, to_move, *pair(old, new))
     ui.say("")
     ui.say(style.green(t("git.rename_done", message=new_message)))
     if moved:

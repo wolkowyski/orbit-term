@@ -69,6 +69,10 @@ class RibbonTests(unittest.TestCase):
             rows = graph.ribbon([graph.Point(now - days * 86400), graph.Point(now)], 60, now=now)
             self.assertRegex(drawn(rows[0]), expected)
 
+    def test_the_first_days_of_1970_are_drawn(self):
+        rows = graph.ribbon([graph.Point(0.0), graph.Point(5 * 86400.0)], 60, day_names=tuple("LMXJVSD"))
+        self.assertGreaterEqual(len(drawn(rows[0]).split()), 5)
+
     def test_commits_made_close_together_are_still_apart(self):
         points = [graph.Point(1000.0 + i) for i in range(5)]
         self.assertEqual(sorted(graph.spread(points, 1000.0, 2_000_000.0, 40).values()), [0, 2, 4, 6, 8])

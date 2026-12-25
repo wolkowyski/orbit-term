@@ -181,6 +181,27 @@ def offer_location(archive):
     )
 
 
+def _releases_folder():
+    """Where the zips of the project go: the folder of its settings or, without one, the one the user chooses."""
+    saved = P.current.releases
+    if saved and Path(saved).is_dir():
+        return Path(saved)
+    chosen = ask_releases_folder(
+        t("git.releases_missing", path=saved) if saved else t("git.releases_none"), initial=saved
+    )
+    if chosen is None:
+        return None
+    target, keep = chosen
+    if keep:
+        try:
+            P.current.set("releases", str(target))
+            ui.say(style.green(t("git.releases_saved", path=target)))
+        except (OSError, ValueError) as error:
+            ui.say(style.red(t("git.releases_save_failed", error=error)))
+            ui.say(style.gray(t("git.releases_this_time")))
+    return target
+
+
 def create_zip():
     """Creates the version zip using ONLY what is saved in the last commit."""
     if not repo.has_commits():
@@ -190,24 +211,11 @@ def create_zip():
         ui.say(style.yellow(t("git.zip_unsaved_warning")))
         if not ui.confirm(t("git.continue_anyway")):
             return
+    target = _releases_folder()
+    if target is None:
+        ui.say(t("common.cancelled"))
+        return
     project = P.current
-    saved = project.releases
-    if saved and Path(saved).is_dir():
-        target = Path(saved)
-    else:
-        warning = t("git.releases_missing", path=saved) if saved else t("git.releases_none")
-        chosen = ask_releases_folder(warning, initial=saved)
-        if chosen is None:
-            ui.say(t("common.cancelled"))
-            return
-        target, keep = chosen
-        if keep:
-            try:
-                project.set("releases", str(target))
-                ui.say(style.green(t("git.releases_saved", path=target)))
-            except (OSError, ValueError) as error:
-                ui.say(style.red(t("git.releases_save_failed", error=error)))
-                ui.say(style.gray(t("git.releases_this_time")))
     version = ui.ask(t("git.zip_version_question"), V.version_number)
     if not version:
         return

@@ -88,18 +88,19 @@ def _do(options):
         for task in runner.all_tasks():
             print(f"{task.folder + ':' if task.folder else ''}{task.name:<24} {style.gray(runner.shown(task))}")
         return 0
-    if options.test:
-        task = runner.tests_task()
-    elif options.run:
-        task = next(
-            (task for task in runner.all_tasks() if options.run in (task.name, f"{task.folder}:{task.name}")), None
-        )
-    else:
-        task = runner.start_task()
+    task = _wanted_task(runner, options)
     if task is None:
         print(t("cli.no_task", name=options.run or data["nombre"]), file=sys.stderr)
         return 2
     return _run(runner, task)
+
+
+def _wanted_task(runner, options):
+    if options.test:
+        return runner.tests_task()
+    if not options.run:
+        return runner.start_task()
+    return next((k for k in runner.all_tasks() if options.run in (k.name, f"{k.folder}:{k.name}")), None)
 
 
 def _run(runner, task):
