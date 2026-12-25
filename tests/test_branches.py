@@ -2,12 +2,13 @@
 
 import os
 import unittest
+from unittest import mock
 
 from support import GitTestCase, assert_on_screen, char, enter, esc, text
 
 from orbit import ui
 from orbit.core import project as P
-from orbit.git import branches, repo, versions
+from orbit.git import branches, repo, trash_menu, versions
 from orbit.git import menu as git_menu
 from orbit.git.runner import run
 from orbit.ui.session import Session
@@ -71,7 +72,7 @@ class BranchTests(GitTestCase):
             self.repo.git("config", f"branch.{name}.creado", str(when))
         self.assertEqual(repo.list_branches()[1:], ["a", "c", "b"])  # main has no mark: its reflog says just now
 
-    def test_delete_unmerged_branch_asks_for_confirmation(self):
+    def test_a_deleted_branch_that_was_not_merged_comes_back_from_the_trash(self):
         self.repo.git("switch", "-q", "-c", "suelta")
         self.repo.commit("c.txt", "c", "solo en suelta")
         self.repo.git("switch", "-q", "main")
@@ -79,6 +80,27 @@ class BranchTests(GitTestCase):
             branches.delete_branch, char("1"), enter(), assert_on_screen("solo en suelta"), *text("BORRAR"), enter()
         )
         self.assertNotIn("suelta", repo.list_branches())
+        self.act(
+            trash_menu.trash_menu,
+            assert_on_screen("1 commit de la rama suelta"),
+            char("1"),
+            enter(),
+            char("1"),
+            enter(),
+            enter(),
+            assert_on_screen("están en la rama «suelta»"),
+            enter(),
+        )
+        self.assertEqual(self.repo.git("log", "-1", "--format=%s", "suelta"), "solo en suelta")
+
+    def test_a_branch_stays_if_the_trash_cannot_keep_it(self):
+        self.repo.git("switch", "-q", "-c", "suelta")
+        self.repo.commit("c.txt", "c", "solo en suelta")
+        self.repo.git("switch", "-q", "main")
+        with mock.patch("orbit.core.trash.save_commits", side_effect=OSError("disco lleno")):
+            said = self.act(branches.delete_branch, char("1"), enter(), *text("BORRAR"), enter())
+        self.assertIn("no se borró nada", said)
+        self.assertIn("suelta", repo.list_branches())
 
     def test_delete_repository(self):
         self.act(branches.delete_repository, *text("BORRAR"), enter())

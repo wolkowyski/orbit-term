@@ -1,6 +1,6 @@
-"""Orbit's trash: what «Deshacer cambios» and «Borrar los últimos commits» remove is kept here for a while, so it
-can come back. It lives in the data folder (papelera/), never inside a project. Each entry is a folder with a
-papelera.json that says what it holds; files keep their place inside the project under archivos/."""
+"""Orbit's trash: what undoing changes and deleting commits remove is kept here for a while, so it can come back.
+It lives in the data folder (papelera/), never inside a project. Each entry is a folder with a papelera.json that
+says what it holds; files keep their place inside the project under archivos/."""
 
 import re
 import time

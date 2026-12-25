@@ -211,7 +211,7 @@
   "branch_deleted_safe": " Sus commits ya estaban fusionados, no se perdió nada.",
   "branch_unique_intro": "La rama '{name}' tiene commits que NO están en las otras ramas:",
   "branch_unique_unknown": "(no se pudo listar)",
-  "branch_unique_lost": "Si la borras, esos commits se pierden.",
+  "branch_unique_trash": "Quedan en la papelera de {app} por unos días, y de ahí pueden volver.",
   "branch_delete_title": "Borrar la rama {name}",
   "repo_delete_intro": "Esto borra TODO el historial de Git de esta carpeta:",
   "repo_delete_commits": "   - {n} {n:commit|commits}",
