@@ -29,7 +29,7 @@
 
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/any-dark.svg"><img src="docs/img/icons/any-light.svg" alt="" width="36"></picture><br>Any language | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/calm-dark.svg"><img src="docs/img/icons/calm-light.svg" alt="" width="36"></picture><br>Nothing gets lost | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/light-dark.svg"><img src="docs/img/icons/light-light.svg" alt="" width="36"></picture><br>Light |
 |---|---|---|
-| It reads the files your project already has, like `package.json` or `Cargo.toml`, and knows how to start it, test it and build it. There is nothing to set up. | The files, commits and branches you undo or delete stay in a trash for 14 days. Dangerous actions ask you to type a word first. | Only Python, with no other package. It opens in 79 ms and reads your projects in the background. |
+| It reads the files your project already has, like `package.json` or `Cargo.toml`, and knows how to start it, test it and build it. There is nothing to set up. | The files, commits and branches you undo or delete stay in a trash for 14 days. Dangerous actions ask you to type a word first. | Only Python, with no other package. It opens in 79 ms, and reads your projects while you choose. |
 
 Each project starts in its own way. After a month away from one, it is hard to remember whether it was `npm run dev`, `cargo run` or a script, and what was left half done. Orbit puts all of them on one screen with their state, and gives each one the same menu.
 
