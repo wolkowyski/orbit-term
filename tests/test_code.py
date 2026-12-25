@@ -2,8 +2,10 @@
 
 import datetime
 import os
+import socket
 import subprocess
 import sys
+import threading
 import unittest
 import urllib.request
 from unittest import mock
@@ -192,6 +194,18 @@ class CommandsTests(GitTestCase):
         with mock.patch("webbrowser.open") as browser:
             self.act(runner.start_program, visit)
         self.assertEqual(pages, [b"<h1>hola</h1>"])
+
+    def test_the_browser_waits_for_a_server_that_takes_long(self):
+        with socket.create_server(("127.0.0.1", 0)) as free:
+            port = free.getsockname()[1]
+        with mock.patch("webbrowser.open") as browser:
+            opener = threading.Thread(target=runner._open_when_it_answers, args=(port, "address"), daemon=True)
+            opener.start()
+            opener.join(0.5)
+            browser.assert_not_called()
+            with socket.create_server(("127.0.0.1", port)):
+                opener.join(10)
+            browser.assert_called_once_with("address")
 
     def test_what_starts_can_be_the_users(self):
         self.assertEqual(runner.shown(runner.start_task()), "npm run dev")

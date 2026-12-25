@@ -6,6 +6,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from orbit import constants as C
@@ -139,14 +140,29 @@ def _serve(command):
     """A page without anything to start it: a small server in a free port, and the browser on it."""
     import socket
     import threading
-    import webbrowser
 
     with socket.create_server(("127.0.0.1", 0)) as probe:
         port = str(probe.getsockname()[1])
     address = f"http://127.0.0.1:{port}/"
-    threading.Timer(0.7, webbrowser.open, [address]).start()
+    threading.Thread(target=_open_when_it_answers, args=(int(port), address), daemon=True).start()
     ui.say(style.cyan(address))
     return [port if part == "8000" else part for part in command]
+
+
+def _open_when_it_answers(port, address):
+    """On macOS the server can take seconds to be ready: it asks the network for the name of the computer first."""
+    import socket
+    import webbrowser
+
+    limit = time.monotonic() + 60
+    while time.monotonic() < limit:
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        except OSError:
+            time.sleep(0.1)
+        else:
+            webbrowser.open(address)
+            return
 
 
 def _watch(process, task):
