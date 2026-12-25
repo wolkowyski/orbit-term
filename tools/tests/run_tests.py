@@ -173,6 +173,8 @@ def run(start=HERE, groups=(), ids=(), stream=None, json_path=None, events=False
 def main(argv=None):
     from menu.i18n import t
     from menu.ui import style
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # through a pipe, Windows would use cp1252
     parser = argparse.ArgumentParser(description=t("tests.cli_description"))
     parser.add_argument("--group", action="append", default=[], help=t("tests.cli_group"))
     parser.add_argument("--failed", action="store_true", help=t("tests.cli_failed"))

@@ -38,6 +38,7 @@ from menu.ui.session import Session  # noqa: E402
 from menu.ui.text import char_width  # noqa: E402
 
 GIT = shutil.which("git")
+Session.patience = 60   # the scripts of the tests are for the screens that follow, not for «Conectando...»
 
 
 WAIT = object()  # a step that is not ready yet: the screen keeps running (for programs that take a moment)
@@ -171,6 +172,8 @@ class FakeTerminal(Terminal):
         self.screen.feed(data)
 
     def read(self, timeout=None):
+        if timeout == 0:
+            return None  # the screen changed and only asks if something is waiting: the script goes on after drawing
         while not self.pending:
             if not self.script:
                 raise ScriptExhausted("no more scripted events; screen was:\n" + self.screen.text())

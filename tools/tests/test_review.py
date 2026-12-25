@@ -29,10 +29,10 @@ class TestsFolderTests(unittest.TestCase):
         for with_init in (False, True):
             if with_init:
                 project.write("tests/__init__.py", "")
-            arguments = discover_arguments(project.path, Path("tests"))
-            self.assertEqual(arguments[-1], "." if with_init else "tests")
-            script = f"import sys, unittest; sys.argv = {arguments!r}; unittest.main(module=None)"
-            result = subprocess.run([sys.executable, "-c", script], cwd=project.path, capture_output=True, text=True)
+            start, top = discover_arguments(project.path, Path("tests"))
+            self.assertEqual(top, "." if with_init else "tests")
+            result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", start, "-t", top],
+                                    cwd=project.path, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Ran 1 test", result.stderr)
 

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from support import GIT, TempRepo, char, ctrl, enter, key, on_text, text, assert_on_screen
+from support import GIT, TempRepo, char, ctrl, enter, key, on_text, text, assert_on_screen, wait_for
 from test_git import GitTestCase
 from menu.core import project as P
 from menu.git import sync
@@ -41,7 +41,7 @@ class SyncTests(GitTestCase):
 
     def server_log(self, branch="main"):
         return subprocess.run(["git", "log", "--format=%s", branch], cwd=self.server, capture_output=True,
-                              text=True).stdout.split("\n")[:-1]
+                              encoding="utf-8").stdout.split("\n")[:-1]
 
     def other_clone(self):
         other = TempRepo(init=False)
@@ -140,7 +140,7 @@ class CloneTests(GitTestCase):
         self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", old)
         project = self.act(lambda: self.__dict__.setdefault("added", wizard.add_project(first=False)),
                            on_text("Traer de GitHub"), *text(str(server)), enter(),
-                           ctrl("a"), *text(str(parent.path)), enter(),
+                           ctrl("a"), *text(str(parent.path)), enter(), wait_for("versiones empaquetadas"),
                            key("tab"), key("tab"), enter(), ctrl("a"), *text("tests"), enter(), char("n"),
                            on_text("No crear venv"))
         added = self.__dict__["added"]
