@@ -3,7 +3,7 @@ from menu import ui
 from menu.core import project as P
 from menu.core import trash
 from menu.git import repo
-from menu.git.runner import run, colored_lines
+from menu.git.runner import colored_lines, file_names, run
 from menu.i18n import t
 from menu.ui import style
 
@@ -19,7 +19,7 @@ def show_diff():
     if not repo.has_commits():
         ui.say(style.red(t("git.nothing_to_compare")))
         return
-    changed = run("diff", "--name-only", "--no-renames", "HEAD", *repo.pathspec()).out
+    changed = file_names("diff", "--name-only", "--no-renames", "HEAD", *repo.pathspec())
     new = repo.new_files()
     if not changed and not new:
         ui.say(style.green(t("git.same_as_last_commit")))
@@ -39,10 +39,10 @@ def discard_changes():
     spec = repo.pathspec()
     committed = repo.has_commits()
     if committed:
-        added = set(run("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=A", "HEAD", *spec).lines)
-        changed = [n for n in run("diff", "--name-only", "--no-renames", "HEAD", *spec).lines if n not in added]
+        added = set(file_names("diff", "--cached", "--name-only", "--no-renames", "--diff-filter=A", "HEAD", *spec))
+        changed = [n for n in file_names("diff", "--name-only", "--no-renames", "HEAD", *spec) if n not in added]
     else:  # in a repository without commits every added file is new
-        added = set(run("diff", "--cached", "--name-only", *spec).lines)
+        added = set(file_names("diff", "--cached", "--name-only", *spec))
         changed = []
     new = sorted(set(repo.new_files()) | added)
     if not changed and not new:
@@ -54,8 +54,10 @@ def discard_changes():
         warnings += ["", (t("git.discard_changed_lost"), "warning")]
         if ui.confirm_typing(t("git.discard_title"), warnings, t("git.word_yes")):
             if _to_trash(changed):
-                result = run("checkout", "HEAD", "--", *changed)
+                result = run("checkout", "HEAD", names=changed)
                 if result.ok:
+                    if repo.merging():   # otherwise the next commit would say it merged what was just undone
+                        run("merge", "--quit")
                     ui.say(style.green(t("git.discard_done")))
                 else:
                     ui.say(style.red(t("git.discard_partial")))
@@ -70,7 +72,7 @@ def discard_changes():
             if not _to_trash(new):
                 return
             if added:
-                run("rm", "-q", "-r", "--cached", "--ignore-unmatch", "--", *sorted(added))
+                run("rm", "-q", "-r", "--cached", "--ignore-unmatch", names=sorted(added))
             run("clean", "-fd", *spec, show=True)
             for name in added:  # an added file that is ignored is not removed by «clean»
                 path = P.folder() / name

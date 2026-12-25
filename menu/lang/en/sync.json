@@ -50,5 +50,7 @@
   "clone_where": "In which folder shall I keep it? The folder «{name}» will be created inside.",
   "clone_exists": "There is already a folder «{name}» there. Choose another folder.",
   "cloning": "Bringing {url}...",
-  "cloned": "Done: the project is in {folder}"
+  "cloned": "Done: the project is in {folder}",
+  "talking": "Talking to the server...",
+  "tags_not_uploaded": "The commits were uploaded, but these versions were not: {names}"
 }

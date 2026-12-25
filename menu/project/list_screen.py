@@ -7,7 +7,7 @@ from menu.term.events import key_spec
 from menu.ui import style
 from menu.ui.marquee import fit
 from menu.ui.screen import Frame, Screen, hit
-from menu.ui.text import width, cut, clip
+from menu.ui.text import clip, cut, pad, width
 
 OPTIONS = [("new", "list.add_project"), ("tools", "list.tools"), ("app_settings", "list.app_settings"),
            ("exit", "list.exit")]
@@ -29,6 +29,7 @@ class ProjectListScreen(Screen):
         self.mouse_mode, self.hover = False, None
         self.session = None
         self.info_cut = False
+        self.missing = {i for i, p in enumerate(projects) if not Path(p["carpeta"]).is_dir()}
 
     # --- selection ---
 
@@ -127,9 +128,9 @@ class ProjectListScreen(Screen):
             label = plain[len(number) + 1:]
         if self.lit() == key:
             if style.enabled():
-                return style.HIGHLIGHT + (" " + plain).ljust(cell_width) + style.RESET
-            return (">" + plain).ljust(cell_width)
-        danger = kind == "p" and (self.removing or not Path(self.projects[i]["carpeta"]).is_dir())
+                return style.HIGHLIGHT + pad(" " + plain, cell_width) + style.RESET
+            return pad(">" + plain, cell_width)
+        danger = kind == "p" and (self.removing or i in self.missing)
         body = style.red(label) if danger else label
         return " " + style.yellow(number) + " " + body + " " * max(0, cell_width - 1 - width(plain))
 
@@ -200,7 +201,7 @@ class ProjectListScreen(Screen):
             info = style.red(self.warning)
         elif lit is not None and lit != "remove" and lit[0] == "p":
             folder = self.projects[lit[1]]["carpeta"]
-            info = style.gray(t("list.folder", path=folder)) + ("" if Path(folder).is_dir() else
+            info = style.gray(t("list.folder", path=folder)) + ("" if lit[1] not in self.missing else
                                                                  style.red(t("list.missing")))
         else:
             info = ""

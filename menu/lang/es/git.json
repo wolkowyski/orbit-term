@@ -244,5 +244,11 @@
   "repo_delete_files_stay": "Tus archivos actuales NO se borran.",
   "repo_delete_title": "Borrar todo el historial",
   "repo_delete_failed": "No se pudo borrar el repositorio por completo: {error}",
-  "repo_deleted": "Repositorio borrado. Tus archivos siguen en su lugar."
+  "repo_deleted": "Repositorio borrado. Tus archivos siguen en su lugar.",
+  "not_on_a_branch": "Estás viendo un commit viejo, sin estar en ninguna rama. Primero crea una rama aquí (opción 14) o cámbiate a una (opción 15).",
+  "merge_half_done": "Hay una fusión a medias: termínala con un commit (opción 1) o descártala (opción 6).",
+  "conflict_marks": "Estos archivos todavía tienen las marcas de conflicto (<<<<<<<) que deja Git al fusionar:",
+  "conflict_marks_hint": "Ábrelos, deja solo lo que quieras conservar y vuelve a hacer el commit. O descarta la fusión con la opción 6.",
+  "revert_failed": "No se pudo guardar el commit, así que todo quedó como estaba.",
+  "forever_in_trash": "Ese commit está en la papelera de {app}. Para borrarlo del todo, bórralo primero de ahí (opción 19)."
 }

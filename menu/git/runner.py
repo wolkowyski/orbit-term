@@ -1,4 +1,5 @@
 """Running Git in the open project's folder, and putting its common messages into the user's language."""
+import os
 import re
 import subprocess
 from typing import NamedTuple
@@ -58,13 +59,18 @@ def translate_error(text):
     return text
 
 
-def command(args, colors):
+def command(args, colors=False):
     """The full Git command. core.quotepath=off: names with accents come out as they are. With `colors`, Git
     paints with the menu's palette."""
     prefix = ["-c", "core.quotepath=off", "-c", "advice.addIgnoredFile=false"]
     if colors and style.enabled():
         prefix += style.git_color_args()
     return ["git", *prefix, *args]
+
+
+def environment(**more):
+    """Git speaks in English: Orbit recognizes its messages and says them in the user's language."""
+    return {**os.environ, "LC_ALL": "C.UTF-8", "LANGUAGE": "en", **more}
 
 
 class Result(NamedTuple):
@@ -76,39 +82,64 @@ class Result(NamedTuple):
 
     @property
     def lines(self):
-        return self.out.splitlines() if self.ok and self.out else []
+        return self.out.split("\n") if self.out else []
 
     @property
     def words(self):
-        return self.out.split() if self.ok else []
+        return self.out.split()
 
 
-def run(*args, show=False, colors=None, cwd=None, env=None):
-    """Runs Git in the project folder. With `show`, what Git says goes to the screen (translated)."""
-    colors = show if colors is None else colors
+def _execute(args, colors=False, cwd=None, given=None):
+    return subprocess.run(command(args, colors), cwd=cwd or P.folder(), env=environment(), capture_output=True,
+                          input=given, stdin=None if given is not None else subprocess.DEVNULL)
+
+
+def text_of(raw):
+    return raw.decode("utf-8", "replace").replace("\r\n", "\n")
+
+
+def result_of(code, output, errors, show=False):
+    """A Result from what a finished Git command left."""
+    ok, output = code == 0, text_of(output)
+    full = (output + text_of(errors)).strip()
+    if show and ok:
+        ui.say(translate_output(full) if full else style.gray(t("git.no_output")))
+    elif show and full:
+        ui.say(style.red(translate_error(full)))
+    return Result(ok, output.strip() if ok else "", "" if ok else translate_error(full))
+
+
+def run(*args, show=False, cwd=None, names=None):
+    """Runs Git in the project folder. With `show`, what Git says goes to the screen (translated). `names`: files
+    the command works on; they go through its input, because Windows limits how long a command can be."""
+    given = None
+    if names is not None:
+        args = (*args, "--pathspec-from-file=-", "--pathspec-file-nul")
+        given = "\0".join(f":(literal){name}" for name in names).encode("utf-8", "surrogateescape")
     try:
-        result = subprocess.run(command(args, colors), cwd=cwd or P.folder(), capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", env=env, stdin=subprocess.DEVNULL)
+        done = _execute(args, colors=show, cwd=cwd, given=given)
     except OSError as error:
         message = t("git.cannot_run", error=error)
         if show:
             ui.say(style.red(message))
         return Result(False, "", message)
-    full = (result.stdout + result.stderr).strip()
-    ok = result.returncode == 0
-    if show:
-        if ok:
-            ui.say(translate_output(full) if full else style.gray(t("git.no_output")))
-        elif full:
-            ui.say(style.red(translate_error(full)))
-    return Result(ok, result.stdout.strip() if ok else "", "" if ok else translate_error(full))
+    return result_of(done.returncode, done.stdout, done.stderr, show)
+
+
+def file_names(*args):
+    """The files a command lists (with -z, the only way in which Git gives every name exactly as it is: otherwise
+    one with quotes or a backslash comes disguised and cannot be found on the disk)."""
+    try:
+        done = _execute([*args[:1], "-z", *args[1:]])
+    except OSError:
+        return []
+    return [n for n in done.stdout.decode("utf-8", "surrogateescape").split("\0") if n] if done.returncode == 0 else []
 
 
 def colored_lines(*args):
     """Git's output (with colors) as lines, for showing it."""
     try:
-        result = subprocess.run(command(args, True), cwd=P.folder(), capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+        done = _execute(args, colors=True)
     except OSError as error:
         return [t("git.cannot_run", error=error)]
-    return (result.stdout + result.stderr).splitlines()
+    return text_of(done.stdout + done.stderr).rstrip("\n").split("\n")

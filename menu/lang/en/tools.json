@@ -14,7 +14,6 @@
   "running_group": "Running the tests of: {name}...",
   "running_failed": "Repeating the {count} tests that failed...",
   "running_one": "Running one of {app}'s tests again",
-  "wait": "Each green dot is a test that passed; a red F or E is one that failed.",
   "results_title": "Test results",
   "runner_missing": "I can't find the tests program: {path}",
   "could_not_start": "The tests couldn't start: {error}",

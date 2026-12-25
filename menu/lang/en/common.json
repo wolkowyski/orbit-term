@@ -33,7 +33,6 @@
   "unexpected_error": "Something went wrong: {error}",
   "still_open": "The program is still open; check the message and try again.",
   "open_explorer_failed": "Couldn't open the file explorer.",
-  "breadcrumb": "{parts}",
   "breadcrumb_separator": " -> ",
   "language_name": "English"
 }

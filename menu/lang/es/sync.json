@@ -50,5 +50,7 @@
   "clone_where": "¿En qué carpeta lo guardo? Se va a crear la carpeta «{name}» adentro.",
   "clone_exists": "Ya hay una carpeta «{name}» ahí. Elige otra carpeta.",
   "cloning": "Trayendo {url}...",
-  "cloned": "Listo: el proyecto quedó en {folder}"
+  "cloned": "Listo: el proyecto quedó en {folder}",
+  "talking": "Hablando con el servidor...",
+  "tags_not_uploaded": "Los commits subieron, pero estas versiones no: {names}"
 }

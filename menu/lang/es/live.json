@@ -11,5 +11,6 @@
   "all_passed": "Pasaron los {total} tests.",
   "all_passed_one": "Pasó el único test.",
   "opened": "Abrí {file} en el editor.",
-  "open_failed": "No pude abrir el archivo: {error}"
+  "open_failed": "No pude abrir el archivo: {error}",
+  "cut_short": "Los tests se cortaron antes de terminar: corrieron {done} de {total}."
 }

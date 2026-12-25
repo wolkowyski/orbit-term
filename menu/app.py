@@ -1,7 +1,6 @@
 """The program: the list of projects, each project's menu, the general search and the menu's own settings."""
 from pathlib import Path
 
-
 from menu import actions, i18n, ui
 from menu.constants import env
 from menu.app_settings import app_settings
@@ -82,9 +81,9 @@ OPTIONS = {"1": "run:start", "2": "run:tests", "3": "git:menu", "4": "settings:m
 def project_menu(data):
     """A project's menu, with its own settings (colors, editor, folders, environments...)."""
     project = P.activate(data)
-    style.set_enabled(project.use_colors and ui.current().interactive)
+    style.set_enabled(project.use_colors and ui.current().colors)
     try:
-        while True:
+        while P.folder().is_dir():   # moved or deleted while it was open: back to the list, that asks where it is
             ui.clear()
             session = ui.current()
             rows = session.terminal.size()[1] if session.full_screen else None
@@ -102,7 +101,7 @@ def project_menu(data):
                 actions.run(OPTIONS[choice])
     finally:
         P.deactivate()
-        style.set_enabled(ui.current().interactive)
+        style.set_enabled(ui.current().colors)
 
 
 def choose_project():
@@ -124,6 +123,7 @@ def main_loop():
         ui.say(style.yellow(warning))
         ui.pause(t("common.press_enter_continue"))
     while True:
+        P.reload_if_changed()
         while not P.projects:  # the first time (or after removing all): welcome and first project
             if wizard.add_project(first=True) == "exit":
                 return
@@ -157,7 +157,7 @@ def main(terminal_factory=None):
     session = Session(terminal)
     session.slides = preferences.get("transiciones") and not env(NO_TRANSITIONS)
     ui.use(session)
-    style.set_enabled(session.interactive)
+    style.set_enabled(session.colors)
     if terminal is not None:
         terminal.start()
     try:

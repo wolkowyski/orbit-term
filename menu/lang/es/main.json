@@ -29,5 +29,6 @@
   "theme_title": "Tema de colores",
   "theme_intro": "Pasa por cada tema para verlo en la pantalla. Enter lo deja puesto; Esc vuelve al que tenías.",
   "language_question": "¿En qué idioma quieres ver el menú?",
-  "preference_failed": "No se pudo guardar el ajuste: {error}"
+  "preference_failed": "No se pudo guardar el ajuste: {error}",
+  "folder_gone": "No encuentro la carpeta {path}. ¿La moviste? Vuelve a la lista y elige el proyecto para decirme dónde está."
 }

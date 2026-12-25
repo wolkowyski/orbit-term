@@ -1,30 +1,29 @@
 """Branches (see, create, switch, merge, delete) and deleting the whole repository."""
-import os
-import shutil
-import stat
-import sys
 import time
 
 from menu import ui
+from menu.core import files
 from menu.core import project as P
 from menu.git import repo
 from menu.git.pickers import choose_branch, new_branch_validator
-from menu.git.runner import run
+from menu.git.runner import file_names, run
 from menu.i18n import t
 from menu.ui import style
+from menu.ui.text import pad, width
 
 
 def show_branches():
     current = repo.current_branch()
     names = repo.list_branches()
-    room = max((len(n) for n in names), default=20)  # the name column: the longest one decides
+    room = max((width(n) for n in names), default=20)  # the name column: the longest one decides
+    tips = dict(line.split("\t", 1) for line in run(
+        "for-each-ref", "--format=%(refname:short)%09%(objectname:short) %(contents:subject)", "refs/heads").lines)
     lines = []
     for name in names:
-        short, _, subject = run("log", "-1", "--format=%h%x09%s", name).out.partition("\t")
         if name == current:
-            lines.append(style.green(f"* {name:<{room}}") + f" {short} {subject}")
+            lines.append(style.green(f"* {pad(name, room)}") + f" {tips[name]}")
         else:
-            lines.append(style.gray(f"  {name:<{room}} {short} {subject}"))
+            lines.append(style.gray(f"  {pad(name, room)} {tips[name]}"))
     ui.view(lines, header=[t("git.branches_you_are_on", name=style.green(current)), ""])
 
 
@@ -61,7 +60,7 @@ def switch_branch():
 def resolve_conflicts(target, source):
     """Asks, file by file, which version to keep. Returns True if everything got resolved. An empty Enter in
     any question returns False: the whole merge is cancelled."""
-    conflicts = run("diff", "--name-only", "--diff-filter=U").lines
+    conflicts = file_names("diff", "--name-only", "--diff-filter=U")
     ui.say("")
     ui.say(style.yellow(t("git.conflicts_intro", count=len(conflicts))))
     ui.say(style.gray(t("git.conflicts_one", name=target)))
@@ -127,7 +126,12 @@ def merge_into_current(source, target):
         ui.say(style.red(t("git.merge_failed")))
         ui.say(result.error)
         return False
-    if resolve_conflicts(target, source):
+    try:
+        resolved = resolve_conflicts(target, source)
+    except (KeyboardInterrupt, EOFError):
+        run("merge", "--abort")
+        raise
+    if resolved:
         commit = run("commit", "-m", t("git.merge_message_resolved", source=source))
         if commit.ok:
             ui.say("")
@@ -161,12 +165,6 @@ def delete_branch():
         ui.say(t("common.cancelled"))
 
 
-def _clear_read_only(function, path, _):
-    """Git marks some files as read-only; on Windows that must be removed before deleting them."""
-    os.chmod(path, stat.S_IWRITE)
-    function(path)
-
-
 def delete_repository():
     """Deletes the .git folder: the whole history, branches and tags. The files are not touched."""
     commits = run("rev-list", "--all", "--count").out or "0"
@@ -182,10 +180,7 @@ def delete_repository():
         ui.say(t("common.cancelled"))
         return
     try:
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(P.folder() / ".git", onexc=_clear_read_only)
-        else:
-            shutil.rmtree(P.folder() / ".git", onerror=_clear_read_only)
+        files.remove_tree(P.folder() / ".git")
     except OSError as error:
         ui.say(style.red(t("git.repo_delete_failed", error=error)))
         return

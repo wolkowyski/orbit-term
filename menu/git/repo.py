@@ -7,10 +7,13 @@ from pathlib import Path
 from menu import constants as C
 from menu import ui
 from menu.core import project as P
-from menu.git.runner import run, colored_lines
+from menu.git.runner import colored_lines, file_names, run
 from menu.i18n import t
 from menu.ui import style
 
+# What the history shows. Not «--all»: that also brings what `git stash` keeps and Orbit's own trash, so commits just
+# deleted would still be there.
+EVERY_BRANCH = ("HEAD", "--branches", "--tags", "--remotes")
 OLD_MARKER = "# Entornos virtuales (Pykito Menu)"   # written by the menu before its new name
 
 
@@ -92,18 +95,22 @@ def new_files():
     """Files Git does not know yet (without the excluded or ignored ones)."""
     excluded = excluded_names()
     folders = tuple(name.rstrip("/") + "/" for name in excluded)
-    return [f for f in run("ls-files", "--others", "--exclude-standard").lines
+    return [f for f in file_names("ls-files", "--others", "--exclude-standard")
             if f not in excluded and not f.startswith(folders)]
 
 
 @contextmanager
 def keep_excluded():
-    """Keeps the excluded files during an operation that rewrites the disk (reset --hard, read-tree...)."""
+    """Keeps the excluded files (and those of the excluded folders) during an operation that rewrites the disk
+    (reset --hard, read-tree...)."""
+    excluded = P.current.excluded if P.current else []
     kept = {}
-    for name in (P.current.excluded if P.current else []):
-        path = P.folder() / name
-        if path.is_file():
-            kept[path] = path.read_bytes()
+    if excluded:
+        for name in file_names("ls-files", "--cached", "--others", "--exclude-standard", "--",
+                               *[f":(literal){name}" for name in excluded]):
+            path = P.folder() / name
+            if path.is_file():
+                kept[path] = path.read_bytes()
     try:
         yield
     finally:
@@ -150,46 +157,97 @@ def current_branch():
     return run("branch", "--show-current").out or t("git.no_branch")
 
 
-def branch_created_at(name):
-    """When the branch was created: the mark the menu saves when creating it; if there is none, the first
-    entry of its history of changes; if that is gone too, the date of its last commit."""
-    saved = run("config", "--get", f"branch.{name}.creado").out
-    if saved.strip().isdigit():
-        return int(saved)
-    marks = re.findall(r"@\{(\d+)\}", run("reflog", "show", "--date=unix", f"refs/heads/{name}").out)
-    if marks:
-        return int(marks[-1])
-    last = run("log", "-1", "--format=%ct", name).out
-    return int(last) if last.strip().isdigit() else 0
+def on_a_branch():
+    """False (and it says so) when an old commit is open without being on any branch: what is done there would
+    belong to nobody."""
+    if run("symbolic-ref", "--quiet", "HEAD").ok:
+        return True
+    ui.say(style.yellow(t("git.not_on_a_branch")))
+    return False
+
+
+def merging():
+    """True while a merge is half done (it ends with a commit, or by undoing the changes)."""
+    return run("rev-parse", "--verify", "--quiet", "MERGE_HEAD").ok
+
+
+def files_with_conflict_marks():
+    """Files of a merge half done that still have Git's marks (<<<<<<<) inside."""
+    marked = []
+    for name in file_names("diff", "--name-only", "--diff-filter=U"):
+        try:
+            content = (P.folder() / name).read_bytes()
+        except OSError:
+            continue
+        if content.startswith(b"<<<<<<< ") or b"\n<<<<<<< " in content:
+            marked.append(name)
+    return marked
+
+
+def branch_ages():
+    """{branch: when it was created}: the mark the menu saves when creating it; if there is none, the first entry
+    of its history of changes; if that is gone too, the date of its last commit."""
+    ages = {}
+    for line in run("for-each-ref", "--format=%(committerdate:unix) %(refname:short)", "refs/heads").lines:
+        stamp, _, name = line.partition(" ")
+        ages[name] = int(stamp) if stamp.isdigit() else 0
+    first = {}
+    for line in run("log", "-g", "--branches", "--date=unix", "--format=%gD").lines:
+        found = re.fullmatch(r"(?:refs/heads/)?(.+)@\{(\d+)\}", line)
+        if found:
+            name, stamp = found.group(1), int(found.group(2))
+            first[name] = min(stamp, first.get(name, stamp))
+    ages.update((name, stamp) for name, stamp in first.items() if name in ages)
+    for line in run("config", "--get-regexp", r"^branch\..*\.creado$").lines:
+        key, _, stamp = line.rpartition(" ")
+        name = key[len("branch."):-len(".creado")]
+        if name in ages and stamp.isdigit():
+            ages[name] = int(stamp)
+    return ages
 
 
 def list_branches():
     """The branches, newest (created last) first, like the commits."""
-    names = run("for-each-ref", "--format=%(refname:short)", "refs/heads").lines
-    return sorted(names, key=lambda name: -branch_created_at(name))
+    ages = branch_ages()
+    return sorted(ages, key=lambda name: -ages[name])
 
 
 def branch_own_commits():
     """Hashes of the commits that belong to this branch: those of its main line (what came with a merge does
     not count), minus those also in an older branch (a shared base belongs to the branch created first).
     Backup branches do not count."""
-    current = current_branch()
-    age = branch_created_at(current)
-    older = [ref for ref in run("for-each-ref", "--format=%(refname:short)", "refs/heads").lines
-             if ref != current and not ref.startswith(C.BACKUP_BRANCH_PREFIX) and branch_created_at(ref) < age]
-    own = set(run("rev-list", "--first-parent", "HEAD").words)
-    if not older:
-        return own
-    return own - set(run("rev-list", *older).words)
+    current, ages = current_branch(), branch_ages()
+    older = [f"refs/heads/{name}" for name, age in ages.items()
+             if name != current and not name.startswith(C.BACKUP_BRANCH_PREFIX) and age < ages.get(current, 0)]
+    return set(run("rev-list", "--first-parent", "HEAD", "--not", *older).words)
 
 
-def is_other_branch(full_hash, refs, own, current):
+def commits_outside():
+    """Hashes of the commits that some branch or tag has and the current branch does not."""
+    return set(run("rev-list", "--all", "--not", "HEAD").words)
+
+
+def tags_on(commits):
+    """([(name, commit)] of the simple tags on those commits, [names] of the annotated ones)."""
+    simple, annotated = [], []
+    for line in run("for-each-ref", "refs/tags",
+                    "--format=%(refname:short)|%(objecttype)|%(objectname)|%(*objectname)").lines:
+        name, kind, own, pointed = line.rsplit("|", 3)
+        if kind == "commit" and own in commits:
+            simple.append((name, own))
+        elif kind == "tag" and pointed in commits:
+            annotated.append(name)
+    return simple, annotated
+
+
+def is_other_branch(full_hash, refs, outside, current):
     """True if the commit is drawn gray: it is not in the current branch, or it carries another branch's name
     and not the current one."""
-    if full_hash not in own:
+    if full_hash in outside:
         return True
     branches = [r.strip().replace("HEAD -> ", "") for r in refs.split(",") if r.strip()]
-    branches = [r for r in branches if r != "HEAD" and not r.startswith("tag: ")]
+    branches = [r for r in branches if r not in ("HEAD", f"origin/{current}", "origin/HEAD")
+                and not r.startswith("tag: ")]
     return bool(branches) and current not in branches
 
 

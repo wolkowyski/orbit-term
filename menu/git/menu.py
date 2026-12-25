@@ -104,8 +104,10 @@ def git_menu(open_search=None):
             return
     while True:
         ui.clear()
-        header = [style.title(t("git.menu_name")) + t("git.current_branch", name=style.green(repo.current_branch())),
-                  ""]
+        header = [style.title(t("git.menu_name")) + t("git.current_branch", name=style.green(repo.current_branch()))]
+        if repo.merging():
+            header.append(style.yellow(t("git.merge_half_done")))
+        header.append("")
         choice = ui.menu(entries(), header=header, shortcuts={"ctrl+k": "@search"})
         if choice == "0":
             return

@@ -15,7 +15,5 @@
   "ended_with_error": "The program ended with an error (code {code}).",
   "no_tests_folder": "I can't find the tests folder: {path}",
   "running_tests": "Running the tests with {env}...",
-  "tests_passed": "All the tests passed.",
-  "no_tests_found": "No tests were found in that folder.",
-  "tests_failed": "Some tests failed or gave an error (code {code})."
+  "no_tests_found": "No tests were found in that folder."
 }

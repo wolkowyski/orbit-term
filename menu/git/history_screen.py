@@ -3,9 +3,11 @@ tags and a mark under the chosen commit), and under it the commits with their ra
 commit's files are shown beside the list (or under it, in a narrow window), with buttons to see its changes or
 to go back to it."""
 import datetime
+from collections import Counter
 from dataclasses import dataclass
 
 from menu.git import graph
+from menu.git.repo import EVERY_BRANCH, commits_outside
 from menu.git.runner import run
 from menu.i18n import t
 from menu.project.status import ago
@@ -16,6 +18,7 @@ from menu.ui.text import cut, strip_ansi, width
 SIDE_FROM = 100      # columns from which the details go beside the list
 SIDE_WIDTH = 42
 LIMIT = 200          # commits read
+LIST_ROWS = 8        # rows of commits in view, as few as possible, when the details go under the list
 
 
 @dataclass
@@ -39,21 +42,38 @@ class Commit:
 
 
 def load(limit=LIMIT):
-    """The newest commits of every branch, in an order that draws well (children before parents)."""
+    """The newest commits of every branch, in an order that draws well."""
     fields = "%H%x1f%h%x1f%P%x1f%ct%x1f%an%x1f%D%x1f%s"
-    out = run("log", "--all", "--topo-order", f"-{limit}", f"--format={fields}").lines
-    head = set(run("rev-list", "HEAD").words)
-    unpushed = set(run("rev-list", "@{u}..HEAD").words) if run("rev-parse", "--verify", "--quiet", "@{u}").ok \
-        else set()
+    out = run("log", *EVERY_BRANCH, f"-{limit}", f"--format={fields}").lines
+    outside = commits_outside()
+    unpushed = set(run("rev-list", "@{u}..HEAD").words)   # nothing if the branch is not on GitHub
     commits = []
     for line in out:
-        parts = line.split("\x1f")
+        parts = line.split("\x1f", 6)
         if len(parts) != 7:
             continue
         full, short, parents, stamp, author, refs, subject = parts
         commits.append(Commit(full, short, parents.split(), float(stamp) if stamp.isdigit() else 0.0, author, refs,
-                              subject, full in head, full in unpushed))
-    return commits
+                              subject, full not in outside, full in unpushed))
+    return in_drawing_order(commits)
+
+
+def in_drawing_order(commits):
+    """Children always before their parents, and each line of work kept together: what `git log --topo-order` does,
+    but Git walks the whole history for it and here only the commits that will be drawn."""
+    by_hash = {c.full: c for c in commits}
+    children = Counter(p for c in commits for p in c.parents if p in by_hash)
+    ready = [c for c in reversed(commits) if not children[c.full]]
+    ordered = []
+    while ready:
+        commit = ready.pop()
+        ordered.append(commit)
+        for parent in commit.parents:
+            if parent in by_hash:
+                children[parent] -= 1
+                if not children[parent]:
+                    ready.append(by_hash[parent])
+    return ordered
 
 
 def files_of(commit):
@@ -116,7 +136,7 @@ class HistoryScreen(Screen):
 
     def on_mouse(self, mouse, line, frame):
         if mouse.kind == "wheel":
-            self.move(1 if mouse.wheel > 0 else -1)
+            self.move(-mouse.wheel)
             return
         target = next((k for k, (row, a, b) in frame.zones.items() if row == line and a <= mouse.x < b), None)
         self.hover = target
@@ -156,7 +176,7 @@ class HistoryScreen(Screen):
                 lines.append((_rails(row.below), None))
         return lines
 
-    def _details(self, room):
+    def _details(self, room, most=8):
         commit = self.commits[self.selected]
         if commit.full not in self.files:
             self.files[commit.full] = files_of(commit)
@@ -164,13 +184,13 @@ class HistoryScreen(Screen):
         lines = [style.yellow(commit.short) + style.gray(f" · {ago(commit.when)}" if commit.when else ""),
                  style.gray(cut(f"{commit.author} · {when}", room)), ""]
         files = self.files[commit.full]
-        for added, removed, path in files[:8]:
+        for added, removed, path in files[:most]:
             mark = style.green("+") if removed == "0" else style.red("-") if added == "0" else style.yellow("~")
             counts = (style.green(f" +{added}") if added not in ("0", "-") else "") + \
                      (style.red(f" -{removed}") if removed not in ("0", "-") else "")
             lines.append(cut(f"{mark} {path}", max(8, room - width(strip_ansi(counts)))) + counts)
-        if len(files) > 8:
-            lines.append(style.gray(t("history.more_files", n=len(files) - 8)))
+        if len(files) > most:
+            lines.append(style.gray(t("history.more_files", n=len(files) - most)))
         if not files:
             lines.append(style.gray(t("history.no_files")))
         return lines
@@ -187,7 +207,8 @@ class HistoryScreen(Screen):
         header.append(style.gray("─" * usable))
         labels = [("show", t("history.see_changes")), ("revert", t("history.go_back_here"))]
         help_line = " " + style.gray(t("history.keys"))
-        details = [] if side else self._details(usable - 2)
+        # In a short window the list goes first: the details take what is left, from one file up.
+        details = [] if side else self._details(usable - 2, max(1, min(8, rows - len(header) - 9 - LIST_ROWS)))
         footer_lines = 1 + (len(details) + 2 if not side else 0) + 2
         room = max(3, rows - len(header) - footer_lines)
         body = self._body(list_room)

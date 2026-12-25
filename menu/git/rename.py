@@ -1,5 +1,4 @@
 """Renaming a commit (the last one or an older one), taking care of tags and branches, and undoing it."""
-import os
 import shutil
 import subprocess
 import sys
@@ -13,6 +12,7 @@ from menu import ui
 from menu.core import project as P
 from menu.git import repo
 from menu.git.pickers import choose_commit, choose_branch
+from menu.git.runner import environment as runner_environment
 from menu.git.runner import run
 from menu.i18n import t
 from menu.ui import style
@@ -76,22 +76,6 @@ def pair(old, new):
     return mapping, unsure
 
 
-def tags_on(affected):
-    """Lightweight tags pointing to those commits, and annotated tags (which are not moved)."""
-    simple, annotated = [], []
-    for line in run("for-each-ref", "refs/tags",
-                    "--format=%(refname:short)|%(objecttype)|%(objectname)|%(*objectname)").lines:
-        parts = line.split("|")
-        if len(parts) != 4:
-            continue
-        name, kind, obj, pointed = parts
-        if kind == "commit" and obj in affected:
-            simple.append((name, obj))
-        elif kind == "tag" and pointed in affected:
-            annotated.append(name)
-    return simple, annotated
-
-
 def branch_tips():
     out = run("for-each-ref", "refs/heads", "--format=%(refname:short)|%(objectname)").lines
     return dict(line.rsplit("|", 1) for line in out if "|" in line)
@@ -109,7 +93,7 @@ def rename_commit():
 
 
 def rename_one():
-    if not repo.require_clean() or not repo.ensure_identity():
+    if not repo.on_a_branch() or not repo.require_clean() or not repo.ensure_identity():
         return
     target = choose_commit(t("git.pick_commit_to_rename"), branch_only=True)
     if not target:
@@ -134,7 +118,7 @@ def rename_one():
     affected = {target}
     if not is_last:
         affected |= set(run("rev-list", "--ancestry-path", f"{target}..HEAD").words)
-    tags, annotated = tags_on(affected)
+    tags, annotated = repo.tags_on(affected)
     tips = branch_tips()
     own_branch = repo.current_branch()
 
@@ -239,15 +223,20 @@ def _rebase_rewording(target, base, message, with_merges):
         editor.write_text(_MESSAGE_SCRIPT, encoding="utf-8")
         python = Path(sys.executable).as_posix()
         environment = {
-            **os.environ,
+            **runner_environment(),
             "ORBIT_RENAME_HASH": target,
             "ORBIT_RENAME_MSG": message_file.as_posix(),
             "GIT_SEQUENCE_EDITOR": f'"{python}" "{sequence.as_posix()}"',
             "GIT_EDITOR": f'"{python}" "{editor.as_posix()}"',
         }
+        # The user's own Git settings must not change what this rebase does: joining «fixup!» commits, moving other
+        # branches, writing «p» instead of «pick» or dropping the lines of the message that start with #.
+        settings = ["rebase.autoSquash=false", "rebase.updateRefs=false", "rebase.abbreviateCommands=false",
+                    "rebase.missingCommitsCheck=ignore", "commit.cleanup=whitespace"]
         # --autostash: an excluded file may be modified and Git does not rebuild commits with modified files;
         # this way it is set aside and put back by itself.
-        args = ["git", "rebase", "-i", "--autostash"] + (["--rebase-merges"] if with_merges else [])
+        args = ["git", *[part for s in settings for part in ("-c", s)], "rebase", "-i", "--autostash"]
+        args += ["--rebase-merges"] if with_merges else []
         args += [base] if base else ["--root"]
         return subprocess.run(args, cwd=P.folder(), env=environment, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)

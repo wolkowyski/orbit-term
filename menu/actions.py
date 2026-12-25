@@ -49,6 +49,10 @@ def run(action_id):
     """Runs an action. An unexpected error is shown and the menu stays open (Ctrl+C still leaves). Afterwards,
     if the action said something that has not been seen yet, the usual pause."""
     action = _registry[action_id]
+    if P.current is not None and not P.folder().is_dir() and not action_id.startswith("settings:"):
+        ui.say(style.yellow(t("main.folder_gone", path=P.folder())))
+        ui.pause()
+        return
     if action.remember and P.current is not None:
         recents.remember(P.current.folder_text, action_id)
     try:

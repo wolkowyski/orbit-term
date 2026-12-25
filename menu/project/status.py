@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from menu.core import project as P
 from menu.core import test_results
+from menu.git.repo import pathspec
 from menu.git.runner import run
 from menu.i18n import t
 from menu.project.version_notes import read_version
@@ -39,43 +40,49 @@ def read(today=None):
     if not (P.folder() / ".git").exists() or not shutil.which("git"):
         return status
     status.has_git = True
-    status.branch = run("branch", "--show-current").out or t("git.no_branch")
-    status.changes = len(run("status", "--porcelain").lines)
-    last = run("log", "-1", "--format=%h%x1f%ct%x1f%s")
-    if last.ok and last.out:
-        commit, stamp, subject = (last.out.split("\x1f") + ["", ""])[:3]
-        status.commit, status.subject = commit, subject
-        status.commit_time = float(stamp) if stamp.isdigit() else None
+    _read_branch_and_changes(status)
+    _read_commits(status, today)
     if not status.version:
-        tag = run("describe", "--tags", "--abbrev=0")
-        if tag.ok and tag.out:
-            status.version, status.version_from_tag = tag.out, True
-    status.activity = activity(today)
-    upstream = run("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
-    if upstream.ok and upstream.out:
-        status.upstream = upstream.out
-        counts = run("rev-list", "--left-right", "--count", "@{u}...HEAD").words
-        if len(counts) == 2 and all(c.isdigit() for c in counts):
-            status.behind, status.ahead = int(counts[0]), int(counts[1])
+        status.version = run("describe", "--tags", "--abbrev=0").out or None
+        status.version_from_tag = status.version is not None
     return status
+
+
+def _read_branch_and_changes(status):
+    """One question to Git answers the branch, the branch it follows, what is left to upload or bring, and how many
+    files changed."""
+    status.branch = t("git.no_branch")
+    for line in run("status", "--porcelain=v2", "--branch", *pathspec()).lines:
+        if not line.startswith("# "):
+            status.changes += 1
+        elif line.startswith("# branch.head ") and line != "# branch.head (detached)":
+            status.branch = line[len("# branch.head "):]
+        elif line.startswith("# branch.upstream "):
+            status.upstream = line[len("# branch.upstream "):]
+        elif line.startswith("# branch.ab "):
+            ahead, behind = line.split()[-2:]
+            status.ahead, status.behind = int(ahead), -int(behind)
+
+
+def _read_commits(status, today):
+    """The commits of the last weeks (for the activity map) and the last one, however old it is."""
+    start = first_day(today)
+    fields = "--format=%h%x1f%ct%x1f%s"
+    recent = run("log", f"--since={start.isoformat()} 00:00", fields).lines or run("log", "-1", fields).lines
+    for number, line in enumerate(recent):
+        commit, stamp, subject = (line.split("\x1f", 2) + ["", ""])[:3]
+        when = float(stamp) if stamp.isdigit() else None
+        if number == 0:
+            status.commit, status.commit_time, status.subject = commit, when, subject
+        day = datetime.date.fromtimestamp(when) if when is not None else None
+        if day and day >= start:
+            status.activity[day] = status.activity.get(day, 0) + 1
 
 
 def first_day(today=None, weeks=ACTIVITY_WEEKS):
     """The Monday that starts the activity map: `weeks` weeks ending with the current one."""
     today = today or datetime.date.today()
     return today - datetime.timedelta(days=today.weekday() + 7 * (weeks - 1))
-
-
-def activity(today=None, weeks=ACTIVITY_WEEKS):
-    """{date: number of commits} of the current branch since first_day, in the computer's own time."""
-    start = first_day(today, weeks)
-    counts = {}
-    for stamp in run("log", f"--since={start.isoformat()} 00:00", "--format=%ct").words:
-        if stamp.isdigit():
-            day = datetime.date.fromtimestamp(int(stamp))
-            if day >= start:
-                counts[day] = counts.get(day, 0) + 1
-    return counts
 
 
 def ago(stamp, now=None):

@@ -1,4 +1,5 @@
 """Creating the repository, commits, version tags and release zips."""
+import os
 from pathlib import Path
 
 from menu import ui
@@ -59,8 +60,15 @@ def initialize():
 
 
 def make_commit():
-    if not repo.has_changes():
+    if not repo.has_changes() and not repo.merging():
         ui.say(t("git.nothing_to_save"))
+        return
+    marked = repo.files_with_conflict_marks()
+    if marked:
+        ui.say(style.yellow(t("git.conflict_marks")))
+        for name in marked:
+            ui.say(f"   - {name}")
+        ui.say(style.gray(t("git.conflict_marks_hint")))
         return
 
     def validate(text):
@@ -158,12 +166,14 @@ def create_zip():
         if choice != 0:
             ui.say(t("git.zip_kept"))
             return
-        try:
-            archive.unlink()
-        except OSError as error:  # for example, the zip is open in another program
-            ui.say(style.red(t("git.zip_replace_failed", error=error)))
-            return
-    if run("archive", "--format=zip", f"--prefix={project.name}/", "-o", str(archive), "HEAD",
-           *repo.pathspec(), show=True).ok:
-        ui.say(style.green(t("git.zip_done", path=archive)))
-        offer_location(archive)
+    unfinished = archive.with_suffix(".tmp")   # the old zip stays until the new one is complete
+    try:
+        if run("archive", "--format=zip", f"--prefix={project.name}/", "-o", str(unfinished), "HEAD",
+               *repo.pathspec(), show=True).ok:
+            os.replace(unfinished, archive)
+            ui.say(style.green(t("git.zip_done", path=archive)))
+            offer_location(archive)
+    except OSError as error:  # for example, the old zip is open in another program
+        ui.say(style.red(t("git.zip_replace_failed", error=error)))
+    finally:
+        unfinished.unlink(missing_ok=True)

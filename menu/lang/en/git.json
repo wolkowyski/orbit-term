@@ -232,5 +232,11 @@
   "repo_delete_files_stay": "Your current files are NOT deleted.",
   "repo_delete_title": "Delete the whole history",
   "repo_delete_failed": "The repository couldn't be fully deleted: {error}",
-  "repo_deleted": "Repository deleted. Your files are still in their place."
+  "repo_deleted": "Repository deleted. Your files are still in their place.",
+  "not_on_a_branch": "You are looking at an old commit, without being on any branch. First create a branch here (option 14) or switch to one (option 15).",
+  "merge_half_done": "There is a merge half done: finish it with a commit (option 1) or undo it (option 6).",
+  "conflict_marks": "These files still have the conflict marks (<<<<<<<) Git leaves when merging:",
+  "conflict_marks_hint": "Open them, leave only what you want to keep and make the commit again. Or undo the merge with option 6.",
+  "revert_failed": "The commit could not be saved, so everything stayed as it was.",
+  "forever_in_trash": "That commit is in {app}'s trash. To delete it for good, delete it from there first (option 19)."
 }

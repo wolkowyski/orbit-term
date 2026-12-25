@@ -29,5 +29,6 @@
   "theme_title": "Color theme",
   "theme_intro": "Move over each theme to see it on screen. Enter keeps it; Esc goes back to the one you had.",
   "language_question": "Which language do you want the menu in?",
-  "preference_failed": "Couldn't save the setting: {error}"
+  "preference_failed": "Couldn't save the setting: {error}",
+  "folder_gone": "I can't find the folder {path}. Did you move it? Go back to the list and choose the project to tell me where it is."
 }

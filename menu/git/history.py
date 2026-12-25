@@ -40,13 +40,13 @@ def show_history():
 
 
 def _plain_history():
-    raw = run("log", "--all", "--format=%H%x09%h%x09%D%x09%s", f"-{C.COMMIT_LIMIT}").lines
-    own = set(run("rev-list", "HEAD").words)
+    raw = run("log", *repo.EVERY_BRANCH, "--format=%H%x09%h%x09%D%x09%s", f"-{C.COMMIT_LIMIT}").lines
+    outside = repo.commits_outside()
     current = repo.current_branch()
     lines = []
     for line in raw:
         full, short, refs, subject = (line.split("\t", 3) + [""] * 4)[:4]
-        if repo.is_other_branch(full, refs, own, current):
+        if repo.is_other_branch(full, refs, outside, current):
             lines.append(style.gray(f"{short}{' (' + refs + ')' if refs else ''} {subject}"))
         else:
             lines.append(f"{style.green(short)}{repo.color_refs(refs, current)} {subject}")
@@ -94,14 +94,18 @@ def revert_to_commit(target=None):
     if not repo.has_changes():
         ui.say(t("git.revert_already"))
         return
-    run("commit", "-m", t("git.revert_commit_message", summary=summary), show=True)
+    if not run("commit", "-m", t("git.revert_commit_message", summary=summary), show=True).ok:
+        with repo.keep_excluded():   # nothing was unsaved before, so this leaves everything as it was
+            run("reset", "--hard", "HEAD")
+        ui.say(style.red(t("git.revert_failed")))
+        return
     ui.say("")
     ui.say(style.green(t("git.revert_done", commit=before)))
 
 
 def delete_last_commits():
     """Removes the newest commits of the current branch (and their version tags)."""
-    if not repo.require_clean():
+    if not repo.on_a_branch() or not repo.require_clean():
         return
     target = choose_commit(t("git.pick_commit_to_stay"), branch_only=True, note=t("git.pick_commit_to_stay_note"))
     if not target:
@@ -110,9 +114,8 @@ def delete_last_commits():
     if not doomed:
         ui.say(t("git.already_there"))
         return
-    tags = []
-    for full in doomed:
-        tags += run("tag", "--points-at", full).words
+    simple, annotated = repo.tags_on(set(doomed))
+    tags = [name for name, _ in simple] + annotated
     ui.view(colored_lines("log", "--oneline", "--decorate", f"{target}..HEAD"),
             header=["", style.red(t("git.delete_commits_count", count=len(doomed))), ""], last=False)
     warnings = []
@@ -167,12 +170,13 @@ def deleted_commits(limit=20):
     """Commits still kept in Git's log but no longer in the current branch, newest first:
     [(full hash, date, subject)]."""
     candidates, seen = [], set()
+    outside = set(run("rev-list", "--reflog", "--all", "--not", "HEAD").words)
     for line in run("reflog", "--format=%H\t%ad\t%s", C.GIT_DATE, "-n", "200").lines:
         parts = line.split("\t", 2)
         if len(parts) != 3 or parts[0] in seen:
             continue
         seen.add(parts[0])
-        if run("merge-base", "--is-ancestor", parts[0], "HEAD").ok:
+        if parts[0] not in outside:
             continue
         candidates.append(tuple(parts))
         if len(candidates) == limit:
@@ -193,6 +197,9 @@ def delete_forever(commit):
     used_by += run("tag", "--contains", commit).words
     if used_by:
         ui.say(style.red(t("git.forever_in_use", names=", ".join(used_by))))
+        return
+    if run("for-each-ref", "--contains", commit, TRASH_REF_PREFIX).out:
+        ui.say(style.yellow(t("git.forever_in_trash")))
         return
     lost = unreachable_commits()
     if commit not in lost:

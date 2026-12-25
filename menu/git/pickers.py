@@ -16,12 +16,12 @@ def choose_commit(title, branch_only=False, note=None):
     branch_only: only this branch's commits can be chosen (see repo.branch_own_commits); the others are gray
     and without a number. Otherwise every branch is listed; other branches' commits are gray but can be chosen
     (to look at them)."""
-    scope = ["HEAD"] if branch_only else ["--all"]
+    scope = ["HEAD"] if branch_only else repo.EVERY_BRANCH
     result = run("log", *scope, f"-{C.COMMIT_LIMIT}", "--format=%H\t%h\t%ad\t%s\t%D", C.GIT_DATE)
     if not result.lines:
         ui.say(t("git.no_commits_yet"))
         return None
-    own = set() if branch_only else set(run("rev-list", "HEAD").words)
+    outside = set() if branch_only else repo.commits_outside()
     of_branch = repo.branch_own_commits() if branch_only else set()
     current = repo.current_branch()
     entries, choosable = [], []
@@ -29,7 +29,7 @@ def choose_commit(title, branch_only=False, note=None):
         full, short, date, subject, refs = (line.split("\t", 4) + [""] * 5)[:5]
         shown = subject if len(subject) <= SUBJECT_ROOM else subject[:SUBJECT_ROOM - 3] + "..."
         label, whole = f"{short}  {shown}", f"{short}  {subject}"
-        other = (full not in of_branch) if branch_only else repo.is_other_branch(full, refs, own, current)
+        other = (full not in of_branch) if branch_only else repo.is_other_branch(full, refs, outside, current)
         if other and branch_only:
             entries.append(Entry(label=label, full=whole, extra=style.gray(t("git.other_branch_date", date=date)),
                                  gray=True))
@@ -68,7 +68,7 @@ def new_branch_validator(empty_does):
     def validate(value):
         if value.startswith("-") or not run("check-ref-format", "--branch", value).ok:
             raise ValueError(t("git.branch_name_invalid", empty_does=empty_does))
-        if value in repo.list_branches():
+        if run("show-ref", "--verify", "--quiet", f"refs/heads/{value}").ok:
             raise ValueError(t("git.branch_exists", name=value, empty_does=empty_does))
         return value
     return validate

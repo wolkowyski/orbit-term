@@ -14,7 +14,6 @@
   "running_group": "Corriendo los tests de: {name}...",
   "running_failed": "Repitiendo los {count} tests que fallaron...",
   "running_one": "Repitiendo un test de {app}",
-  "wait": "Cada punto verde es una prueba que pasó; una F o una E roja, una que falló.",
   "results_title": "Resultado de los tests",
   "runner_missing": "No encuentro el programa de los tests: {path}",
   "could_not_start": "No se pudieron empezar los tests: {error}",

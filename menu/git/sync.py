@@ -3,39 +3,59 @@ there, and bringing a whole project the first time (clone). Everything is said i
 waits for a password on the menu's screen: if the server asks to sign in, the menu explains how."""
 import os
 import re
+import subprocess
 from pathlib import Path
 
 from menu import ui
+from menu.core import files
+from menu.core import project as P
 from menu.git import repo
 from menu.git.branches import merge_into_current
-from menu.git.runner import run
+from menu.git.runner import Result, command, environment, result_of, run
 from menu.i18n import t
-from menu.ui import style
+from menu.ui import programs, style
 from menu.ui.dialogs import Button
 
 REMOTE = "origin"
+GAVE_UP = "the user did not want to wait"
 # What Git says when the server wants a sign-in (or the address is wrong): then the menu explains instead.
 _SIGN_IN = ("could not read username", "authentication failed", "permission denied", "terminal prompts disabled",
-            "repository not found", "could not read from remote repository", "invalid username or password")
+            "repository not found", "host key verification failed", "could not read from remote repository",
+            "invalid username or password")
+
+
+_NO_CONNECTION = ("could not resolve host", "unable to access", "connection timed out", "network is unreachable")
 
 
 def _network_env():
-    return {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    """Git and SSH never stop to ask: the question would appear over the menu's screen, where nobody can answer."""
+    more = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+    if not (os.environ.get("GIT_SSH_COMMAND") or os.environ.get("GIT_SSH") or run("config", "core.sshCommand").out):
+        more["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
+    return environment(**more)
 
 
-def remote_run(*args, cwd=None):
-    """Git with the server: it may not ask for a password in the terminal."""
-    return run(*args, cwd=cwd, env=_network_env())
+def remote_run(*args):
+    """Git with the server. While it takes, the screen says so and lets the user give up."""
+    try:
+        process = subprocess.Popen(command(args), cwd=P.folder(), env=_network_env(), stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as error:
+        return Result(False, "", t("git.cannot_run", error=error))
+    written = ui.wait_process(process, t("sync.talking"))
+    return Result(False, "", GAVE_UP) if written is None else result_of(process.returncode, *written)
 
 
 def explain_failure(result):
     """Says why talking to the server failed, in plain words."""
     error = result.error.lower()
-    if any(sign in error for sign in _SIGN_IN):
+    if result.error is GAVE_UP:
+        ui.say(t("common.cancelled"))
+    elif any(sign in error for sign in _SIGN_IN):
         ui.say(style.red(t("sync.sign_in_needed")))
         for line in t("sync.sign_in_help").split("\n"):
             ui.say(style.gray(line))
-    elif "could not resolve host" in error or "unable to access" in error:
+    elif any(sign in error for sign in _NO_CONNECTION):
         ui.say(style.red(t("sync.no_connection")))
     else:
         ui.say(style.red(t("sync.failed")))
@@ -51,7 +71,7 @@ def valid_url(value):
     if re.match(r"^(https?|ssh|git|file)://\S+$", value) or re.match(r"^[\w.-]+@[\w.-]+:\S+$", value):
         return value
     if value and Path(value).expanduser().exists():
-        return str(Path(value).expanduser())
+        return os.path.abspath(Path(value).expanduser())
     raise ValueError(t("sync.url_invalid"))
 
 
@@ -116,11 +136,10 @@ def _counts(upstream):
 
 
 def _tags_to_upload():
-    local = set(run("tag", "--list").words)
+    local = set(run("tag", "--merged", "HEAD").words)
     listing = remote_run("ls-remote", "--tags", REMOTE)
     remote = {line.split("refs/tags/", 1)[1].removesuffix("^{}") for line in listing.lines if "refs/tags/" in line}
-    pushed = set(run("rev-list", "HEAD").words)
-    return sorted(tag for tag in local - remote if run("rev-list", "-1", tag).out in pushed)
+    return sorted(local - remote)
 
 
 def upload():
@@ -128,7 +147,7 @@ def upload():
     if not repo.has_commits():
         ui.say(style.red(t("git.no_commits_branch")))
         return
-    if not ensure_remote():
+    if not repo.on_a_branch() or not ensure_remote():
         return
     branch = repo.current_branch()
     fetched = remote_run("fetch", "--quiet", REMOTE)
@@ -137,7 +156,7 @@ def upload():
         return
     upstream = f"{REMOTE}/{branch}"
     exists = run("rev-parse", "--verify", "--quiet", upstream).ok
-    behind, ahead = _counts(upstream) if exists else (0, len(run("rev-list", "HEAD").words))
+    behind, ahead = _counts(upstream) if exists else (0, int(run("rev-list", "--count", "HEAD").out or 0))
     tags = _tags_to_upload()
     if repo.has_changes():
         ui.say(style.yellow(t("sync.unsaved_not_uploaded")))
@@ -181,16 +200,19 @@ def upload():
     if not pushed.ok:
         explain_failure(pushed)
         return
-    if tags:
-        remote_run("push", "--quiet", REMOTE, *[f"refs/tags/{tag}" for tag in tags])
     ui.say(style.green(t("sync.uploaded", branch=branch, url=remote_url())))
     if tags:
-        ui.say(style.green(t("sync.tags_uploaded", names=", ".join(tags))))
+        pushed = remote_run("push", "--quiet", REMOTE, *[f"refs/tags/{tag}" for tag in tags])
+        if pushed.ok:
+            ui.say(style.green(t("sync.tags_uploaded", names=", ".join(tags))))
+        else:
+            ui.say(style.red(t("sync.tags_not_uploaded", names=", ".join(tags))))
+            explain_failure(pushed)
 
 
 def download():
     """Option 21: brings what the server has for the current branch."""
-    if not ensure_remote():
+    if not repo.on_a_branch() or not ensure_remote():
         return
     branch = repo.current_branch()
     fetched = remote_run("fetch", "--quiet", "--tags", REMOTE)
@@ -255,12 +277,23 @@ def clone(parent):
     if key != "ok":
         return None
     ui.clear()
-    ui.say(t("sync.cloning", url=url))
-    result = remote_run("clone", "--quiet", url, str(folder / name), cwd=folder)
-    if not result.ok:
-        explain_failure(result)
+    target = folder / name
+    try:
+        process = programs.start(command(["clone", "--progress", url, str(target)]), folder, _network_env())
+    except OSError as error:
+        ui.say(style.red(t("git.cannot_run", error=error)))
         ui.pause()
         return None
-    ui.say(style.green(t("sync.cloned", folder=folder / name)))
-    return name, str(folder / name)
+    stopped = ui.watch_process(process, header=[t("sync.cloning", url=url)], close_when_done=True)
+    if stopped or process.wait() != 0:
+        if stopped:
+            ui.say(t("common.cancelled"))
+            if target.is_dir():   # half a project
+                files.remove_tree(target)
+        else:
+            explain_failure(Result(False, "", "\n".join(line.text for line in ui.current().transcript.lines)))
+        ui.pause()
+        return None
+    ui.say(style.green(t("sync.cloned", folder=target)))
+    return name, str(target)
 
