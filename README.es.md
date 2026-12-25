@@ -29,7 +29,7 @@
 
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/any-dark.svg"><img src="docs/img/icons/any-light.svg" alt="" width="36"></picture><br>Cualquier lenguaje | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/calm-dark.svg"><img src="docs/img/icons/calm-light.svg" alt="" width="36"></picture><br>No se pierde nada | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/light-dark.svg"><img src="docs/img/icons/light-light.svg" alt="" width="36"></picture><br>Liviano |
 |---|---|---|
-| Lee los archivos que tu proyecto ya tiene, como `package.json` o `Cargo.toml`, y sabe cómo iniciarlo, probarlo y compilarlo. No hay nada que configurar. | Los archivos, commits y ramas que deshaces o borras quedan 14 días en una papelera. Las acciones peligrosas piden escribir una palabra antes. | Solo Python, sin ningún otro paquete. Abre en 79 ms y lee tus proyectos de fondo. |
+| Lee los archivos que tu proyecto ya tiene, como `package.json` o `Cargo.toml`, y sabe cómo iniciarlo, probarlo y compilarlo. No hay nada que configurar. | Los archivos, commits y ramas que deshaces o borras quedan 14 días en una papelera. Las acciones peligrosas piden escribir una palabra antes. | Solo Python, sin ningún otro paquete. Abre en 93 ms y lee tus proyectos de fondo. |
 
 Cada proyecto se inicia a su manera. Después de un mes sin tocar uno, cuesta acordarse de si era `npm run dev`, `cargo run` o un script, y de qué había quedado a medias. Orbit los pone a todos en una pantalla con su estado, y le da a cada uno el mismo menú.
 
@@ -155,12 +155,12 @@ Se eligen en Ajustes, y la pantalla cambia mientras recorres la lista. Todos tie
 
 ## Más rápido que la versión 1
 
-<img src="docs/img/es/speed.svg" alt="Milisegundos antes y después: abrir Orbit 178 y 79, listar 60 ramas 3475 y 53, abrir el historial 776 y 105, buscar commits borrados 4767 y 48, abrir un proyecto 242 y 136" width="100%">
+<img src="docs/img/es/speed.svg" alt="Milisegundos antes y después: abrir Orbit 148 y 93, listar 60 ramas 3132 y 47, abrir el historial 572 y 88, buscar commits borrados 4193 y 38, abrir un proyecto 228 y 125" width="100%">
 
 <details>
 <summary>Cómo se midió</summary>
 
-La misma computadora (Ryzen 5 7600, Windows 11, Python 3.14) y el mismo trabajo en las dos versiones, con la mediana de varias corridas. «Abrir Orbit» va desde el proceso hasta la primera lista dibujada, y 22 de esos milisegundos son de Python. Los otros cuatro usan un repositorio inventado con 51.000 commits, 60 ramas y 165 entradas en su reflog.
+La misma computadora (Ryzen 5 7600, Windows 11, Python 3.14) y el mismo trabajo en las dos versiones, alternadas, con la mediana de todas las corridas. «Abrir Orbit» va desde el proceso hasta la primera lista dibujada, y 20 de esos milisegundos son de Python. Los otros cuatro usan un repositorio inventado con 51.000 commits, 60 ramas y 165 entradas en su reflog.
 
 La versión 1 le preguntaba a Git una vez por rama y una vez por commit; la 2 pregunta una sola vez. Además dibujaba la pantalla entera con cada tecla, y ahora escribe solo los renglones que cambiaron.
 
