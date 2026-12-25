@@ -181,7 +181,7 @@ def main(terminal_factory=None, first=None):
     catalog.load()
     preferences.load()
     i18n.load(env("LANG") or preferences.get("idioma") or None)
-    style.use_theme(preferences.get("tema"))
+    style.use_theme(preferences.get("tema") or style.first_theme())
     terminal = (terminal_factory or open_terminal)()
     session = Session(terminal)
     session.slides = preferences.get("transiciones") and not env(NO_TRANSITIONS)

@@ -11,30 +11,22 @@ from orbit.i18n import t
 from orbit.project import runner
 from orbit.system import edit, open_in_explorer
 from orbit.ui import style
-from orbit.ui.menu_screen import back, item
+from orbit.ui.menu_screen import back, numbered
 
 
 def open_menu():
-    address = web_address()
-    rows = [
-        item("1", t("open.editor"), P.current.editor),
-        item("2", t("open.folder"), str(P.folder())),
-        item("3", t("open.terminal")),
-    ]
+    address, notes = web_address(), P.current.notes_file
+    options = [("open.editor", P.current.editor, open_editor), ("open.folder", str(P.folder()), open_folder)]
+    options.append(("open.terminal", "", open_terminal))
     if address:
-        rows.append(item("4", t("open.web"), address))
-    if P.current.notes_file:
-        rows.append(item("5", t("open.notes_file"), P.current.notes_file))
-    choice = ui.menu([*rows, back()], header=[style.head(P.current.name, t("main.option_open"))])
+        options.append(("open.web", address, open_web))
+    if notes:
+        options.append(("open.notes_file", notes, lambda: open_in_editor(P.folder() / notes)))
+    rows = [*numbered((t(name), extra) for name, extra, _ in options), back()]
+    choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_open"))])
     ui.clear()
     if choice != "0":
-        {
-            "1": open_editor,
-            "2": open_folder,
-            "3": open_terminal,
-            "4": open_web,
-            "5": lambda: open_in_editor(P.folder() / P.current.notes_file),
-        }[choice]()
+        options[int(choice) - 1][2]()
 
 
 def open_in_editor(path, line=None):

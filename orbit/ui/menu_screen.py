@@ -84,7 +84,7 @@ def numbered(labels):
 
 
 def section(text):
-    return Entry(label=text, title=True)
+    return Entry(label=text.upper(), title=True)
 
 
 class MenuScreen(Screen):
@@ -311,10 +311,7 @@ class MenuScreen(Screen):
             zones["input"] = (len(lines), start, left + wide)
             cursor = (len(lines), start + column)
             lines.append(margin + style.cyan(PROMPT) + drawn + cut(hint, max(4, wide - len(PROMPT))))
-        lines.append(
-            margin
-            + clip(style.keys(self.help_bar or t("menu.help_bar" if self.search else "menu.help_bar_no_search")), wide)
-        )
+        lines.append(margin + clip(style.keys(self.help_bar or t("menu.help_bar")), wide))
         footer = len(lines) - first_footer
         # Every screen starts in the same row; measured with every entry, so it does not jump while searching.
         top = 1 if self._full_height(len(header), footer) < rows else 0

@@ -3,7 +3,7 @@ still to run) and the first failure always in view, with buttons to open it in t
 
 from orbit import ui
 from orbit.i18n import t
-from orbit.project.live_run import FAILED, LiveRun
+from orbit.project.live_run import FAILED
 from orbit.ui import buttons, programs, style
 from orbit.ui.console import LINES_PER_FRAME, take
 from orbit.ui.menu_screen import block_of
@@ -12,7 +12,7 @@ from orbit.ui.text import cut, pad, width
 
 NAME_ROOM = 34  # widest group name shown
 BAR_ROOM = 24  # width of the progress bar
-CAN_RUN_ONE = ("unittest", "pytest", "cargo", "go")
+CAN_RUN_ONE = ("unittest", "pytest", "cargo", "go", "jest", "vitest")
 
 
 def dots(group, room):
@@ -52,11 +52,10 @@ def bar(done, total, room=BAR_ROOM):
 class LiveTestsScreen(Screen):
     """Returns (what to do, test or None): "again" (all of them, or one), "details", "back" or "stopped"."""
 
-    def __init__(self, title, source, tool="", open_failure=None):
+    def __init__(self, title, source, run, open_failure=None):
         super().__init__()
-        self.title, self.source, self.tool = title, source, tool
+        self.title, self.source, self.run = title, source, run
         self.open_failure = open_failure  # opens a failing test's file and returns a message for the screen
-        self.run = LiveRun(tool)
         self.shown = 0  # which failure is in view
         self.focus = None  # which button has the keyboard focus; until the arrows move it, the last one
         self.hover = -1
@@ -90,7 +89,7 @@ class LiveTestsScreen(Screen):
         if failure:
             if self.open_failure and failure["file"]:
                 names.append(("open", t("live.open_in_editor")))
-            if self.tool in CAN_RUN_ONE and self.run.finished:
+            if self.run.tool in CAN_RUN_ONE and self.run.finished:
                 names.append(("one", t("live.rerun_this")))
         if self.run.finished:
             return [*names, ("again", t("live.rerun_all")), ("details", t("live.details")), ("back", t("common.back"))]
@@ -192,20 +191,20 @@ class LiveTestsScreen(Screen):
         return [*lines, ""]
 
 
-def watch(process, title, tool="", open_failure=None):
+def watch(process, title, run, open_failure=None):
     """Shows a running test program live. Returns the screen's result and the run (with its output)."""
     source = programs.read_output(process)
-    screen = LiveTestsScreen(title, source, tool, open_failure)
+    screen = LiveTestsScreen(title, source, run, open_failure)
     session = ui.current()
     if not session.full_screen:
-        return _plain(source, screen.run, title)
+        return _plain(source, run, title)
     try:
         result = session.run(screen)
     finally:
         source.closed = True
     if result[0] == "stopped":
         programs.stop(process)
-    return result, screen.run
+    return result, run
 
 
 def _plain(source, run, title):

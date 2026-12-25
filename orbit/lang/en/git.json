@@ -244,5 +244,6 @@
   "search_question": "What are you looking for, and where?",
   "search_message": "In the messages",
   "search_code": "In the code they changed",
-  "search_author": "By person"
+  "search_author": "By person",
+  "help_bar": "[↑↓] move  [Enter] choose  [Ctrl+K] search all  [Esc] back  [F1] help"
 }

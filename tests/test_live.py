@@ -13,6 +13,7 @@ from support import FakeTerminal, TempRepo, UITestCase, key, let_it_run
 from orbit.project import live_tests as L
 from orbit.project import runner
 from orbit.project.live_run import PREFIX, Group, LiveRun
+from orbit.stacks import TEST, Task
 from orbit.ui import programs, style
 from orbit.ui.text import strip_ansi
 
@@ -82,14 +83,21 @@ test at test/calc.test.js:7:3
 ✖ resta (0.9ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 """
-VITEST = """ ✓ src/uno.test.ts (3 tests) 4ms
- ❯ src/dos.test.ts (2 tests | 1 failed) 6ms
-   × calc > resta 5ms
+VITEST = """ RUN  v5.1.2 C:/demo
+
+ ✓ src/uno.test.js > suma 1ms
+ × src/dos.test.js > calc > resta 5ms
+   → expected 1 to be 2 // Object.is equality
+
+ FAIL  src/dos.test.js > calc > resta
+AssertionError: expected 1 to be 2 // Object.is equality
+
+ ❯ src/dos.test.js:3:11
 """
 
 
 def fed(tool, lines):
-    run = LiveRun(tool)
+    run = LiveRun(tool, "ex.com/app")
     for line in lines:
         run.feed(line)
     run.end()
@@ -113,7 +121,7 @@ class ReadersTests(unittest.TestCase):
         [failure] = run.failures
         self.assertEqual(
             (failure["id"], failure["file"], failure["line"], failure["reason"]),
-            ("ex.com/app/calc.TestResta", "app/calc/calc_test.go", 12, "quería 5 y salió 4"),
+            ("ex.com/app/calc.TestResta", "calc/calc_test.go", 12, "quería 5 y salió 4"),
         )
         self.assertIn("--- PASS: TestSuma (0.00s)", run.output)  # what is read is Go's text, not its JSON
 
@@ -138,7 +146,7 @@ class ReadersTests(unittest.TestCase):
         for output, passed, failed, file, line in (
             (JEST, 1, "resta", "src/calc.test.js", 9),
             (NODE, 1, "resta", "test/calc.test.js", 7),
-            (VITEST, 1, "calc > resta", "", 0),
+            (VITEST, 1, "calc > resta", "src/dos.test.js", 3),
         ):
             run = fed("checks", output.splitlines())
             results = [r for g in run.groups.values() for r in g.results]
@@ -273,15 +281,61 @@ class PytestPluginTests(unittest.TestCase):
         )
 
 
+class CommandTests(unittest.TestCase):
+    """What is asked of each tool, for all the tests and for one alone."""
+
+    def test_one_line_per_test_and_one_test_alone(self):
+        for tool, command, everything, only, one in (
+            (
+                "vitest",
+                ["npm", "run", "test"],
+                "npm run test -- --reporter=verbose",
+                "src/a.test.js::calc > resta",
+                "npm run test -- --reporter=verbose src/a.test.js -t resta",
+            ),
+            (
+                "jest",
+                ["pnpm", "run", "test"],
+                "pnpm run test --verbose",
+                "tests::suma",
+                "pnpm run test --verbose -t suma",
+            ),
+            (
+                "cargo",
+                ["cargo", "test"],
+                "cargo test --no-fail-fast",
+                "tests::suma",
+                "cargo test tests::suma -- --exact",
+            ),
+            (
+                "go",
+                ["go", "test", "-json", "./..."],
+                "go test -json ./...",
+                "ex.com/app/calc.TestSuma",
+                "go test -json -run ^TestSuma$ ex.com/app/calc",
+            ),
+            (
+                "pytest",
+                ["python", "-m", "pytest"],
+                "python -m pytest -p orbit_live",
+                "a.py::test_b",
+                "python -m pytest -p orbit_live a.py::test_b",
+            ),
+        ):
+            task = Task("test", command, TEST, live=tool)
+            self.assertEqual(" ".join(runner._live_command(task).command), everything)
+            self.assertEqual(" ".join(runner._live_command(task, only).command), one)
+
+
 class LiveScreenTests(UITestCase):
-    def screen_after(self, events, finished=True, **options):
+    def screen_after(self, events, finished=True, tool="", **options):
         source = queue.Queue()
         for event in events:
             source.put((PREFIX + json.dumps(event), True))
         if finished:
             source.put(None)
         self.session()
-        screen = L.LiveTestsScreen("npm test", source, **options)
+        screen = L.LiveTestsScreen("npm test", source, LiveRun(tool), **options)
         screen.tick(0)
         return screen
 

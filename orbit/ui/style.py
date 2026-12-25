@@ -3,6 +3,7 @@ what Git paints by itself. A theme gives each color as a terminal code ("92") or
 "base" also paints the background of the whole screen."""
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -85,6 +86,12 @@ def available_themes():
 def read_theme(name):
     with open(THEMES_DIR / f"{name}.json", encoding="utf-8") as file:
         return json.load(file)
+
+
+def first_theme():
+    """Before the user chooses one: Orbit's own, if the terminal has enough colors for it."""
+    enough = os.name == "nt" or os.environ.get("COLORTERM", "").lower() in ("truecolor", "24bit")
+    return "nocturno" if enough else DEFAULT_THEME
 
 
 def use_theme(name=None):
@@ -177,7 +184,6 @@ def rule(columns):
 
 def section(text, columns=0):
     """The title of a group: small, gray, with a line that goes to the edge."""
-    text = text.upper()
     return gray(f"{text} " + "─" * max(0, columns - width(text) - 1)) if columns else gray(text)
 
 

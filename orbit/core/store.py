@@ -7,7 +7,6 @@ import copy
 import json
 import os
 import re
-import shutil
 import time
 from pathlib import Path
 
@@ -34,6 +33,8 @@ def bring_old_data(old, new):
     folder stays as it was, just in case)."""
     if new.exists() or not old.is_dir():
         return
+    import shutil
+
     try:
         shutil.copytree(old, new)
     except OSError:

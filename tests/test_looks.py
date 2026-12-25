@@ -117,17 +117,17 @@ class PreferencesTests(TempDataMixin, unittest.TestCase):
         self.use_temp_data()
 
     def test_defaults_without_a_file(self):
-        self.assertEqual(preferences.get("tema"), "clasico")
+        self.assertEqual(preferences.get("tema"), "")
         self.assertTrue(preferences.get("inicio_animado"))
 
     def test_a_broken_file_or_wrong_values_mean_defaults(self):
         preferences.path().parent.mkdir(parents=True, exist_ok=True)
         preferences.path().write_text('{"tema": 5, "inicio_animado": "si"}', encoding="utf-8")
         preferences.load()
-        self.assertEqual(preferences.get("tema"), "clasico")
+        self.assertEqual(preferences.get("tema"), "")
         self.assertTrue(preferences.get("inicio_animado"))
         preferences.path().write_text("no es json", encoding="utf-8")
-        self.assertEqual(preferences.load()["tema"], "clasico")
+        self.assertEqual(preferences.load()["tema"], "")
 
     def test_set_saves_next_to_the_projects_and_not_inside_them(self):
         preferences.set("tema", "claro")

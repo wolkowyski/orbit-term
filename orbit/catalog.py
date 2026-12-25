@@ -1,8 +1,5 @@
 """The list of everything Orbit can do: one line per action. Menus, Ctrl+K and the recent actions are built from it."""
 
-import shutil
-
-from orbit import stacks
 from orbit.actions import register
 from orbit.core import project as P
 
@@ -10,10 +7,14 @@ PROJECT, GIT, CODE, SETTINGS = "main.area", "git.menu_name", "code.title", "sett
 
 
 def uses_python():
+    from orbit import stacks
+
     return any(stack.id == "python" for stack in stacks.look(P.folder()).stacks)
 
 
 def has_gh():
+    import shutil
+
     return shutil.which("gh") is not None
 
 

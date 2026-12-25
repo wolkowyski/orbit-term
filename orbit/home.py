@@ -4,6 +4,7 @@ filters, Enter opens; what can be done with the list itself is in the buttons at
 import datetime
 import queue
 import threading
+import time
 from pathlib import Path
 
 from orbit import ui
@@ -21,7 +22,10 @@ READERS = 4  # projects read at the same time
 BUTTONS = ("add", "scan", "clone", "activity", "settings", "exit")
 SPARK = "▁▂▃▄▅▆▇█"
 
+FRESH = 20  # seconds during which a state is not read again
+
 _known = {}  # {folder: Status} read so far, so coming back to the list shows it at once
+_read_at = {}  # {folder: when}
 
 
 class Reader:
@@ -50,12 +54,19 @@ class Reader:
                 found.exists = Path(project["carpeta"]).is_dir()
             self.ready.put((project["carpeta"], found))
 
+    def stop(self):
+        while not self.waiting.empty():
+            try:
+                self.waiting.get_nowait()
+            except queue.Empty:
+                break
+
     def collect(self):
         """Takes what is ready. True if there was something."""
         before = self.left
         while not self.ready.empty():
             folder, found = self.ready.get()
-            _known[folder] = found
+            _known[folder], _read_at[folder] = found, time.monotonic()
             self.left -= 1
         return self.left != before
 
@@ -85,7 +96,8 @@ class HomeScreen(Screen):
     def __init__(self, projects, focus=None):
         super().__init__()
         self.projects = in_order(projects)
-        self.reader = Reader(self.projects)
+        old = time.monotonic() - FRESH
+        self.reader = Reader([p for p in self.projects if p is focus or _read_at.get(p["carpeta"], old) <= old])
         self.field = TextField(max_length=40)
         self.message = ""
         places = [i for i, p in enumerate(self.projects) if p is focus]
@@ -120,6 +132,7 @@ class HomeScreen(Screen):
         return shown[self.focus][1]
 
     def pick(self, what, project=None):
+        self.reader.stop()
         self.finish((what, project))
 
     # --- keys and mouse ---
@@ -144,7 +157,7 @@ class HomeScreen(Screen):
             self.reader = Reader(self.projects)
         elif spec == "ctrl+n":
             self.pick("add")
-        elif project and spec in ("ctrl+f", "delete") and self.button is None:
+        elif project and self.button is None and (spec == "ctrl+f" or (spec == "delete" and not self.field.text)):
             self.pick("favorite" if spec == "ctrl+f" else "remove", project)
         elif key.name in ("tab", "left", "right"):
             self._move_button(-1 if key.name == "left" or key.shift else 1, key.name == "tab")

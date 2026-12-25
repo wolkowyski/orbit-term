@@ -3,9 +3,7 @@ can come back. It lives in the data folder (papelera/), never inside a project. 
 papelera.json that says what it holds; files keep their place inside the project under archivos/."""
 
 import re
-import shutil
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
 
 from orbit.core import files, store
@@ -16,16 +14,15 @@ FILES_FOLDER = "archivos"
 FILES, COMMITS = "archivos", "commits"
 
 
-@dataclass
 class Entry:
-    folder: Path
-    project: str  # the project's folder, as text (the same key proyectos.json uses)
-    kind: str  # FILES or COMMITS
-    when: float
-    files: list = field(default_factory=list)  # relative paths, with /
-    branch: str = ""  # COMMITS: the branch the commits were removed from
-    ref: str = ""  # COMMITS: the Git reference that keeps them
-    commits: list = field(default_factory=list)  # COMMITS: «short hash  subject» of each removed commit
+    def __init__(self, folder, project, kind, when, files=(), branch="", ref="", commits=()):
+        self.folder = folder
+        self.project = project  # the project's folder, as text (the same key proyectos.json uses)
+        self.kind, self.when = kind, when  # FILES or COMMITS
+        self.files = list(files)  # relative paths, with /
+        self.branch = branch  # COMMITS: the branch the commits were removed from
+        self.ref = ref  # COMMITS: the Git reference that keeps them
+        self.commits = list(commits)  # COMMITS: «short hash  subject» of each removed commit
 
     @property
     def id(self):
@@ -81,6 +78,8 @@ def _read(path):
 def save_files(project_key, project_name, base, names, now=None):
     """Copies the files (or folders) `names`, relative to `base`, into a new entry. Returns the entry, or raises
     OSError if they could not be kept (then nothing should be removed)."""
+    import shutil  # not needed to open Orbit, and slow to load
+
     now = time.time() if now is None else now
     entry = Entry(_new_folder(project_name, now), project_key, FILES, now)
     target_root = entry.folder / FILES_FOLDER
@@ -166,6 +165,8 @@ def stored_path(entry, name):
 
 def restore_files(entry, base, overwrite=False):
     """Puts the entry's files back in `base`. Returns (restored, skipped because they already exist)."""
+    import shutil  # not needed to open Orbit, and slow to load
+
     restored, skipped = [], []
     for name in entry.files:
         source, target = stored_path(entry, name), Path(base) / name

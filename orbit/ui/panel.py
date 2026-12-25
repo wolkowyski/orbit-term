@@ -92,19 +92,23 @@ def board(status, rows, today=None):
         room = columns - MAP - 4
         when = f" · {ago(status.commit_time)}" if status.commit_time else ""
         left = [
-            style.section(t("panel.changes_title")),
+            style.section(t("panel.changes_title").upper()),
             _changes(status),
             "",
-            style.section(t("panel.tests")),
+            style.section(t("panel.tests").upper()),
             _tests(status),
             "",
-            style.section(t("panel.last_commit") + when),
+            style.section((t("panel.last_commit") + when).upper()),
             _commit(status, room),
             "",
-            style.section(t("panel.github")),
+            style.section(t("panel.github").upper()),
             _github(status),
         ]
-        right = [style.section(t("panel.activity_title", n=ACTIVITY_WEEKS)), "", *map_rows(status.activity, today)]
+        right = [
+            style.section(t("panel.activity_title", n=ACTIVITY_WEEKS).upper()),
+            "",
+            *map_rows(status.activity, today),
+        ]
         right += [""] * (len(left) - len(right))
         return [*(pad(cut(a, room), room) + "    " + b for a, b in zip(left, right, strict=True)), ""]
 

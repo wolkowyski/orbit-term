@@ -14,6 +14,7 @@ from orbit.core import project as P
 from orbit.core import test_results
 from orbit.i18n import t
 from orbit.project import live_tests, venvs
+from orbit.project.live_run import LiveRun
 from orbit.stacks import START, TEST, Task
 from orbit.system import edit
 from orbit.ui import programs, style
@@ -122,14 +123,30 @@ def run_task(task):
     if ready is None:
         return None
     command, folder, variables = ready
+    if task.source == "Web":
+        command = _serve(command)
     if P.current.separate_terminal and task.kind == START:
-        return _in_its_own_terminal(task, *ready)
+        return _in_its_own_terminal(task, command, folder, variables)
     try:
         process = programs.start(command, folder, variables)
     except OSError as error:
         ui.say(style.red(t("run.could_not_run", error=error)))
         return None
     return _watch(process, task)
+
+
+def _serve(command):
+    """A page without anything to start it: a small server in a free port, and the browser on it."""
+    import socket
+    import threading
+    import webbrowser
+
+    with socket.create_server(("127.0.0.1", 0)) as probe:
+        port = str(probe.getsockname()[1])
+    address = f"http://127.0.0.1:{port}/"
+    threading.Timer(0.7, webbrowser.open, [address]).start()
+    ui.say(style.cyan(address))
+    return [port if part == "8000" else part for part in command]
 
 
 def _watch(process, task):
@@ -175,6 +192,9 @@ def _in_its_own_terminal(task, command, folder, variables):
                 ui.say(style.gray(t("run.window_closed")))
             return code
         written = command if isinstance(command, str) else shlex.join(command)
+        # The new terminal does not get Orbit's variables (the virtual environment, for example): they go written.
+        changed = {name: value for name, value in variables.items() if os.environ.get(name) != value}
+        written = "".join(f"export {name}={shlex.quote(value)}; " for name, value in changed.items()) + written
         if open_terminal(folder, written, variables):
             ui.say(style.green(t("run.opened_separate")))
         else:
@@ -263,8 +283,17 @@ def _live_command(task, only=None):
         return task._replace(command=["python", str(UNITTEST_HELPER), where, top, *([only] if only else [])])
     if task.live == "pytest":
         return task._replace(command=[*task.command, "-p", "orbit_live", *([only] if only else [])])
-    if task.live == "cargo" and only:
-        return task._replace(command=["cargo", "test", only, "--", "--exact"])
+    if task.live in ("vitest", "jest"):
+        command = [*task.command, *(["--"] if task.command[0] == "npm" else [])]
+        command.append("--verbose" if task.live == "jest" else "--reporter=verbose")
+        if only:
+            file, _, name = only.partition("::")
+            command += [*([file] if "." in file else []), "-t", re.escape(name.split(" > ")[-1])]
+        return task._replace(command=command)
+    if task.live == "cargo":  # by itself it stops at the first file with a failure
+        return task._replace(
+            command=["cargo", "test", only, "--", "--exact"] if only else [*task.command, "--no-fail-fast"]
+        )
     if task.live == "go" and only:
         package, _, name = only.rpartition(".")
         return task._replace(command=["go", "test", "-json", "-run", f"^{re.escape(name)}$", package])
@@ -306,7 +335,7 @@ def _run_live(task, only):
     title = t("live.single") if only else shown(task)
     try:
         (action, value), run = live_tests.watch(
-            process, title, task.live, lambda failure: _open_failure(folder, failure)
+            process, title, LiveRun(task.live, _go_module(folder)), lambda failure: _open_failure(folder, failure)
         )
         process.wait()
     except KeyboardInterrupt:
@@ -322,6 +351,14 @@ def _run_live(task, only):
         ui.view([color_test_output(line) for line in run.output])
         return False, None
     return action == "again", value
+
+
+def _go_module(folder):
+    try:
+        found = re.search(r"^module (\S+)", (folder / "go.mod").read_text(encoding="utf-8"), re.M)
+    except OSError:
+        return ""
+    return found.group(1) if found else ""
 
 
 def color_test_output(text):

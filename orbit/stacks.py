@@ -25,7 +25,17 @@ STACKS = (
         "python",
         "Python",
         "yellow",
-        ("pyproject.toml", "requirements.txt", "setup.py", "Pipfile", "manage.py", "main.py", "*.py"),
+        (
+            "pyproject.toml",
+            "requirements.txt",
+            "setup.py",
+            "Pipfile",
+            "pytest.ini",
+            "tox.ini",
+            "manage.py",
+            "main.py",
+            "*.py",
+        ),
     ),
     Stack("node", "Node.js", "green", ("package.json",)),
     Stack("deno", "Deno", "green", ("deno.json", "deno.jsonc")),
@@ -396,10 +406,15 @@ def _node(folder, names):
         kind = kind_of(name)
         if kind == TEST and "no test specified" in str(scripts[name]):
             continue
-        yield Task(name, [manager, "run", name], kind, live="checks" if kind == TEST else "")
+        yield Task(name, [manager, "run", name], kind, live=_javascript_tests(scripts[name]) if kind == TEST else "")
     if not scripts and package.get("main") and (folder / package["main"]).is_file():
         yield Task(package["main"], ["node", package["main"]], START)
     yield Task(f"{manager} install", [manager, "install"], INSTALL)
+
+
+def _javascript_tests(script):
+    """Who runs the tests, to ask it for one line per test."""
+    return next((tool for tool in ("vitest", "jest") if re.search(rf"\b{tool}\b", str(script))), "checks")
 
 
 def package_manager(folder, names, package=None):

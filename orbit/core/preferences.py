@@ -3,7 +3,7 @@ ajustes.json, beside proyectos.json. A missing or broken file just means the def
 
 from orbit.core import files, store
 
-DEFAULTS = {"tema": "clasico", "idioma": "", "inicio_animado": True, "transiciones": True}
+DEFAULTS = {"tema": "", "idioma": "", "inicio_animado": True, "transiciones": True}
 
 _values = None
 

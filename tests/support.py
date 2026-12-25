@@ -367,6 +367,7 @@ class ProgramTestCase(TempDataMixin, UITestCase):
         super().setUp()
         self.use_temp_data()
         home._known.clear()
+        home._read_at.clear()
         self.folder = Path(tempfile.mkdtemp(prefix="mi proyecto "))
         self.addCleanup(shutil.rmtree, self.folder, True)
 

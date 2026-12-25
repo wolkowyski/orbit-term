@@ -244,5 +244,6 @@
   "search_question": "¿Qué buscas, y dónde?",
   "search_message": "En los mensajes",
   "search_code": "En el código que cambiaron",
-  "search_author": "Por persona"
+  "search_author": "Por persona",
+  "help_bar": "[↑↓] moverse  [Enter] elegir  [Ctrl+K] buscar todo  [Esc] volver  [F1] ayuda"
 }

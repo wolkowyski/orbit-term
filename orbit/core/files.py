@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import stat
 import sys
 
@@ -36,6 +35,8 @@ def _clear_read_only(function, path, _):
 def remove_tree(folder):
     """Deletes a folder. Git marks some of its files as read-only, and Windows does not delete those without
     clearing the mark first. Raises OSError if something could not be deleted."""
+    import shutil  # not needed to open Orbit, and slow to load
+
     if sys.version_info >= (3, 12):
         shutil.rmtree(folder, onexc=_clear_read_only)
     else:

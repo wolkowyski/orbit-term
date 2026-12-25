@@ -135,7 +135,7 @@ class ActivityScreen(Screen):
         if best:
             facts.append(t("activity.best", day=best.strftime("%d/%m/%Y"), n=len(self.commits[best])))
         today = sorted(self.commits.get(self.day, ()))
-        lines += ["", style.gray(cut(" · ".join(facts), wide)), "", style.section(self._name_of_day(), wide)]
+        lines += ["", style.gray(cut(" · ".join(facts), wide)), "", style.section(self._name_of_day().upper(), wide)]
         room = max(1, rows - len(lines) - 3)
         names = min(26, max((width(project) for _, project, _, _ in today), default=0))
         lines += [

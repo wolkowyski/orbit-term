@@ -1,8 +1,8 @@
 {
   "seconds": "{n} s",
   "waiting": "Buscando los tests...",
-  "open_in_editor": "Abrir en el editor",
-  "rerun_this": "Repetir solo este",
+  "open_in_editor": "Abrir",
+  "rerun_this": "Repetir este",
   "details": "Ver detalle",
   "failure_of": "fallo {n} de {total} · ↑↓ otros",
   "none_ran": "No se encontró ningún test.",

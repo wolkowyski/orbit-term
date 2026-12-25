@@ -43,7 +43,7 @@ def git_menu():
         header = [style.head(P.current.name, t("git.menu_name"), right=style.green(repo.current_branch()))]
         if repo.merging():
             header += [style.yellow(t("git.merge_half_done")), ""]
-        choice = ui.menu(rows, header=header, shortcuts={"ctrl+k": "@search"}, focus=focus)
+        choice = ui.menu(rows, header=header, shortcuts={"ctrl+k": "@search"}, focus=focus, help_bar=t("git.help_bar"))
         if choice == "0":
             return
         focus = choice

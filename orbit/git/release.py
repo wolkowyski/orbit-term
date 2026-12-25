@@ -126,7 +126,7 @@ def publish():
                 run("reset", "--hard", "HEAD")
             ui.say(style.red(t("release.failed", error=saved.error)))
             return
-    tagged = run("tag", "-a", name, "-m", name, "-m", text)
+    tagged = run("tag", "-a", "--cleanup=whitespace", name, "-m", name, "-m", text)
     if not tagged.ok:
         ui.say(style.red(t("release.failed", error=tagged.error)))
         return

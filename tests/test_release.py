@@ -65,6 +65,7 @@ class PublishTests(GitTestCase):
         self.assertEqual(json.loads((self.repo.path / "package.json").read_text())["version"], "1.5.0")
         self.assertEqual(self.log()[0], "Versión v1.5.0")
         self.assertEqual(self.repo.git("describe"), "v1.5.0")
+        self.assertIn("### Nuevo", self.repo.git("tag", "-l", "--format=%(contents)", "v1.5.0"))
         changelog = (self.repo.path / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertLess(changelog.index("## 1.5.0"), changelog.index("## 1.4.0"))
         self.assertTrue(changelog.startswith("# Cambios"))

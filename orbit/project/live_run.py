@@ -27,7 +27,9 @@ class Group:
 
 
 class LiveRun:
-    def __init__(self, tool=""):
+    def __init__(self, tool="", module=""):
+        self.tool = tool
+        self.module = module  # the name of a Go project, that its packages carry in front
         self.groups = {}
         self.failures = []  # the results of the tests that failed, in order
         self.output = []  # every line that was not only for Orbit
@@ -86,7 +88,7 @@ class LiveRun:
                     "id": test,
                     "group": group,
                     "description": sanitize(description or test),
-                    "reason": sanitize(reason),
+                    "reason": re.sub(r"^E +", "", strip_ansi(sanitize(reason))),
                     "file": file,
                     "line": line,
                 }
@@ -170,7 +172,7 @@ class Go:
                 self.packages.add(package)
             elif action != "fail" or package in self.packages:
                 return False  # how the whole package ended: its tests already said it
-            folder = package.split("/", 1)[1] + "/" if "/" in package and where and test else ""
+            folder = package.removeprefix(self.run.module).strip("/") if where and test else ""
             self.run.result(
                 f"{package}.{test}" if test else package,
                 package.rpartition("/")[2] or package,
@@ -184,39 +186,53 @@ class Go:
 
     @staticmethod
     def _file(folder, where):
-        return "" if where is None else where.group(1) if "/" in where.group(1) else folder + where.group(1)
+        if where is None:
+            return ""
+        return where.group(1) if "/" in where.group(1) or not folder else f"{folder}/{where.group(1)}"
 
 
 class Checks:
     """The marks that JavaScript's test tools write: «✓ name (3 ms)», «✕ name», «FAIL src/a.test.js»."""
 
     PASSED, NOT = "✓✔√", "✕✗✖×"
+    PLACE = re.compile(r"(?:^|[\s(])((?:[A-Za-z]:)?[\w./\\@-]+\.[cm]?[jt]sx?):(\d+):\d+")
 
     def __init__(self, run):
-        self.run, self.group, self.seen, self.about = run, "tests", set(), None
+        self.run, self.group, self.names, self.about = run, "tests", {}, None  # names: {name: its test}
 
     def read(self, line):
         text = line.strip()
-        if found := re.match(r"(PASS|FAIL|RUNS)\s+(\S+\.\w+)", text):
-            self.group = found.group(2)
+        if found := re.fullmatch(r"(?:PASS|FAIL|RUNS)\s+(\S+\.\w+)(?: \([\d.]+ m?s\))?", text):
+            self.group = found.group(1)
         elif found := re.match(r"▶ (.+)", text):
-            self.group = re.sub(r" \([\d.]+m?s\)$", "", found.group(1))
+            self.group = self._without_time(found.group(1))
+        elif re.match(r"(?:●|FAIL)\s.* [›>] ", text):  # further down, why one of them failed
+            self.about = self.names.get(re.split(r" [›>] ", text)[-1])
         elif text[:1] in self.PASSED + self.NOT and text[1:2] == " ":
-            name = re.sub(r"\s+\(?[\d.]+\s*m?s\)?$", "", text[2:].strip())
-            test = f"{self.group} {name}"
-            if name.startswith("failing tests") or name == self.group:
-                return
-            self.about = test
-            if test not in self.seen and not any(s.endswith(f" {name}") for s in self.seen if text[0] in self.NOT):
-                self.seen.add(test)
-                self.run.result(test, self.group, "ok" if text[0] in self.PASSED else "fail", name)
-        elif self.about and (
-            found := re.search(r"(?:^|[\s(])((?:[A-Za-z]:)?[\w./\\@-]+\.[cm]?[jt]sx?):(\d+):\d+", text)
-        ):
-            if "node_modules" not in text and "node:" not in text:
-                self.run.explain(self.about, file=found.group(1), line=int(found.group(2)))
+            self._result(text[0] in self.PASSED, self._without_time(text[2:].strip()))
+        elif self.about and "node_modules" not in text and (found := self.PLACE.search(text)):
+            self.run.explain(self.about, file=found.group(1), line=int(found.group(2)))
         elif self.about and re.match(r"(\w*Error\b|expect\(|Expected|assert)", text):
             self.run.explain(self.about, text)
 
+    def _result(self, passed, name):
+        group, *parts = re.split(r" > ", name)
+        if parts and re.search(r"\.\w+$", group):  # Vitest: «src/a.test.js > calc > suma»
+            name = " > ".join(parts)
+        else:
+            group = self.group
+        if name.startswith("failing tests") or name == group:
+            return
+        last, test = name.split(" > ")[-1], f"{group}::{name}"
+        if not passed and self.names.get(last) in {failure["id"] for failure in self.run.failures}:
+            self.about = self.names[last]  # Node writes the failed ones again at the end, with the reason
+            return
+        self.names[last] = self.about = test
+        self.run.result(test, group, "ok" if passed else "fail", name)
 
-READERS = {"cargo": Cargo, "go": Go, "checks": Checks}
+    @staticmethod
+    def _without_time(text):
+        return re.sub(r"\s+\(?[\d.]+\s*m?s\)?$", "", text)
+
+
+READERS = {"cargo": Cargo, "go": Go, "checks": Checks, "jest": Checks, "vitest": Checks}

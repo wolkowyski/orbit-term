@@ -157,7 +157,7 @@ def show_statistics():
 
     def part(title, rows, color="green"):
         if rows:
-            lines.extend([style.section(title, 72), *bars(rows, 72, color), ""])
+            lines.extend([style.section(title.upper(), 72), *bars(rows, 72, color), ""])
 
     found = languages()
     part(t("code.stats_languages"), [(f"{name} · {n}", total) for name, n, total in found[:8]])

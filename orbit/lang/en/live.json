@@ -1,8 +1,8 @@
 {
   "seconds": "{n} s",
   "waiting": "Looking for the tests...",
-  "open_in_editor": "Open in the editor",
-  "rerun_this": "Run only this again",
+  "open_in_editor": "Open",
+  "rerun_this": "Run this again",
   "details": "See the details",
   "failure_of": "failure {n} of {total} · ↑↓ others",
   "none_ran": "No tests were found.",

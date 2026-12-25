@@ -5,9 +5,24 @@ import os
 import subprocess
 import sys
 import unittest
+import urllib.request
 from unittest import mock
 
-from support import GIT, GitTestCase, TempRepo, assert_on_screen, char, ctrl, enter, esc, key, on_text, text, wait_for
+from support import (
+    GIT,
+    WAIT,
+    GitTestCase,
+    TempRepo,
+    assert_on_screen,
+    char,
+    ctrl,
+    enter,
+    esc,
+    key,
+    on_text,
+    text,
+    wait_for,
+)
 
 from orbit.core import project as P
 from orbit.core import test_results
@@ -160,6 +175,23 @@ class CommandsTests(GitTestCase):
     def test_a_program_that_is_not_installed_is_said(self):
         said = self.act(lambda: runner.run_task(Task("x", ["programa-que-no-existe"], START)))
         self.assertIn("«programa-que-no-existe» no está instalado", said)
+
+    def test_a_page_without_anything_to_start_it_is_served(self):
+        (self.repo.path / "package.json").unlink()
+        self.repo.write("index.html", "<h1>hola</h1>")
+        pages = []
+
+        def visit(terminal):
+            """Waits for the browser to be opened and asks for the page, as it would."""
+            if not browser.called:
+                terminal.script.insert(0, visit)
+                return WAIT
+            pages.append(urllib.request.urlopen(browser.call_args[0][0], timeout=5).read())
+            return [esc()]
+
+        with mock.patch("webbrowser.open") as browser:
+            self.act(runner.start_program, visit)
+        self.assertEqual(pages, [b"<h1>hola</h1>"])
 
     def test_what_starts_can_be_the_users(self):
         self.assertEqual(runner.shown(runner.start_task()), "npm run dev")

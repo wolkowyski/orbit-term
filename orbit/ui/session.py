@@ -5,7 +5,7 @@ import threading
 
 from orbit.i18n import raw, t
 from orbit.term.factory import colors_wanted, plain_text_has_colors
-from orbit.ui import programs, style
+from orbit.ui import style
 from orbit.ui.console import (
     ButtonsPrompt,
     ChoicePrompt,
@@ -301,6 +301,8 @@ class Session:
         """Shows the output of a running program. The button is «Terminar proceso» (T or Esc), which becomes
         «Volver al menú» when the program ends. Returns True if the user stopped it, False if it ended by itself.
         Its output stays in the transcript."""
+        from orbit.ui import programs
+
         source = programs.read_output(process)
         if not self.full_screen:
             return self._plain_watch(source, header, colorize)
@@ -375,6 +377,8 @@ class Session:
         if reader.is_alive():
             self.run(WaitScreen(self.transcript.lines, text, lambda: not reader.is_alive(), header=self._head()))
         if reader.is_alive():
+            from orbit.ui import programs
+
             programs.stop(process)
             return None
         return ended[0]
