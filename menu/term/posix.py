@@ -150,6 +150,8 @@ class PosixTerminal(Terminal):
         self.pending = []
         self._resized = False
         self._old_handler = None
+        self._wake_read, self._wake_write = os.pipe()   # the resize signal writes here, to end the wait at once
+        os.set_blocking(self._wake_write, False)
 
     def start(self):
         termios = self._termios
@@ -175,6 +177,10 @@ class PosixTerminal(Terminal):
 
     def _on_resize(self, *_):
         self._resized = True
+        try:
+            os.write(self._wake_write, b"r")
+        except BlockingIOError:
+            pass  # there is already one waiting to be read
 
     def size(self):
         try:
@@ -190,11 +196,12 @@ class PosixTerminal(Terminal):
         self.output.flush()
 
     def _wait(self, timeout):
-        try:
-            ready, _, _ = select.select([self.fd], [], [], timeout)
-        except InterruptedError:
-            return False
-        return bool(ready)
+        """True if a key (or anything else from the terminal) arrives within `timeout`. Python goes on waiting
+        after a signal, so a resize also has to arrive through something `select` looks at."""
+        ready, _, _ = select.select([self.fd, self._wake_read], [], [], timeout)
+        if self._wake_read in ready:
+            os.read(self._wake_read, 64)
+        return self.fd in ready
 
     def read(self, timeout=None):
         while True:
@@ -204,6 +211,8 @@ class PosixTerminal(Terminal):
             if self.pending:
                 return self.pending.pop(0)
             if not self._wait(timeout):
+                if self._resized:
+                    continue
                 if self.parser.buffer:
                     self.pending += self.parser.flush()
                     continue

@@ -10,16 +10,26 @@ KEY_EVENT, MOUSE_EVENT, WINDOW_BUFFER_SIZE_EVENT = 0x0001, 0x0002, 0x0004
 # Window events + mouse + extended flags (this turns Quick Edit off, otherwise the mouse never arrives). Ctrl+C
 # is not processed by the console: it arrives as a key and the menu decides what it does.
 INPUT_MODE = 0x0008 | 0x0010 | 0x0080
-ENABLE_PROCESSED_OUTPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0001, 0x0004
+OUTPUT_MODE = 0x0001 | 0x0004   # processed output + escape codes (colors, cursor moves)
 MOUSE_MOVED, DOUBLE_CLICK, MOUSE_WHEELED, MOUSE_HWHEELED = 0x0001, 0x0002, 0x0004, 0x0008
 LEFT_BUTTON = 0x0001
 CTRL_STATE, SHIFT_STATE, ALT_STATE = 0x000C, 0x0010, 0x0003
 
+ALT_KEY = 0x12
 VIRTUAL_KEYS = {
     0x08: "backspace", 0x09: "tab", 0x0D: "enter", 0x1B: "esc", 0x21: "pageup", 0x22: "pagedown",
     0x23: "end", 0x24: "home", 0x25: "left", 0x26: "up", 0x27: "right", 0x28: "down", 0x2D: "insert",
     0x2E: "delete", **{0x70 + i: f"f{i + 1}" for i in range(12)},
 }
+
+
+def enable_colors():
+    """For plain text: makes the console understand color codes. False if it cannot (an old console)."""
+    try:
+        console = WindowsConsole()
+    except (TerminalUnavailable, OSError):
+        return False
+    return console._set_output(console._saved_output.value | OUTPUT_MODE)
 
 
 def translate_key(virtual_key, char, state):
@@ -37,6 +47,25 @@ def translate_key(virtual_key, char, state):
     if ctrl and 0x41 <= virtual_key <= 0x5A:  # some keyboards send Ctrl+V without a character
         return Key(chr(virtual_key).lower(), ctrl=True, shift=shift)
     return None
+
+
+class KeyTranslator:
+    """Turns the console's key records into Key events. Two characters do not arrive as one simple key press: an
+    emoji comes in two halves, and what is typed (or pasted) with Alt + numbers comes when Alt is released."""
+
+    def __init__(self):
+        self.half = ""
+
+    def translate(self, down, virtual_key, char, state):
+        if not down and not (virtual_key == ALT_KEY and char not in ("", "\x00")):
+            return None
+        if "\ud800" <= char <= "\udbff":
+            self.half = char
+            return None
+        if "\udc00" <= char <= "\udfff":
+            pair, self.half = self.half + char, ""
+            return Key("char", pair.encode("utf-16", "surrogatepass").decode("utf-16")) if len(pair) == 2 else None
+        return translate_key(virtual_key, char, state if down else 0)
 
 
 def wheel_direction(buttons):
@@ -88,7 +117,10 @@ class WindowsConsole(Terminal):
         if not (self.input and self._k32.GetConsoleMode(self.input, ctypes.byref(self._saved_input))
                 and self._k32.GetConsoleMode(self.output, ctypes.byref(self._saved_output))):
             raise TerminalUnavailable("this is not a console (Git Bash, a pipe...)")
-        self.mouse = MouseTranslator()
+        if not self._set_output(self._saved_output.value | OUTPUT_MODE):
+            raise TerminalUnavailable("this console does not understand escape codes (the old, legacy one)")
+        self._set_output(self._saved_output.value)
+        self.mouse, self.keys = MouseTranslator(), KeyTranslator()
 
     def _define_types(self):
         ctypes = self._ctypes
@@ -129,10 +161,12 @@ class WindowsConsole(Terminal):
 
     # --- start and stop ---
 
+    def _set_output(self, mode):
+        return bool(self._k32.SetConsoleMode(self.output, mode))
+
     def start(self):
         self._k32.SetConsoleMode(self.input, INPUT_MODE)
-        self._k32.SetConsoleMode(self.output, self._saved_output.value | ENABLE_PROCESSED_OUTPUT
-                                 | ENABLE_VIRTUAL_TERMINAL_PROCESSING)
+        self._set_output(self._saved_output.value | OUTPUT_MODE)
         self.write("\033[?1049h\033[?25l")
         self.flush()
         self._k32.FlushConsoleInputBuffer(self.input)
@@ -143,7 +177,7 @@ class WindowsConsole(Terminal):
         self.write("\033[0m\033[?25h\033[?1049l")
         self.flush()
         self._k32.SetConsoleMode(self.input, self._saved_input.value)
-        self._k32.SetConsoleMode(self.output, self._saved_output.value)
+        self._set_output(self._saved_output.value)
         self.started = False
 
     # --- drawing ---
@@ -184,9 +218,7 @@ class WindowsConsole(Terminal):
     def _translate(self, record):
         if record.EventType == KEY_EVENT:
             key = record.Event.Key
-            if not key.bKeyDown:
-                return None
-            return translate_key(key.wVirtualKeyCode, key.uChar, key.dwControlKeyState)
+            return self.keys.translate(key.bKeyDown, key.wVirtualKeyCode, key.uChar, key.dwControlKeyState)
         if record.EventType == MOUSE_EVENT:
             mouse = record.Event.Mouse
             left, top, _, _ = self._window()  # the console gives buffer positions; the menu wants window ones

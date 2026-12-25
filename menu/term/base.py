@@ -8,8 +8,6 @@ class Terminal:
     reads keys one by one. stop() puts everything back exactly as it was. They are called once for the whole
     session, so the mouse never switches on and off between screens."""
 
-    interactive = True
-
     def __init__(self):
         self.started = False
 
