@@ -1,24 +1,25 @@
 """The questions, pauses and lists that the rest of the menu uses. One object, two ways of showing them:
 full screens with the mouse (a terminal backend), or plain text when the console cannot do that."""
-import os
-import queue
-import sys
 import threading
 
 from menu.i18n import t, raw
-from menu.ui import style
+from menu.term.factory import colors_wanted, plain_text_has_colors
+from menu.ui import programs, style
 from menu.ui.console import (ButtonsPrompt, ChoicePrompt, ConfirmPrompt, ConsoleScreen, InputPrompt, LogLine,
-                             PausePrompt, Transcript)
+                             PausePrompt, Transcript, WaitScreen)
 from menu.ui.dialogs import Button, Dialog
 from menu.ui.menu_screen import MenuScreen
 from menu.ui.render import Painter
 from menu.ui.screen import run
+from menu.ui.text import sanitize
 
 
 class Session:
+    patience = 0.4    # seconds a silent program can take before the screen says what is happening
+
     def __init__(self, terminal=None, input_function=input, output=print):
         self.terminal = terminal
-        self.interactive = terminal is not None or sys.stdout.isatty()
+        self.colors = colors_wanted() if terminal is not None else plain_text_has_colors()
         self.painter = Painter(terminal) if terminal else None
         self.transcript = Transcript()
         self.slides = False   # the sliding transition between menus (switched on by the app, per its settings)
@@ -62,9 +63,8 @@ class Session:
     def clear(self):
         """Starts a clean page (the old screen-clearing)."""
         self.transcript.clear()
-        if not self.full_screen and os.environ.get("TERM") != "dumb" and getattr(self, "_clear_plain", True):
-            if hasattr(os, "isatty") and os.isatty(1):
-                os.system("cls" if os.name == "nt" else "clear")
+        if not self.full_screen and self.colors:
+            self._print("\033[2J\033[H", end="")
 
     def _console(self, prompt, lines=None, **options):
         screen = ConsoleScreen(self.transcript.lines if lines is None else lines, prompt, **options)
@@ -134,7 +134,7 @@ class Session:
     def view(self, lines, header=(), last=True):
         """Shows lines (already colored) from the top, with the wheel to scroll and «Volver al menú» to close.
         `last`: nothing else follows in the action, so no pause is needed afterwards."""
-        lines = list(lines)
+        lines = [sanitize(line) for line in lines]
         if not lines and not header:
             return
         if self.full_screen:
@@ -242,111 +242,62 @@ class Session:
 
     # --- running programs ---
 
-    def watch_process(self, process, header=(), hidden=(), colorize=None, close_when_done=False):
-        """Shows the output of a running program. The buttons are «Terminar proceso» (T or Esc), which becomes
-        «Volver al menú» when the program ends, and «Mostrar/Ocultar mensajes ocultos» (M) when `hidden` has
-        texts. Returns True if the user closed it with the button, False if the program ended by itself.
+    def watch_process(self, process, header=(), colorize=None, close_when_done=False):
+        """Shows the output of a running program. The button is «Terminar proceso» (T or Esc), which becomes
+        «Volver al menú» when the program ends. Returns True if the user stopped it, False if it ended by itself.
         Its output stays in the transcript."""
-        source = queue.Queue()
-        threading.Thread(target=read_output, args=(process, source), daemon=True).start()
+        source = programs.read_output(process)
         if not self.full_screen:
-            return self._plain_watch(source, header, hidden, colorize)
-        closed = []
+            return self._plain_watch(source, header, colorize)
+        stopped = []
+
+        def stop_or_back(screen):
+            if not screen.finished:
+                stopped.append(True)
+            screen.finish(bool(stopped))
 
         def labels():
-            names = []
-            if hidden:
-                names.append(t("console.hide_hidden") if screen.show_hidden else t("console.show_hidden"))
-            names.append(t("console.back_to_menu") if screen.finished else t("console.stop_process"))
-            return names
+            return [t("console.back_to_menu") if screen.finished else t("console.stop_process")]
 
-        def stop_or_back(s):
-            if not s.finished:
-                closed.append(True)
-            s.finish(bool(closed))
-
-        def toggle(s):
-            if hidden:
-                s.show_hidden = not s.show_hidden
-
-        def press(label, index):
-            if label in (t("console.back_to_menu"), t("console.stop_process")):
-                stop_or_back(screen)
-            else:
-                toggle(screen)
-
-        start = len(self.transcript.lines)
         for line in header:
             self.transcript.add(line)
-        screen = ConsoleScreen(self.transcript.lines, ButtonsPrompt(labels, press), header=(),
-                               source=source, hidden=hidden, colorize=colorize, close_when_done=close_when_done)
-        screen.running_keys = {
-            "t": stop_or_back, "T": stop_or_back, "esc": stop_or_back,
-            "m": toggle, "M": toggle,
-            "enter": lambda s: s.finish(False) if s.finished else None,
-        }
+        start = len(self.transcript.lines)
+        screen = ConsoleScreen(self.transcript.lines, ButtonsPrompt(labels, lambda *_: stop_or_back(screen)),
+                               source=source, colorize=colorize, close_when_done=close_when_done)
+        screen.running_keys = {"t": stop_or_back, "T": stop_or_back, "esc": stop_or_back,
+                               "enter": lambda s: s.finish(False) if s.finished else None}
         try:
             self.run(screen)
         finally:
-            if closed and process.poll() is None:
-                stop_process(process)
-            if not screen.show_hidden and hidden:  # what stays in the transcript is what was on screen
-                kept = []
+            source.closed = True
+            if stopped:
+                programs.stop(process)
+            if colorize:   # what stays in the transcript is what was on screen
                 for line in self.transcript.lines[start:]:
-                    text = screen.visible_text(line.text)
-                    if text is not None:
-                        kept.append(LogLine(screen.paint(text) if colorize else text, line.one_row))
-                self.transcript.lines[start:] = kept
-            elif colorize:
-                for line in self.transcript.lines[start:]:
-                    line.text = screen.paint(line.text)
+                    line.text = colorize(line.text)
         self.transcript.mark_seen()
-        return bool(closed)
+        return bool(stopped)
 
-    def _plain_watch(self, source, header, hidden, colorize):
+    def _plain_watch(self, source, header, colorize):
         if header:
             self._print("\n".join(header) + "\n")
         while (item := source.get()) is not None:
             text, complete = item
-            if not complete:
-                continue
-            for hidden_text in hidden:
-                text = text.replace(hidden_text, "")
-            if hidden and not text.strip():
-                continue
-            self._print(colorize(text) if colorize else text)
+            if complete:
+                self._print(colorize(sanitize(text)) if colorize else sanitize(text))
         return False
 
-
-def read_output(process, target):
-    """Reads a program's output line by line into `target` as (text, complete). A text without a line break
-    (progress dots) stays open and is updated. Always ends with None, even if reading fails."""
-    try:
-        reader = getattr(process, "read_chunk", None)
-        if reader is not None:
-            buffer = ""
-            while (chunk := reader()) is not None:
-                buffer += chunk.replace("\r", "")
-                *complete, buffer = buffer.split("\n")
-                for line in complete:
-                    target.put((line, True))
-                if buffer:
-                    target.put((buffer, False))
-            if buffer:
-                target.put((buffer, True))
-        else:
-            for line in iter(process.stdout.readline, b""):
-                target.put((line.decode("utf-8", "replace").rstrip("\r\n"), True))
-    finally:
-        target.put(None)
-
-
-def stop_process(process):
-    """Closes a program; if it does not answer, forces it."""
-    import subprocess
-    process.terminate()
-    try:
-        process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait()
+    def wait_process(self, process, text):
+        """Waits for a program that shows nothing by itself (Git talking to a server). If it takes more than a
+        moment the screen says `text`, with a button to give up. Returns its (output, errors) as bytes, or None if
+        the user did not want to wait."""
+        ended = []
+        reader = threading.Thread(target=lambda: ended.append(process.communicate()), daemon=True)
+        reader.start()
+        reader.join(self.patience if self.full_screen else None)
+        if reader.is_alive():
+            self.run(WaitScreen(self.transcript.lines, text, lambda: not reader.is_alive()))
+        if reader.is_alive():
+            programs.stop(process)
+            return None
+        return ended[0]

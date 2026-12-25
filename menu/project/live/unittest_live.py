@@ -12,11 +12,12 @@ import traceback
 import unittest
 
 PREFIX = "@orbit "
+OUTPUT = sys.stdout   # kept from the start: a test may leave another one in its place
 
 
 def emit(kind, **data):
-    sys.stdout.write(PREFIX + json.dumps({"kind": kind, **data}, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    OUTPUT.write(PREFIX + json.dumps({"kind": kind, **data}) + "\n")
+    OUTPUT.flush()
 
 
 def every_test(suite):
@@ -28,7 +29,15 @@ def every_test(suite):
 
 
 def group_of(test):
-    """The test's file (its module's last name): «tests.test_app.T.test_x» -> «test_app»."""
+    """The test's file (its module's last name): «tests.test_app.T.test_x» -> «test_app». Two things of unittest
+    stand in for tests: a file that could not be imported and a setUpClass that failed; both name what failed."""
+    kind = type(test).__name__
+    if kind == "_FailedTest":
+        return test.id().rsplit(".", 1)[-1]
+    if kind == "_ErrorHolder":   # «setUpClass (tests.test_app.T)», «setUpModule (tests.test_app)»
+        name, _, place = test.id().rstrip(")").partition(" (")
+        parts = place.split(".")
+        return parts[-1] if name.endswith("Module") or len(parts) < 2 else parts[-2]
     return type(test).__module__.rsplit(".", 1)[-1]
 
 
@@ -37,6 +46,8 @@ def where(test, tb):
     module = sys.modules.get(type(test).__module__)
     own = os.path.abspath(getattr(module, "__file__", "") or "")
     found = ("", 0)
+    if type(test).__name__ in ("_FailedTest", "_ErrorHolder"):   # these live in a file of unittest
+        return found
     for frame in traceback.extract_tb(tb):
         if os.path.abspath(frame.filename) == own:
             found = (os.path.relpath(frame.filename), frame.lineno)
@@ -44,9 +55,12 @@ def where(test, tb):
 
 
 class LiveResult(unittest.TextTestResult):
+    broken_by_a_part = None   # the last test one of whose subTest() failed: it is told once
+
     def _result(self, test, outcome, error=None):
+        name = test.id() if "(" in test.id() else test.id().rsplit(".", 1)[-1]
         data = {"id": test.id(), "group": group_of(test), "outcome": outcome,
-                "description": test.id().rsplit(".", 1)[-1].removeprefix("test_").replace("_", " ").capitalize()}
+                "description": name.removeprefix("test_").replace("_", " ").capitalize()}
         if error is not None:
             kind, value, tb = error
             first = str(value).strip().splitlines()[0] if str(value).strip() else kind.__name__
@@ -65,6 +79,12 @@ class LiveResult(unittest.TextTestResult):
     def addError(self, test, err):
         super().addError(test, err)
         self._result(test, "error", err)
+
+    def addSubTest(self, test, part, err):
+        super().addSubTest(test, part, err)
+        if err is not None and self.broken_by_a_part is not test:
+            self.broken_by_a_part = test
+            self._result(test, "fail" if issubclass(err[0], test.failureException) else "error", err)
 
     def addSkip(self, test, reason):
         super().addSkip(test, reason)

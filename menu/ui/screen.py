@@ -15,7 +15,9 @@ from menu.ui.viewport import Viewport
 class Frame:
     """What a screen draws. zones = {key: (line, first column, column after the last)} of what can be
     clicked; `cursor` = (line, column) of the visible cursor or None; `focus` = line to keep in view with the
-    keyboard; `header`/`footer` = lines that never scroll; `stick_to_end` keeps the last line in view."""
+    keyboard; `header`/`footer` = lines that never scroll; `stick_to_end` keeps the last line in view.
+    `decorate` = function (line number, text) -> text, called only for the lines in view: what is costly or changes
+    all the time (cutting, a selection, a sliding text) goes there, so a text of any length is as fast."""
     lines: list
     zones: dict = field(default_factory=dict)
     cursor: tuple = None
@@ -23,6 +25,7 @@ class Frame:
     header: int = 0
     footer: int = 0
     stick_to_end: bool = False
+    decorate: object = None
 
 
 def hit(zones, line, column):
@@ -83,12 +86,13 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
         viewport.header, viewport.footer = frame.header, frame.footer
         viewport.stick_to_end = frame.stick_to_end
         visible, offset = viewport.visible(frame.lines, rows, frame.focus)
+        if frame.decorate:
+            visible = [frame.decorate(viewport.line_at(row), text) for row, text in enumerate(visible)]
         painter.paint(visible, _window_cursor(frame, viewport, offset, rows))
         now = clock()
         changed, wake = screen.tick(now)
-        if changed:
-            continue
-        event = terminal.read(None if wake is None else max(0.0, wake - now))
+        # Keys and clicks are attended also while the screen keeps changing (a program that never stops writing).
+        event = terminal.read(0 if changed else None if wake is None else max(0.0, wake - now))
         if event is None:
             continue
         if isinstance(event, Key):

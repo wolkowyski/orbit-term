@@ -5,8 +5,8 @@ output view and the output of a running program are all this same screen: the te
 with the wheel and selected with the mouse (Ctrl+C copies), and the part at the bottom is always drawn by the
 menu itself, so it can always be clicked, whatever happened above."""
 import queue
-import re
 from dataclasses import dataclass
+from itertools import islice
 
 from menu.i18n import t
 from menu.term.events import key_spec
@@ -16,6 +16,19 @@ from menu.ui.screen import Frame, Screen, hit
 from menu.ui.selection import TextSelection
 from menu.ui.text import width, split_rows, split_rows_by_words, sanitize, highlight_range, wrap_words
 from menu.ui.textfield import TextField
+
+
+LINES_PER_FRAME = 2000   # lines of a running program taken before drawing again
+MAX_LINES = 50_000       # lines kept of its output
+
+
+def take(source, limit):
+    """Up to `limit` things already waiting in a queue."""
+    for _ in range(limit):
+        try:
+            yield source.get_nowait()
+        except queue.Empty:
+            return
 
 
 @dataclass
@@ -235,9 +248,9 @@ class ConsoleScreen(Screen):
     lines: list of LogLine (it keeps growing while `source` delivers output).
     header: lines fixed at the top.  start_at_top: show the beginning instead of the end.
     source: a queue of (text, complete) from a running program, ending with None.
-    hidden: texts that are hidden until the user asks to see them.  colorize: paints each line."""
+    colorize: paints each line."""
 
-    def __init__(self, lines, prompt, header=(), start_at_top=False, source=None, hidden=(), colorize=None,
+    def __init__(self, lines, prompt, header=(), start_at_top=False, source=None, colorize=None,
                  close_when_done=False, running_keys=None):
         super().__init__()
         self.lines = lines
@@ -247,50 +260,24 @@ class ConsoleScreen(Screen):
         self.source = source
         self.finished = source is None
         self.open_line = False
-        self.hidden = tuple(hidden or ())
-        self.show_hidden = False
         self.colorize = colorize
         self.close_when_done = close_when_done
         self.running_keys = running_keys or {}
         self.selection = TextSelection()
         self.notice = ""
         self.mouse_mode = False
-        self._rows, self._continues, self._single = [], [], []
         self._layout = (0, 0, {})  # (first text line, first prompt line, prompt zones)
-        self._row_state = None
-        self._hover_row = None
+        self._forget_rows(None)
 
     # --- output that keeps arriving ---
 
-    def visible_text(self, text):
-        if not self.hidden:
-            return text
-        cleaned = text
-        for item in self.hidden:
-            cleaned = cleaned.replace(item, "")
-        if cleaned == text:
-            return text
-        return cleaned if cleaned.strip() else None
-
-    def paint(self, text):
-        if not self.colorize:
-            return text
-        if self.show_hidden and self.hidden:
-            parts = re.split("(" + "|".join(re.escape(h) for h in self.hidden) + ")", text)
-            return "".join(style.gray(p) if p in self.hidden else self.colorize(p) for p in parts)
-        return self.colorize(text)
-
     def tick(self, now):
         changed = False
-        if self.source is not None and not self.finished:
-            while True:
-                try:
-                    item = self.source.get_nowait()
-                except queue.Empty:
-                    break
+        if not self.finished:
+            for item in take(self.source, LINES_PER_FRAME):
+                changed = True
                 if item is None:
                     self.finished = True
-                    changed = True
                     break
                 text, complete = item
                 line = LogLine(sanitize(text))
@@ -299,7 +286,8 @@ class ConsoleScreen(Screen):
                 else:
                     self.lines.append(line)
                 self.open_line = not complete
-                changed = True
+            if len(self.lines) > MAX_LINES:   # a program that never stops writing: the oldest lines go
+                self._drop_lines(MAX_LINES // 5)
             if self.finished and self.close_when_done:
                 self.finish(False)
                 return True, None
@@ -310,46 +298,51 @@ class ConsoleScreen(Screen):
 
     # --- drawing ---
 
-    def _text_rows(self, columns):
-        rows, continues, single = [], [], []
-        for line in self.lines:
-            text = line.text if self.show_hidden else self.visible_text(line.text)
-            if text is None:
-                continue
-            painted = self.paint(text)
+    def _forget_rows(self, columns):
+        self._rows, self._continues, self._single = [], [], []
+        self._columns, self._done = columns, (0, 0)   # (lines already converted, rows they gave)
+        self.selection.clear()   # other rows: an old selection would point at other text
+
+    def _drop_lines(self, count):
+        """Takes out the first lines, and the rows they gave."""
+        del self.lines[:count]
+        starts = (row for row, continues in enumerate(self._continues) if not continues)
+        rows = next(islice(starts, count, None), len(self._rows))
+        for kept in (self._rows, self._continues, self._single):
+            del kept[:rows]
+        self._done = max(0, self._done[0] - count), max(0, self._done[1] - rows)
+        self.selection.clear()
+
+    def _update_rows(self, columns):
+        """Turns the lines into rows of the window. Each line is converted once; only the last one, while it is
+        still being written, is done again."""
+        if columns != self._columns or len(self.lines) < self._done[0]:
+            self._forget_rows(columns)
+        first, rows = self._done
+        for kept in (self._rows, self._continues, self._single):
+            del kept[rows:]
+        for line in self.lines[first:]:
+            self._done = first, len(self._rows)
+            first += 1
+            text = self.colorize(line.text) if self.colorize else line.text
             if line.one_row:
-                rows.append(painted)
-                continues.append(False)
-                single.append(True)
+                parts = [text]
             else:
-                parts = (split_rows_by_words if line.words else split_rows)(painted, columns)
-                rows += parts
-                continues += [False] + [True] * (len(parts) - 1)
-                single += [False] * len(parts)
-        return rows, continues, single
+                parts = (split_rows_by_words if line.words else split_rows)(text, columns)
+            self._rows += parts
+            self._continues += [False] + [True] * (len(parts) - 1)
+            self._single += [line.one_row] * len(parts)
+        if not self.open_line:
+            self._done = first, len(self._rows)
 
     def render(self, columns, rows):
         usable = max(10, columns - 1)
         header = [r for h in self.header for r in split_rows(h, usable)][:max(0, rows - 2)]
-        text_rows, self._continues, self._single = self._text_rows(usable)
-        state = (usable, self.show_hidden)
-        if state != self._row_state:  # other rows: an old selection would point at other text
-            self._row_state = state
-            self.selection.clear()
-        self._rows = text_rows
+        self._update_rows(usable)
         prompt_rows, prompt_zones, prompt_cursor = self.prompt.rows(self, usable)
         if self.notice and not isinstance(self.prompt, ButtonsPrompt):
             prompt_rows = prompt_rows + [self.notice]
-        lines = list(header)
-        for index, row in enumerate(text_rows):
-            span = self.selection.range_in_row(index, width(row))
-            if span:
-                row = highlight_range(row, span[0], span[1], style.SELECTION if style.enabled() else style.INVERSE)
-            if self._is_one_row(index):
-                step = None if (self.selection.dragging or self.selection.active()) else \
-                    self.marquee.step_for(("row", index))
-                row, _ = fit(row, usable, step)
-            lines.append(row)
+        lines = header + self._rows
         if self.prompt.pinned:
             lines += [""] * max(0, rows - len(lines) - len(prompt_rows))
         first_prompt = len(lines)
@@ -357,8 +350,21 @@ class ConsoleScreen(Screen):
         lines += prompt_rows
         self._layout = (len(header), first_prompt, prompt_zones)
         cursor = (first_prompt + prompt_cursor[0], prompt_cursor[1]) if prompt_cursor else None
-        stick = not self.start_at_top
-        return Frame(lines, zones, cursor=cursor, header=len(header), footer=len(prompt_rows), stick_to_end=stick)
+        return Frame(lines, zones, cursor=cursor, header=len(header), footer=len(prompt_rows),
+                     stick_to_end=not self.start_at_top, decorate=self._decorate)
+
+    def _decorate(self, line, text):
+        """A text row in view: with its selection, and cut (or sliding) if it takes a single row."""
+        index = line - self._layout[0]
+        if not 0 <= index < len(self._rows):
+            return text
+        span = self.selection.range_in_row(index, width(text))
+        if span:
+            text = highlight_range(text, *span, style.SELECTION if style.enabled() else style.INVERSE)
+        if self._single[index]:
+            selecting = self.selection.dragging or self.selection.active()
+            text, _ = fit(text, self._columns, None if selecting else self.marquee.step_for(("row", index)))
+        return text
 
     def _is_one_row(self, index):
         return 0 <= index < len(self._single) and self._single[index]
@@ -439,3 +445,19 @@ class ConsoleScreen(Screen):
             return (0, 0)
         row = (line - header) if line is not None else len(self._rows) - 1
         return max(0, min(len(self._rows) - 1, row)), max(0, x)
+
+
+class WaitScreen(ConsoleScreen):
+    """While something with nothing to show is going on: what it is, a mark that turns, and a way out."""
+    MARKS = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+
+    def __init__(self, lines, text, is_done):
+        super().__init__(lines, ChoicePrompt("", [t("common.cancel")]))
+        self.text, self.is_done = text, is_done
+
+    def tick(self, now):
+        self.prompt.question = f"{style.cyan(self.MARKS[int(now * 10) % len(self.MARKS)])} {self.text}"
+        if self.is_done():
+            self.finish()
+            return True, None
+        return False, now + 0.1

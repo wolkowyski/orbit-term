@@ -11,7 +11,7 @@ from menu.core import project as P
 from menu.core import validators as V
 from menu.git.repo import ensure_gitignore
 from menu.i18n import t
-from menu.ui import style
+from menu.ui import programs, style
 from menu.ui.dialogs import Button
 from menu.ui.menu_screen import item
 
@@ -55,8 +55,7 @@ def run_shown(command, base):
     """Runs a command showing what it writes. Returns True if it ended well."""
     header = [style.gray("$ " + " ".join(str(x) for x in command)), ""]
     try:
-        process = subprocess.Popen(command, cwd=base, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   stdin=subprocess.DEVNULL)
+        process = programs.start(command, base)
     except OSError as error:
         ui.say(style.red(t("venv.could_not_run", error=error)))
         return False
@@ -64,8 +63,7 @@ def run_shown(command, base):
         closed = ui.watch_process(process, header=header, close_when_done=True)
         process.wait()
     except KeyboardInterrupt:
-        from menu.ui.session import stop_process
-        stop_process(process)
+        programs.stop(process)
         ui.say(style.red(t("venv.could_not_run", error=t("venv.interrupted"))))
         return False
     return not closed and process.returncode == 0

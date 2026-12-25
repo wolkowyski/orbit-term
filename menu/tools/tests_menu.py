@@ -2,7 +2,6 @@
 the results in plain words. The tests run as a separate program, so the menu's screen, mouse and colors are
 exactly as they were when they finish."""
 import json
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -12,7 +11,7 @@ from menu.i18n import t
 from menu.system import open_at_line
 from menu.tools import live_tests
 from menu.tools import test_report as R
-from menu.ui import style
+from menu.ui import programs, style
 from menu.ui.menu_screen import item
 
 RUNNER = C.MENU_ROOT / "tools" / "tests" / "run_tests.py"
@@ -33,8 +32,7 @@ def run_tests(arguments, title):
             command = [sys.executable, str(RUNNER), *arguments, "--events", "--json", str(report_path),
                        "--no-color"]
             try:
-                process = subprocess.Popen(command, cwd=C.MENU_ROOT, stdin=subprocess.DEVNULL,
-                                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                process = programs.start(command, C.MENU_ROOT)
             except OSError as error:
                 ui.say(style.red(t("tools.could_not_start", error=error)))
                 ui.pause()
@@ -43,8 +41,7 @@ def run_tests(arguments, title):
                 (action, value), _ = live_tests.watch(process, title, open_failure=_open_failure)
                 process.wait()
             except KeyboardInterrupt:
-                from menu.ui.session import stop_process
-                stop_process(process)
+                programs.stop(process)
                 action, value = "back", True
             if action == "back" and value:
                 ui.say(style.yellow(t("tools.stopped")))

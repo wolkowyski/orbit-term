@@ -125,10 +125,11 @@ class MenuScreen(Screen):
     # --- keyboard ---
 
     def _move(self, step):
+        """One option up or down goes around the ends; a page stops at them."""
         keys = self.selectable_keys()
         if keys:
-            current = self.focused()
-            self._focus_key = keys[(keys.index(current) + step) % len(keys)]
+            target = keys.index(self.focused()) + step
+            self._focus_key = keys[target % len(keys) if abs(step) == 1 else max(0, min(len(keys) - 1, target))]
 
     def choose(self, key):
         self.finish(key)

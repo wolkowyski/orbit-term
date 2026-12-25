@@ -5,17 +5,15 @@ again. Used by Herramientas (Orbit's own tests) and by «Iniciar tests» (a proj
 The test program writes one «@orbit {json}» line per event: «plan» (the groups and how many tests each has),
 «result» (one test) and «done». Everything else it writes is kept as its normal output."""
 import json
-import queue
-import threading
 import time
 from dataclasses import dataclass, field
 
 from menu import ui
 from menu.i18n import t
-from menu.ui import buttons, style
+from menu.ui import buttons, programs, style
+from menu.ui.console import LINES_PER_FRAME, take
 from menu.ui.screen import Frame, Screen
-from menu.ui.session import read_output, stop_process
-from menu.ui.text import cut, width
+from menu.ui.text import cut, sanitize, width
 
 PREFIX = "@orbit "
 NAME_ROOM = 24       # widest group name shown
@@ -49,12 +47,13 @@ class LiveRun:
         self.finished = False
 
     def feed(self, line):
+        """Takes one line of the program. What it says ends up on the screen, so it is made safe first."""
         start = line.find(PREFIX)
         if start < 0:
-            self.output.append(line)
+            self.output.append(sanitize(line))
             return
         if start:  # something written without a line break before the event (progress dots)
-            self.output.append(line[:start])
+            self.output.append(sanitize(line[:start]))
             line = line[start:]
         try:
             event = json.loads(line[len(PREFIX):])
@@ -80,6 +79,10 @@ class LiveRun:
 
     def done(self):
         return sum(g.done() for g in self.groups.values())
+
+    def cut_short(self):
+        """The program ended without saying «done» and with tests still to run: it crashed or was closed."""
+        return self.finished and self.seconds is None and self.done() < self.total()
 
     def elapsed(self):
         return self.seconds if self.seconds is not None else time.monotonic() - self.started
@@ -137,11 +140,7 @@ class LiveTestsScreen(Screen):
 
     def tick(self, now):
         changed = False
-        while True:
-            try:
-                item = self.source.get_nowait()
-            except queue.Empty:
-                break
+        for item in take(self.source, LINES_PER_FRAME):
             changed = True
             if item is None:
                 self.run.finished = True
@@ -156,7 +155,9 @@ class LiveTestsScreen(Screen):
     def failure_labels(self):
         if not self.run.failures:
             return []
-        names = [("open", t("live.open_in_editor"))] if self.can_open else []
+        names = []
+        if self.can_open and self.run.failures[min(self.shown, len(self.run.failures) - 1)].get("file"):
+            names.append(("open", t("live.open_in_editor")))
         return names + [("rerun", t("live.rerun_this"))]
 
     def nav_labels(self):
@@ -270,10 +271,12 @@ class LiveTestsScreen(Screen):
             lines.append(" " + style.red(cut(f"✘ {group.name if group else ''} · {failure.get('description', '')}",
                                              usable - 14)) + count)
             if failure.get("reason"):
-                lines.append("   " + style.yellow(cut(failure["reason"], usable - 4)))
+                lines.append("   " + style.yellow(cut(sanitize(failure["reason"]), usable - 4)))
             if where:
                 lines.append("   " + style.gray(where))
-        elif run.finished:
+        if run.cut_short():
+            lines.append(" " + style.red(t("live.cut_short", done=run.done(), total=run.total())))
+        elif run.finished and not run.failures:
             total = run.total()
             if total == 0:
                 lines.append(" " + style.yellow(t("live.none_ran")))
@@ -288,8 +291,7 @@ class LiveTestsScreen(Screen):
 
 def watch(process, title, open_failure=None):
     """Shows a running test program live. Returns the screen's result and the run (with its output)."""
-    source = queue.Queue()
-    threading.Thread(target=read_output, args=(process, source), daemon=True).start()
+    source = programs.read_output(process)
     screen = LiveTestsScreen(title, source, can_open=open_failure is not None)
     if open_failure is not None:
         screen.open_failure = open_failure
@@ -299,8 +301,9 @@ def watch(process, title, open_failure=None):
     try:
         result = session.run(screen)
     finally:
-        if screen.stopped and process.poll() is None:
-            stop_process(process)
+        source.closed = True
+        if screen.stopped:
+            programs.stop(process)
     return result, screen.run
 
 
@@ -319,6 +322,8 @@ def _plain(source, screen, title):
                 mark = "✘" if group.failed() else "✔"
                 ui.say(f"  {mark} {group.name}  {group.done() - group.failed()}/{group.count}")
     screen.run.finished = True
+    if screen.run.cut_short():
+        ui.say(style.red("  " + t("live.cut_short", done=screen.run.done(), total=screen.run.total())))
     for failure in screen.run.failures:
         ui.say(style.red(f"  ✘ {failure.get('description', '')}: {failure.get('reason', '')}"))
     return ("back", False), screen.run
