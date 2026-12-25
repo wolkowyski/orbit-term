@@ -24,15 +24,14 @@ def show_history():
         return
     from orbit.git import history_screen
 
-    selected = 0
+    place = 0, history_screen.BATCH
     while True:
-        commits = history_screen.load()
-        screen = history_screen.HistoryScreen(commits, repo.current_branch(), selected)
+        screen = history_screen.HistoryScreen(repo.current_branch(), *place)
         result = ui.current().run(screen)
         if result is None:
             return
         action, commit = result
-        selected = screen.selected
+        place = screen.selected, screen.limit
         ui.clear()
         if action == "show":
             show_commit(commit)
