@@ -1,0 +1,13 @@
+{
+  "title": "Apartado",
+  "put_aside": "Apartar los cambios de ahora",
+  "nothing": "no hay cambios",
+  "name": "Con qué nombre",
+  "about": "El proyecto queda como en el último commit, y estos cambios se guardan aparte para seguir después.",
+  "done": "Cambios apartados.",
+  "bring_back": "Traerlos de vuelta",
+  "brought_back": "Tus cambios están de vuelta.",
+  "does_not_fit": "No encajan con cómo está el proyecto ahora, así que los dejé apartados. Prueba en la rama donde los hiciste.",
+  "delete": "Borrarlos",
+  "delete_sure": "«{name}» se borra para siempre."
+}

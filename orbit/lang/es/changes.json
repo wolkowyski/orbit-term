@@ -1,0 +1,10 @@
+{
+  "commit": "Hacer commit ({n})",
+  "discard": "Deshacer ({n})",
+  "empty": "El archivo está vacío.",
+  "files": "{n} {n:archivo|archivos}",
+  "help_bar": "[Espacio] marcar  [A] todos  [C] commit  [D] deshacer  [E] editar  [Shift+↑↓] recorrer  [Esc] volver",
+  "mark_all": "Marcar todos",
+  "not_text": "No es un archivo de texto.",
+  "only_mode": "Cambiaron sus permisos, no lo que dice."
+}

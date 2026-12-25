@@ -1,0 +1,17 @@
+{
+  "install": "Instalar lo que pide el proyecto",
+  "outdated": "Buscar versiones nuevas",
+  "list": "Ver lo instalado",
+  "add": "Agregar un paquete",
+  "remove": "Quitar un paquete",
+  "update_all": "Actualizar todo",
+  "update_these": "Actualizar {n:el marcado|los marcados} ({n})",
+  "which": "¿Cuáles? Puedes escribir varios, separados por espacios.",
+  "which_hint": "También con su versión, como la escribe cada herramienta.",
+  "names": "Nombre del paquete",
+  "bad_names": "Escribe nombres de paquetes, sin opciones.",
+  "looking": "Buscando versiones nuevas…",
+  "all_new": "Todo está en su última versión.",
+  "failed": "La herramienta no pudo responder:",
+  "none": "No encontré paquetes que se puedan manejar desde aquí."
+}

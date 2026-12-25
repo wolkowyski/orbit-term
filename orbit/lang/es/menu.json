@@ -1,0 +1,11 @@
+{
+  "matches": "{n} {n:resultado|resultados}. Enter elige el marcado.",
+  "no_matches": "Ninguna opción tiene «{query}». Esc borra la búsqueda.",
+  "help_bar": "[↑↓] moverse  [Enter] elegir  [Esc] volver  [F1] ayuda",
+  "type_here": "escribe para buscar, o un número",
+  "type_number": "escribe un número",
+  "which_ones": "  ¿Cuáles? (números, o Enter para los marcados): ",
+  "nothing_marked": "No hay nada marcado.",
+  "more_below": "… y {n} más",
+  "help_bar_checklist": "[Espacio] marcar  [Ctrl+A] todos  [Enter] seguir  [Esc] cancelar"
+}

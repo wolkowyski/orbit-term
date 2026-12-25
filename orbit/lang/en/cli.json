@@ -1,0 +1,16 @@
+{
+  "about": "Every project you have, in one terminal screen.",
+  "project": "project to open: its name, how it starts or its folder",
+  "help": "show this help",
+  "version": "show the version",
+  "list": "list the projects with their state",
+  "add": "add a folder to the list (this one by default)",
+  "folder": "FOLDER",
+  "run": "run a task of the project (by default, the one that starts it)",
+  "task": "TASK",
+  "test": "run the project's tests",
+  "tasks": "list the project's tasks",
+  "not_found": "I have no project that is {name}.",
+  "not_found_hint": "«orbit --list» shows them and «orbit --add» adds this folder.",
+  "no_task": "I found nothing to run in {name}. «orbit --tasks» shows the tasks."
+}

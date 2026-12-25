@@ -1,0 +1,8 @@
+{
+  "add": "Write something down",
+  "field": "What is left to do",
+  "pending": "To do",
+  "done": "Done",
+  "clear_done": "Clear what is done",
+  "help_bar": "[↑↓] move  [Enter] mark  [Del] delete  [Esc] back"
+}

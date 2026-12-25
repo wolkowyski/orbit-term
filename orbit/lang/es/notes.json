@@ -1,0 +1,8 @@
+{
+  "add": "Anotar algo",
+  "field": "Qué falta hacer",
+  "pending": "Por hacer",
+  "done": "Hecho",
+  "clear_done": "Borrar lo hecho",
+  "help_bar": "[↑↓] moverse  [Enter] marcar  [Supr] borrar  [Esc] volver"
+}

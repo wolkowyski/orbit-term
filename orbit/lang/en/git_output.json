@@ -1,0 +1,18 @@
+{
+  "initialized": "Git repository created.",
+  "root_commit": "(first commit)",
+  "files_changed": "{n} {n:file|files} changed",
+  "insertions": "{n} insertion(s)(+)",
+  "deletions": "{n} deletion(s)(-)",
+  "create_mode": "new file: {n}",
+  "delete_mode": "deleted file: {n}",
+  "on_branch": "On branch {n}",
+  "no_commits_yet": "No commits yet",
+  "untracked": "New files (Git doesn't know them yet):",
+  "only_untracked": "Nothing added to the commit; there are new files that aren't saved.",
+  "nothing_to_commit": "There are no changes to save.",
+  "switched_new": "Switched to the new branch '{n}'.",
+  "switched": "Switched to branch '{n}'.",
+  "deleted_branch": "Branch deleted: {n} (it was at",
+  "up_to_date": "Already up to date."
+}

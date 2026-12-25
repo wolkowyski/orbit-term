@@ -1,0 +1,70 @@
+"""Opening the project with other programs: the editor, the file explorer, a terminal or the browser."""
+
+import re
+import webbrowser
+from pathlib import Path
+
+from orbit import ui
+from orbit.core import project as P
+from orbit.git.runner import run
+from orbit.i18n import t
+from orbit.project import runner
+from orbit.system import edit, open_in_explorer
+from orbit.ui import style
+from orbit.ui.menu_screen import back, numbered
+
+
+def open_menu():
+    address, notes = web_address(), P.current.notes_file
+    options = [("open.editor", P.current.editor, open_editor), ("open.folder", str(P.folder()), open_folder)]
+    options.append(("open.terminal", "", open_terminal))
+    if address:
+        options.append(("open.web", address, open_web))
+    if notes:
+        options.append(("open.notes_file", notes, lambda: open_in_editor(P.folder() / notes)))
+    rows = [*numbered((t(name), extra) for name, extra, _ in options), back()]
+    choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_open"))])
+    ui.clear()
+    if choice != "0":
+        options[int(choice) - 1][2]()
+
+
+def open_in_editor(path, line=None):
+    """Opens a file or folder in the editor of the settings and says how it went."""
+    try:
+        edit(path, line, P.current.editor, P.folder())
+        ui.say(style.green(t("open.opened", name=Path(path).name)))
+    except OSError as error:
+        ui.say(style.red(t("open.failed", name=Path(path).name, error=error)))
+        ui.say(style.gray(t("open.no_editor_hint")))
+
+
+def open_editor():
+    open_in_editor(P.folder())
+
+
+def open_folder():
+    open_in_explorer(P.folder())
+
+
+def open_terminal():
+    if not runner.open_terminal(P.folder()):
+        ui.say(style.red(t("run.no_terminal")))
+
+
+def web_address(remote=None):
+    """The page of the project's repository: git@github.com:ana/app.git -> https://github.com/ana/app."""
+    remote = run("remote", "get-url", "origin").out if remote is None else remote
+    found = re.match(
+        r"(?:https?://(?:[^@/]+@)?|ssh://(?:[^@/]+@)?|[\w.-]+@)([\w.-]+)(?::\d+)?[:/](.+?)(?:\.git)?/?$", remote
+    )
+    return f"https://{found.group(1)}/{found.group(2)}" if found else ""
+
+
+def open_web():
+    address = web_address()
+    if address:
+        webbrowser.open(address)
+        ui.say(style.green(t("open.opened", name=address)))
+    else:
+        ui.say(style.yellow(t("sync.not_connected")))

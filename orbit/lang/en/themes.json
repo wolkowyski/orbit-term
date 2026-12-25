@@ -1,0 +1,22 @@
+{
+  "clasico": "Classic",
+  "clasico_about": "the usual colors, on your terminal's own background",
+  "nocturno": "Night",
+  "nocturno_about": "dark midnight blue, easy on the eyes",
+  "claro": "Light",
+  "claro_about": "light background, like paper",
+  "contraste": "High contrast",
+  "contraste_about": "black, white and strong colors, easier to read",
+  "brasa": "Ember",
+  "brasa_about": "warm dark, with oranges",
+  "bosque": "Forest",
+  "bosque_about": "greens and wood, low contrast",
+  "oceano": "Ocean",
+  "oceano_about": "deep blue with turquoise",
+  "ambar": "Amber",
+  "ambar_about": "like a phosphor monitor from the eighties",
+  "sakura": "Sakura",
+  "sakura_about": "light, with pinks",
+  "grafito": "Graphite",
+  "grafito_about": "almost without color, to focus"
+}

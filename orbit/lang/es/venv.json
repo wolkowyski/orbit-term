@@ -1,0 +1,21 @@
+{
+  "create_failed": "No se pudo crear el entorno (revisa los mensajes de arriba).",
+  "package_failed": "El entorno se creó, pero no se pudo instalar {package}. Instálalo a mano más tarde.",
+  "requirements_failed": "El entorno se creó, pero no se pudieron instalar los requisitos de requirements.txt.",
+  "created": "Entorno listo en {folder}.",
+  "folder_field": "Nombre de la carpeta",
+  "which_python": "¿Con qué Python?",
+  "gitignore_added": "Agregué al .gitignore: {names}",
+  "missing": "{folder}  (no existe todavía)",
+  "create_new": "Crear un entorno nuevo",
+  "create": "Crear",
+  "which": "¿Con qué entorno?",
+  "folder_question": "¿Cómo se llama su carpeta, dentro del proyecto?",
+  "packages_question": "¿Instalo algún paquete?",
+  "packages_hint": "Lo de requirements.txt se instala solo. Vacío: nada más.",
+  "packages_field": "Por ejemplo: pytest ruff PySide6",
+  "menu_intro": "Orbit usa solo el que encuentra en .venv, venv o env. Aquí puedes sumar otros.",
+  "change_folder": "Cambiar la carpeta",
+  "take_out": "Quitar de la lista",
+  "new_folder_question": "Carpeta, dentro del proyecto o completa: "
+}

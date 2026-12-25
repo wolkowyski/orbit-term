@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orbit-term"
+description = "Every project you have, in one terminal screen: start, test, Git and more, in any language."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Braian Leonel Wolkowyski" }]
+requires-python = ">=3.11"
+dynamic = ["version"]
+dependencies = []
+keywords = ["terminal", "tui", "git", "developer-tools", "project-manager"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Natural Language :: Spanish",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development",
+]
+
+[project.urls]
+Homepage = "https://github.com/wolkowyski/orbit-term"
+Issues = "https://github.com/wolkowyski/orbit-term/issues"
+
+[project.scripts]
+orbit = "orbit.cli:main"
+
+[tool.setuptools]
+packages = ["orbit", "orbit.core", "orbit.git", "orbit.project", "orbit.project.pytest_live", "orbit.term", "orbit.ui"]
+
+[tool.setuptools.dynamic]
+version = { attr = "orbit.__version__" }
+
+[tool.setuptools.package-data]
+orbit = ["lang/*/*.json", "themes/*.json", "assets/*.json"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "C4", "RET", "PIE", "I"]
+ignore = [
+    "E701", # the five color functions of style.py read better in one line each
+    "SIM105", # «try / except / pass» with its reason beside it says more than suppress()
+    "SIM108",
+]
+per-file-ignores = { "tests/*" = ["E501"] }   # outputs of other programs, copied as they are

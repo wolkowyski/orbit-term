@@ -1,25 +1,60 @@
-name: Pruebas
+name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  pruebas:
+  tests:
     name: ${{ matrix.os }} · Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.10", "3.13"]
+        python: ["3.11", "3.14"]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - name: Correr las pruebas
-        run: python tools/tests/run_tests.py
-        env:
-          PYTHONUTF8: "1"
+      - run: python tests/run.py
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # A fixed version: with the latest one, a new rule would turn main red without touching anything.
+      - run: pip install ruff==0.17.8
+      - run: ruff check .
+      - run: ruff format --check .
+
+  package:
+    name: Install and open
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pipx install .
+      - name: It works away from its folder
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir demo && echo '{"scripts": {"dev": "node -v"}}' > demo/package.json
+          orbit --version
+          orbit --add demo
+          orbit --list | grep Node.js
+          orbit demo --run

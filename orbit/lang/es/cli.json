@@ -1,0 +1,16 @@
+{
+  "about": "Todos tus proyectos, en una sola pantalla de la terminal.",
+  "project": "proyecto que se abre: su nombre, el comienzo de su nombre o su carpeta",
+  "help": "muestra esta ayuda",
+  "version": "muestra la versión",
+  "list": "lista los proyectos con su estado",
+  "add": "agrega una carpeta a la lista (por defecto, esta)",
+  "folder": "CARPETA",
+  "run": "corre una tarea del proyecto (por defecto, la que lo inicia)",
+  "task": "TAREA",
+  "test": "corre los tests del proyecto",
+  "tasks": "lista las tareas del proyecto",
+  "not_found": "No tengo ningún proyecto que sea {name}.",
+  "not_found_hint": "«orbit --list» los muestra y «orbit --add» agrega esta carpeta.",
+  "no_task": "No encontré qué correr en {name}. «orbit --tasks» muestra las tareas."
+}

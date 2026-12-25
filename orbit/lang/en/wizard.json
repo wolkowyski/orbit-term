@@ -1,0 +1,19 @@
+{
+  "folder_question": "Which folder is the project in?",
+  "folder_field": "Project folder",
+  "save_failed": "Couldn't save the project: {error}",
+  "folder_missing": "I can't find the folder of «{name}»:",
+  "moved_question": "If you moved it, type or paste the new path.",
+  "remove_question": "Remove «{name}» from the list?",
+  "remove_note": "Only its entry in proyectos.json is deleted. Your files, your Git repository and your virtual environments aren't touched.",
+  "add": "Add",
+  "finds_out": "The rest I find out by myself: what it is made with, how it starts and how it is tested.",
+  "added": "«{name}» is on your list.",
+  "added_many": "I added {n} {n:project|projects}.",
+  "found": "It is made with {stacks} and I found {n} {n:task|tasks}.",
+  "scan": "Search",
+  "scan_question": "In which folder do you keep your projects?",
+  "scan_hint": "I look in the folders inside too. I change nothing.",
+  "nothing_found": "I found no new projects in {folder}.",
+  "add_these": "Add {n} {n:project|projects}"
+}

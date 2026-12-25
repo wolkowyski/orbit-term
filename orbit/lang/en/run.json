@@ -1,0 +1,13 @@
+{
+  "could_not_run": "Couldn't run it: {error}",
+  "stopped_from_menu": "Program stopped from the menu.",
+  "no_terminal": "I couldn't find a terminal to open the program in.",
+  "opened_separate": "Done: the program opened in its own window.",
+  "window_closed": "The program's window was closed.",
+  "no_tests": "I did not find how this project is tested.",
+  "no_tests_hint": "You can say it in Settings, in «Tests command».",
+  "nothing_to_start": "I did not find what to start in this project.",
+  "nothing_to_start_hint": "You can say it in Settings, in «Start command», or add one in Commands.",
+  "not_installed": "«{program}» is not installed on this computer.",
+  "not_installed_hint": "Install it and try again."
+}

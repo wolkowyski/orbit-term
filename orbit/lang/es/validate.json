@@ -1,0 +1,23 @@
+{
+  "name_empty": "Escribe un nombre para el proyecto.",
+  "name_symbols": "No puede llevar \\ / : * ? \" < > | (va en el nombre de los archivos). Escribe otro.",
+  "name_taken": "Ya tienes un proyecto con ese nombre. Escribe otro.",
+  "not_empty": "No puede quedar vacío. Escribe otro.",
+  "simple_symbols": "No puede llevar * ? \" < > |. Escribe otro.",
+  "folder_or_dash": "Escribe o pega la ruta de una carpeta, o - para dejarla sin definir.",
+  "folder_missing_or_dash": "Esa carpeta no existe. Revisa la ruta (o escribe - para dejarla sin definir).",
+  "folder_empty": "Escribe o pega la ruta de una carpeta.",
+  "folder_missing": "Esa carpeta no existe. Revisa la ruta.",
+  "project_folder_empty": "Escribe o pega la ruta de la carpeta del proyecto.",
+  "folder_taken": "Esa carpeta ya es la del proyecto «{name}».",
+  "tests_inside": "La carpeta «tests» debe estar dentro del proyecto.",
+  "tests_not_root": "Escribe una carpeta dentro del proyecto (por ejemplo tools/tests), no el proyecto entero.",
+  "file_inside": "El archivo debe estar dentro del proyecto. Escribe otra ruta (o - para dejarlo sin definir).",
+  "file_not_folder": "Tiene que ser un archivo, no una carpeta.",
+  "identifier": "Tiene que ser un nombre de variable de Python, como APP_VERSION.",
+  "env_name_empty": "Escribe un nombre para la carpeta del entorno.",
+  "env_name_symbols": "El nombre no puede llevar \\ / : * ? \" < > |. Escribe otro.",
+  "env_name_taken": "Ya hay un entorno con ese nombre. Escribe otro.",
+  "version_format": "Formato no válido. Usa algo como 0.2.1-dev o 1.0.0 (o Enter para volver al menú).",
+  "version_other": "{problem} Escribe otra o Enter para volver al menú."
+}

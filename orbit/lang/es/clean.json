@@ -1,0 +1,10 @@
+{
+  "done": "Listo: liberaste {size}.",
+  "failed": "No pude borrar {name}: {error}",
+  "go": "Borrar lo marcado ({n})",
+  "intro": "Lo que tus herramientas pueden volver a hacer. Tu código no aparece en esta lista.",
+  "nothing": "No hay nada para limpiar.",
+  "alone": "se rehace solo",
+  "install": "vuelve al instalar",
+  "build": "vuelve al compilar"
+}

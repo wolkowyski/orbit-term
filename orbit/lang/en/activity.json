@@ -1,0 +1,9 @@
+{
+  "best": "your busiest day: {day}, with {n}",
+  "days": "{n} {n:day|days} with commits",
+  "help_bar": "[←→] week  [↑↓] day  [Home] today  [Esc] back",
+  "months": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec",
+  "nothing": "You made no commits that day.",
+  "reading": "reading {n} {n:project|projects}…",
+  "streak": "{n} {n:day|days} in a row"
+}

@@ -1,1 +1,0 @@
-"""Orbit: a manager for Python and PySide projects in the terminal."""

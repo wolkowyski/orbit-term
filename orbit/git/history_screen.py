@@ -1,0 +1,178 @@
+"""The history as a picture: a timeline ribbon on top (days, the current branch as a line of dots, tags and a mark
+under the chosen commit), and under it the commits with their rails of colors, with what each one changed beside it."""
+
+import time
+from collections import Counter
+from dataclasses import dataclass
+
+from orbit.core import project as P
+from orbit.git import graph
+from orbit.git.repo import EVERY_BRANCH, commits_outside
+from orbit.git.runner import run
+from orbit.i18n import t
+from orbit.ui import style
+from orbit.ui.split import SplitScreen
+from orbit.ui.text import cut, width
+
+LIMIT = 200  # commits read
+
+
+@dataclass
+class Commit:
+    full: str
+    short: str
+    parents: list
+    when: float
+    author: str
+    refs: str
+    subject: str
+    on_head: bool = True
+    unpushed: bool = False
+
+    def tags(self):
+        return [r.strip()[5:] for r in self.refs.split(",") if r.strip().startswith("tag: ")]
+
+    def branches(self):
+        names = [r.strip().replace("HEAD -> ", "") for r in self.refs.split(",") if r.strip()]
+        return [n for n in names if n and n != "HEAD" and not n.startswith("tag: ")]
+
+
+def load(limit=LIMIT):
+    """The newest commits of every branch, in an order that draws well."""
+    fields = "%H%x1f%h%x1f%P%x1f%ct%x1f%an%x1f%D%x1f%s"
+    out = run("log", *EVERY_BRANCH, f"-{limit}", f"--format={fields}").lines
+    outside = commits_outside()
+    unpushed = set(run("rev-list", "@{u}..HEAD").words)  # nothing if the branch is not on GitHub
+    commits = []
+    for line in out:
+        parts = line.split("\x1f", 6)
+        if len(parts) != 7:
+            continue
+        full, short, parents, stamp, author, refs, subject = parts
+        commits.append(
+            Commit(
+                full,
+                short,
+                parents.split(),
+                float(stamp) if stamp.isdigit() else 0.0,
+                author,
+                refs,
+                subject,
+                full not in outside,
+                full in unpushed,
+            )
+        )
+    return in_drawing_order(commits)
+
+
+def in_drawing_order(commits):
+    """Children always before their parents, and each line of work kept together: what `git log --topo-order` does,
+    but Git walks the whole history for it and here only the commits that will be drawn."""
+    by_hash = {c.full: c for c in commits}
+    children = Counter(p for c in commits for p in c.parents if p in by_hash)
+    ready = [c for c in reversed(commits) if not children[c.full]]
+    ordered = []
+    while ready:
+        commit = ready.pop()
+        ordered.append(commit)
+        for parent in commit.parents:
+            if parent in by_hash:
+                children[parent] -= 1
+                if not children[parent]:
+                    ready.append(by_hash[parent])
+    return ordered
+
+
+def files_of(commit):
+    """[(added, removed, path)] of what the commit changed (compared with its first parent)."""
+    if commit.parents:
+        out = run("diff", "--numstat", "--no-renames", commit.parents[0], commit.full).lines
+    else:
+        out = run("show", "--numstat", "--format=", "--root", commit.full).lines
+    files = []
+    for line in out:
+        parts = line.split("\t", 2)
+        if len(parts) == 3:
+            files.append((parts[0], parts[1], parts[2]))
+    return files
+
+
+def _rails(cells):
+    return "".join(
+        style.color(graph.LANE_COLORS[lane % len(graph.LANE_COLORS)], char) if char.strip() else char
+        for char, lane in cells
+    )
+
+
+def _cells(row):
+    return "".join(style.color(color, char) if color else char for char, color in row)
+
+
+class HistoryScreen(SplitScreen):
+    """Returns ("show" or "revert", hash) or None (Esc)."""
+
+    keys = {"enter": "show", "v": "revert", "right": "show"}
+    list_part = 0.62
+
+    def __init__(self, commits, branch, selected=0):
+        super().__init__(selected)
+        self.commits, self.branch = {c.full: c for c in commits}, branch
+        self.graph = graph.build([(c.full, c.parents) for c in commits])
+        self.rail_width = graph.width_of(self.graph)
+        self.crumbs, self.right = (P.current.name, t("history.title")), style.green(branch)
+        self.help_bar = t("history.keys")
+
+    def options(self):
+        return [("show", t("history.see_changes")), ("revert", t("history.go_back_here"))]
+
+    def head_lines(self, room):
+        points = [graph.Point(c.when, c.on_head, tuple(c.tags())) for c in self.commits.values()]
+        ribbon = graph.ribbon(
+            points,
+            room,
+            self.selected,
+            now=time.time(),
+            day_names=t("history.weekdays").split(),
+            today_name=t("history.today"),
+        )
+        return [*map(_cells, ribbon), style.rule(room)]
+
+    def rows(self, room):
+        lines = []
+        for row in self.graph:
+            if row.above:
+                lines.append((_rails(row.above), None))
+            rails = _rails(row.cells) + " " * max(0, self.rail_width - len(row.cells))
+            lines.append(
+                (
+                    f"{rails} {self._commit_line(self.commits[row.commit], max(10, room - self.rail_width - 1))}",
+                    row.commit,
+                )
+            )
+            if row.below:
+                lines.append((_rails(row.below), None))
+        return lines
+
+    def _commit_line(self, commit, room):
+        labels = "".join(style.yellow(f" ◆ {tag}") for tag in commit.tags())
+        labels += "".join(
+            style.cyan(f" ({b})") if b == self.branch else style.gray(f" ({b})") for b in commit.branches()
+        )
+        if commit.unpushed:
+            labels += style.cyan(" " + t("history.unpushed"))
+        subject = commit.subject if commit.on_head else style.gray(commit.subject)
+        return cut(f"{style.yellow(commit.short)} {subject}{labels}", room)
+
+    def detail(self, key, room):
+        commit = self.commits[key]
+        when = time.strftime("%d/%m/%Y %H:%M", time.localtime(commit.when)) if commit.when else ""
+        lines = [style.bold(commit.subject), style.gray(f"{commit.author} · {when}"), ""]
+        body = run("log", "-1", "--format=%b", key).out
+        lines += [*body.split("\n"), ""] if body else []
+        for added, removed, path in files_of(commit):
+            mark = style.green("+") if removed == "0" else style.red("-") if added == "0" else style.yellow("~")
+            counts = (style.green(f" +{added}") if added not in ("0", "-") else "") + (
+                style.red(f" -{removed}") if removed not in ("0", "-") else ""
+            )
+            lines.append(cut(f"{mark} {path}", max(8, room - width(counts))) + counts)
+        return lines if lines[-1] else [*lines, style.gray(t("history.no_files"))]

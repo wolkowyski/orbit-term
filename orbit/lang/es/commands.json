@@ -1,0 +1,15 @@
+{
+  "yours": "Tus comandos",
+  "add": "Agregar un comando",
+  "edit": "Cambiar o borrar uno de los tuyos",
+  "change": "Cambiarlo",
+  "delete": "Borrarlo",
+  "none": "No encontré ninguno en los archivos del proyecto",
+  "not_installed": "falta instalar {program}",
+  "question": "¿Qué comando quieres tener a mano?",
+  "question_hint": "Se corre en la carpeta del proyecto, como en una terminal.",
+  "field": "Comando",
+  "name_question": "¿Con qué nombre?",
+  "name_hint": "Si se llama «dev» o «test», también sirve para Iniciar o para los tests.",
+  "name_field": "Nombre"
+}
