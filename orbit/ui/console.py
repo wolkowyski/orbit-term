@@ -120,11 +120,9 @@ class ChoicePrompt(Prompt):
         rows.append("")
         lit = self.lit(screen)
         step = screen.marquee.step_for(("box", lit)) if lit >= 0 else None
-        rows.append(buttons.row(self.labels, lit, columns, step))
-        zones = {
-            ("box", i): (len(rows) - 1, start, end)
-            for i, (start, end, _) in enumerate(buttons.layout(self.labels, columns))
-        }
+        boxes, places = buttons.draw(self.labels, lit, columns, step)
+        zones = {("box", i): (len(rows) + row, start, end) for i, (row, start, end) in enumerate(places)}
+        rows += boxes
         if self.message:
             rows.append(self.message)
         return rows, zones, None
@@ -237,11 +235,10 @@ class ButtonsPrompt(Prompt):
     def rows(self, screen, columns):
         labels = self.labels_function()
         step = screen.marquee.step_for(("box", self.hover)) if self.hover >= 0 else None
-        line = buttons.row(labels, self.hover, columns, step)
-        if screen.notice and width(line) + 3 + width(screen.notice) <= columns:
-            line += "   " + screen.notice
-        zones = {("box", i): (0, start, end) for i, (start, end, _) in enumerate(buttons.layout(labels, columns))}
-        return [line], zones, None
+        lines, places = buttons.draw(labels, self.hover, columns, step)
+        if screen.notice and width(lines[-1]) + 3 + width(screen.notice) <= columns:
+            lines[-1] += "   " + screen.notice
+        return lines, {("box", i): place for i, place in enumerate(places)}, None
 
     def mouse(self, screen, mouse, target, row, column):
         index = target[1] if isinstance(target, tuple) and target[0] == "box" else -1

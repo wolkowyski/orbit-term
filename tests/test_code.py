@@ -27,7 +27,7 @@ from support import (
 )
 
 from orbit.core import project as P
-from orbit.core import test_results
+from orbit.core import python, test_results
 from orbit.project import activity, clean, code, commands, files_screen, packages, runner, venvs
 from orbit.stacks import START, Task
 
@@ -195,6 +195,12 @@ class CommandsTests(GitTestCase):
             self.act(runner.start_program, visit)
         self.assertEqual(pages, [b"<h1>hola</h1>"])
 
+    def test_a_page_never_uses_a_port_that_is_taken(self):
+        page = Task("index.html", ["python", "-m", "http.server", "8000", "--bind", "127.0.0.1"], START, source="Web")
+        with socket.create_server(("127.0.0.1", 0)) as taken:
+            command, _, _ = runner.prepare(page)
+            self.assertNotIn(command[3], ("8000", str(taken.getsockname()[1])))
+
     def test_the_browser_waits_for_a_server_that_takes_long(self):
         with socket.create_server(("127.0.0.1", 0)) as free:
             port = free.getsockname()[1]
@@ -270,6 +276,35 @@ class PythonEnvironmentTests(GitTestCase):
         )
         self.assertIn(".venv", (self.repo.path / ".gitignore").read_text())
         self.assertIn("Entorno listo", said)
+
+
+class DownloadedProgramTests(unittest.TestCase):
+    """The program of Releases carries a Python that only Orbit can use (tools/standalone/check.py uses the real
+    one)."""
+
+    def find(self, **programs):
+        with (
+            mock.patch.object(python, "STANDALONE", True),
+            mock.patch("shutil.which", lambda name, path=None: programs.get(name)),
+        ):
+            return python.of_the_computer()
+
+    def test_the_projects_use_the_python_of_the_computer(self):
+        other = "py" if os.name == "nt" else "python3"
+        store = r"C:\Users\ana\AppData\Local\Microsoft\WindowsApps\python.exe"
+        self.assertEqual(self.find(python="/usr/bin/python", **{other: "/other"}), ["/usr/bin/python"])
+        self.assertEqual(self.find(python=store, **{other: "/other"}), ["/other"])
+        self.assertEqual(self.find(python=store), [store])
+        self.assertIsNone(self.find())
+
+    def test_other_programs_get_the_libraries_of_the_system(self):
+        with mock.patch.object(python, "STANDALONE", True):
+            with mock.patch.dict(os.environ, {"LD_LIBRARY_PATH": "/orbit", "LD_LIBRARY_PATH_ORIG": "/mine"}):
+                python.release_libraries()
+                self.assertEqual(os.environ["LD_LIBRARY_PATH"], "/mine")
+            with mock.patch.dict(os.environ, {"LD_LIBRARY_PATH": "/orbit"}):
+                python.release_libraries()
+                self.assertNotIn("LD_LIBRARY_PATH", os.environ)
 
 
 class PackagesTests(GitTestCase):

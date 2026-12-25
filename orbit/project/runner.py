@@ -12,7 +12,7 @@ from pathlib import Path
 from orbit import constants as C
 from orbit import stacks, ui
 from orbit.core import project as P
-from orbit.core import test_results
+from orbit.core import python, test_results
 from orbit.i18n import t
 from orbit.project import live_tests, venvs
 from orbit.project.live_run import LiveRun
@@ -92,9 +92,11 @@ def resolve(command, folder, variables):
     if program.startswith(("./", ".\\")):
         found = str(folder / program[2:])
         return [found, *arguments] if Path(found).is_file() else None
-    found = shutil.which(program, path=variables.get("PATH"))
-    if program == "python" and (found is None or "WindowsApps" in found):
-        found = sys.executable  # Windows has a «python» that only opens the Store
+    path = variables.get("PATH")
+    if program == "python":
+        start = python.of_the_computer(path)
+        return [*start, *arguments] if start else None
+    found = shutil.which(program, path=path)
     return [found, *arguments] if found else None
 
 
@@ -110,6 +112,9 @@ def prepare(task, tests=False):
     variables = environment_for(found, tests)
     if isinstance(task.command, str):
         return task.command, folder, variables
+    if task.source == "Web":  # a page needs no Python in the computer: Orbit's own serves it, in a free port
+        port = _free_port()
+        return [*python.own(), *(port if part == "8000" else part for part in task.command[1:])], folder, variables
     command = resolve(task.command, folder, variables)
     if command is None:
         ui.say(style.red(t("run.not_installed", program=task.command[0])))
@@ -125,7 +130,7 @@ def run_task(task):
         return None
     command, folder, variables = ready
     if task.source == "Web":
-        command = _serve(command)
+        _open_page(command)
     if P.current.separate_terminal and task.kind == START:
         return _in_its_own_terminal(task, command, folder, variables)
     try:
@@ -136,17 +141,21 @@ def run_task(task):
     return _watch(process, task)
 
 
-def _serve(command):
-    """A page without anything to start it: a small server in a free port, and the browser on it."""
+def _free_port():
     import socket
-    import threading
 
     with socket.create_server(("127.0.0.1", 0)) as probe:
-        port = str(probe.getsockname()[1])
+        return str(probe.getsockname()[1])
+
+
+def _open_page(command):
+    """The browser on the small server of a page without anything to start it."""
+    import threading
+
+    port = command[command.index("http.server") + 1]
     address = f"http://127.0.0.1:{port}/"
     threading.Thread(target=_open_when_it_answers, args=(int(port), address), daemon=True).start()
     ui.say(style.cyan(address))
-    return [port if part == "8000" else part for part in command]
 
 
 def _open_when_it_answers(port, address):

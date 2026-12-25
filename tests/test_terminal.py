@@ -13,6 +13,13 @@ from orbit.term.posix import ENTER, LEAVE, InputParser, PosixTerminal
 from orbit.term.windows import KeyTranslator, MouseTranslator, translate_key, wheel_direction
 
 
+class SizeTests(unittest.TestCase):
+    def test_a_terminal_that_does_not_know_its_size_gets_the_usual_one(self):
+        nothing = os.terminal_size((0, 0))
+        with mock.patch("os.get_terminal_size", return_value=nothing), mock.patch.dict(os.environ, clear=True):
+            self.assertEqual(PosixTerminal.size(mock.Mock()), (80, 24))
+
+
 class WindowsTranslationTests(unittest.TestCase):
     def test_special_keys_and_modifiers(self):
         self.assertEqual(translate_key(0x26, "\x00", 0), Key("up"))

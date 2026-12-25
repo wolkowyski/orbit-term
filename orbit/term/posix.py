@@ -218,9 +218,10 @@ class PosixTerminal(Terminal):
     def size(self):
         try:
             size = os.get_terminal_size(self.output.fileno())
-            return size.columns, size.lines
         except (OSError, ValueError, AttributeError):
-            return tuple(shutil.get_terminal_size((80, 24)))
+            size = os.terminal_size((0, 0))
+        # A terminal without a window, like the one of a container or a serial port, can say 0 columns.
+        return tuple(size) if all(size) else tuple(shutil.get_terminal_size((80, 24)))
 
     def write(self, data):
         self.output.write(data)

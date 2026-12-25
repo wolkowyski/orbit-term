@@ -330,9 +330,10 @@ class HomeScreen(Screen):
             else -1
         )
         labels = [t(f"list.{key}") for key in BUTTONS]
-        for i, (start, end, _) in enumerate(buttons.layout(labels, wide)):
-            zones[("button", i)] = (len(lines), left + start, left + end)
-        lines += [margin + buttons.row(labels, lit, wide), ""]
+        boxes, places = buttons.draw(labels, lit, wide)
+        for i, (row, start, end) in enumerate(places):
+            zones[("button", i)] = (len(lines) + row, left + start, left + end)
+        lines += [*(margin + line for line in boxes), ""]
         drawn, column = self.field.render(max(4, wide - len(PROMPT)), boxed=False)
         cursor = (len(lines), left + len(PROMPT) + column)
         hint = "" if self.field.text else style.gray(t("menu.type_here"))

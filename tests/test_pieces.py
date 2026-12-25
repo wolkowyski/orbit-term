@@ -135,16 +135,22 @@ class ButtonRowTests(unittest.TestCase):
 
     def test_each_box_is_where_the_layout_says(self):
         labels = ["Sí", "No"]
-        row = buttons.row(labels, 1, 80)
-        self.assertEqual(row, "  Sí    [ No ]")
-        start, end, _ = buttons.layout(labels, 80)[1]
-        self.assertEqual(row[start:end], "[ No ]")
+        lines, places = buttons.draw(labels, 1, 80)
+        self.assertEqual(lines, ["  Sí    [ No ]"])
+        row, start, end = places[1]
+        self.assertEqual(lines[row][start:end], "[ No ]")
 
-    def test_long_labels_get_shorter(self):
+    def test_the_ones_that_do_not_fit_go_to_the_next_row(self):
         labels = ["Copiar la ruta de la carpeta", "Abrir la carpeta", "Salir"]
-        row = buttons.row(labels, -1, 40)
-        self.assertLessEqual(text.width(row), 39)
-        self.assertIn("…", row)
+        lines, places = buttons.draw(labels, 2, 40)
+        self.assertEqual(lines, ["  Copiar la ruta de la carpeta  ", "  Abrir la carpeta    [ Salir ]"])
+        row, start, end = places[2]
+        self.assertEqual(lines[row][start:end], "[ Salir ]")
+
+    def test_one_longer_than_the_screen_gets_shorter(self):
+        lines, _ = buttons.draw(["Copiar la ruta de la carpeta", "Salir"], -1, 20)
+        self.assertEqual(text.width(lines[0]), 20)
+        self.assertIn("…", lines[0])
 
 
 class PainterTests(unittest.TestCase):
