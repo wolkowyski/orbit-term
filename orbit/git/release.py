@@ -69,6 +69,32 @@ def publish():
     if tag and not groups:
         ui.say(t("release.nothing_new", tag=tag))
         return
+    number = _choose_number(current, groups, tag)
+    if not number:
+        return
+    ui.clear()
+    name = ("v" if not tag or tag.startswith("v") else "") + number.removeprefix("v")
+    full_name = f"refs/tags/{name}"
+    if run("rev-parse", "--verify", "--quiet", full_name).ok or not run("check-ref-format", full_name).ok:
+        ui.say(style.red(t("git.tag_exists", version=name)))
+        return
+    changelog = P.folder() / "CHANGELOG.md"
+    text = notes(number, groups)
+    choice = _confirm(name, number, place, changelog, text)
+    if choice == "no":
+        ui.say(t("common.cancelled"))
+        return
+    error = _save(name, number, place, changelog, text)
+    if error is not None:
+        ui.say(style.red(t("release.failed", error=error)))
+        return
+    ui.say(style.green("✔ " + t("release.done", version=name)))
+    if choice == "upload":
+        sync.upload(asked=True)
+
+
+def _choose_number(current, groups, tag):
+    """The number of the new version, or None."""
     options = version.next_versions(current)
     rows = [item(str(n), number, t(f"release.{kind}")) for n, (kind, number) in enumerate(options, 1)]
     rows += [item("+", t("release.another")), back(t("common.cancel"))]
@@ -80,59 +106,46 @@ def publish():
     ]
     choice = ui.menu(rows, header=header, focus=str(suggested(current, groups) + 1))
     if choice == "0":
-        return
-    number = options[int(choice) - 1][1] if choice != "+" else ui.ask_text(t("release.another"), "1.0.0")
-    if not number:
-        return
-    ui.clear()
-    name = ("v" if not tag or tag.startswith("v") else "") + number.removeprefix("v")
-    if (
-        run("rev-parse", "--verify", "--quiet", f"refs/tags/{name}").ok
-        or not run("check-ref-format", f"refs/tags/{name}").ok
-    ):
-        ui.say(style.red(t("git.tag_exists", version=name)))
-        return
-    changelog = P.folder() / "CHANGELOG.md"
+        return None
+    return options[int(choice) - 1][1] if choice != "+" else ui.ask_text(t("release.another"), "1.0.0")
+
+
+def _confirm(name, number, place, changelog, text):
+    """Shows what is going to be done and the notes. Returns "upload", "here" or "no"."""
     steps = [t("release.step_file", file=place[0].relative_to(P.folder()).as_posix(), version=number)] if place else []
     steps += [t("release.step_changelog")] if changelog.is_file() else []
     steps += [t("release.step_tag", tag=name)]
-    connected = bool(sync.remote_url())
-    buttons = [Button(t("release.go_upload"), "upload")] if connected else []
-    text = notes(number, groups)
-    key, _ = ui.dialog(
+    buttons = [Button(t("release.go_upload"), "upload")] if sync.remote_url() else []
+    choice, _ = ui.dialog(
         t("release.title", version=name),
         [*(f"   · {step}" for step in steps), "", *("   " + line for line in text.split("\n")[2:])],
         [*buttons, Button(t("release.go"), "here"), Button(t("common.cancel"), "no")],
         esc="no",
     )
-    if key == "no":
-        ui.say(t("common.cancelled"))
-        return
+    return choice
+
+
+def _save(name, number, place, changelog, text):
+    """Writes the version and its notes, and makes the commit and the tag. Returns None or, with the files as they
+    were, the message of what failed ("" if it gave none)."""
+    error = None
     try:
         if place:
             version.write(place, number.removeprefix("v"))
         if changelog.is_file():
             _add_to(changelog, text)
-    except (OSError, UnicodeDecodeError) as error:
-        with repo.keep_excluded():
-            run("reset", "--hard", "HEAD")
-        ui.say(style.red(t("release.failed", error=error)))
-        return
-    if repo.has_changes():
+    except (OSError, UnicodeDecodeError) as problem:
+        error = problem
+    if error is None and repo.has_changes():
         run("add", *repo.pathspec())
         saved = run("commit", "-m", t("release.commit", version=name))
-        if not saved.ok:
-            with repo.keep_excluded():
-                run("reset", "--hard", "HEAD")
-            ui.say(style.red(t("release.failed", error=saved.error)))
-            return
+        error = None if saved.ok else saved.error
+    if error is not None:
+        with repo.keep_excluded():
+            run("reset", "--hard", "HEAD")
+        return error
     tagged = run("tag", "-a", "--cleanup=whitespace", name, "-m", name, "-m", text)
-    if not tagged.ok:
-        ui.say(style.red(t("release.failed", error=tagged.error)))
-        return
-    ui.say(style.green("✔ " + t("release.done", version=name)))
-    if key == "upload":
-        sync.upload(asked=True)
+    return None if tagged.ok else tagged.error
 
 
 def _add_to(path, text):

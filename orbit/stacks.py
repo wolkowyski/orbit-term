@@ -328,9 +328,7 @@ def _wrapper(names, name, fallback):
 # --------------------------------------------------------------------------- one function per tool
 
 
-def _python(folder, names):
-    project = read_toml(folder / "pyproject.toml") if "pyproject.toml" in names else {}
-    tool = project.get("tool", {})
+def _python_starts(folder, names):
     if "manage.py" in names:
         yield Task("runserver", ["python", "manage.py", "runserver"], START)
     for name in ("main.py", "app.py", "run.py", "server.py", "__main__.py"):
@@ -340,6 +338,12 @@ def _python(folder, names):
         package = entry.parent.name
         if package not in NOT_OURS:
             yield Task(f"-m {package}", ["python", "-m", package], START)
+
+
+def _python(folder, names):
+    project = read_toml(folder / "pyproject.toml") if "pyproject.toml" in names else {}
+    tool = project.get("tool", {})
+    yield from _python_starts(folder, names)
     for name in (project.get("project") or {}).get("scripts") or {}:
         yield Task(name, [name], START)
     for table in (tool.get("poe", {}).get("tasks"), tool.get("pdm", {}).get("scripts")):
