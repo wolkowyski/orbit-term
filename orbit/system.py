@@ -4,7 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import PurePath
 
 from orbit import ui
 from orbit.i18n import t
@@ -42,7 +42,7 @@ def find_editor(wanted):
     """The editor of the settings or, if it is not installed, the one of the system (VISUAL, EDITOR). None if there
     is none."""
     for name in (wanted, os.environ.get("VISUAL"), os.environ.get("EDITOR")):
-        found = name and (shutil.which(name) or (name if Path(name).is_file() else None))
+        found = name and (shutil.which(name) or (name if os.path.isfile(name) else None))
         if found:
             return found
     return None
@@ -55,7 +55,7 @@ def edit(path, line=None, editor=None, folder=None):
     if found is None:
         open_with_default_program(path)
         return
-    kind = Path(found).stem.lower()
+    kind = PurePath(found).stem.lower()
     if kind in LINE_EDITORS:
         start_quietly([found, "-g", f"{path}:{line}"] if line else [found, str(path)], folder)
     elif kind in TERMINAL_EDITORS:
