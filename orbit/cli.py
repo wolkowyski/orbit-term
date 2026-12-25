@@ -6,6 +6,7 @@ from pathlib import Path
 
 from orbit import __version__, i18n
 from orbit.constants import env
+from orbit.core import python
 
 
 def _parser(t):
@@ -24,6 +25,10 @@ def _parser(t):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    python.release_libraries()
+    if python.STANDALONE and argv[:1] == [python.FLAG]:
+        python.run(argv[1:])
+        return
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure") and not stream.isatty():  # through a pipe, Windows would use its old alphabet
             stream.reconfigure(encoding="utf-8", errors="replace")

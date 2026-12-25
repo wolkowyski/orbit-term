@@ -1,0 +1,76 @@
+# The program of the download buttons: it is built and used on each system with every change, and a tag publishes it.
+name: Download
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: windows, os: windows-latest }
+          # Ubuntu 22.04: with an older glibc the program works on more distributions.
+          - { system: linux, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install pyinstaller==6.22.3
+      - run: python tools/standalone/build.py
+      - name: Unpack it, as somebody would
+        run: python -c "import glob, shutil; shutil.unpack_archive(glob.glob('dist/orbit-*.*')[0], 'unpacked')"
+      - run: python tools/standalone/check.py unpacked/orbit-${{ matrix.system }}-x64/orbit
+      - name: It opens on a Debian that has no Python
+        if: matrix.system == 'linux'
+        run: |
+          mkdir -p page && echo hello > page/index.html
+          docker run --rm -v "$PWD:/work" -w /work debian:12-slim sh -c '
+            ! command -v python3
+            ln -s /work/unpacked/orbit-linux-x64/orbit /usr/local/bin/orbit
+            orbit --version && orbit --add page && orbit --list | grep Web'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.system }}
+          path: |
+            dist/orbit-*.zip
+            dist/orbit-*.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag is the version of the program
+        run: grep -q "__version__ = \"${TAG#v}\"" orbit/__init__.py
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - run: cd files && sha256sum orbit-* | tee SHA256SUMS.txt
+      # The notes are written in a draft of the release before the tag is uploaded.
+      - run: |
+          gh release view "$TAG" || gh release create "$TAG" --draft --title "Orbit ${TAG#v}" --generate-notes
+          gh release upload "$TAG" files/* --clobber
+          gh release edit "$TAG" --draft=false --latest

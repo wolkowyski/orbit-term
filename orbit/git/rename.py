@@ -2,7 +2,6 @@
 
 import shutil
 import subprocess
-import sys
 import tempfile
 from collections import Counter
 from datetime import datetime
@@ -11,6 +10,7 @@ from pathlib import Path
 from orbit import constants as C
 from orbit import ui
 from orbit.core import project as P
+from orbit.core import python
 from orbit.git import repo
 from orbit.git.pickers import choose_branch, choose_commit
 from orbit.git.runner import environment as runner_environment
@@ -19,33 +19,7 @@ from orbit.i18n import t
 from orbit.ui import style
 from orbit.ui.menu_screen import item
 
-# Helper scripts Git runs during the rebase. They get their data from environment variables.
-_SEQUENCE_SCRIPT = """import os, sys
-path = sys.argv[-1]
-target = os.environ["ORBIT_RENAME_HASH"]
-
-
-def matches(h):
-    return bool(h) and (target.startswith(h) or h.startswith(target))
-
-
-out = []
-with open(path, encoding="utf-8") as file:
-    lines = file.read().splitlines(keepends=True)
-for line in lines:
-    parts = line.split()
-    if len(parts) >= 2 and parts[0] == "pick" and matches(parts[1]):
-        line = line.replace("pick", "reword", 1)
-    elif len(parts) >= 3 and parts[0] == "merge" and parts[1] == "-C" and matches(parts[2]):
-        line = line.replace("-C", "-c", 1)
-    out.append(line)
-with open(path, "w", encoding="utf-8") as file:
-    file.write("".join(out))
-"""
-
-_MESSAGE_SCRIPT = """import os, shutil, sys
-shutil.copyfile(os.environ["ORBIT_RENAME_MSG"], sys.argv[-1])
-"""
+EDITOR = Path(__file__).resolve().parent / "rename_editor.py"
 
 
 def message_body(message):
@@ -226,17 +200,14 @@ def _rebase_rewording(target, base, message, with_merges):
     try:
         message_file = folder / "message.txt"
         message_file.write_text(message + "\n", encoding="utf-8")
-        sequence = folder / "sequence.py"
-        sequence.write_text(_SEQUENCE_SCRIPT, encoding="utf-8")
-        editor = folder / "editor.py"
-        editor.write_text(_MESSAGE_SCRIPT, encoding="utf-8")
-        python = Path(sys.executable).as_posix()
+        program, *flag = python.own()
+        editor = " ".join([f'"{Path(program).as_posix()}"', *flag, f'"{EDITOR.as_posix()}"'])
         environment = {
             **runner_environment(),
             "ORBIT_RENAME_HASH": target,
             "ORBIT_RENAME_MSG": message_file.as_posix(),
-            "GIT_SEQUENCE_EDITOR": f'"{python}" "{sequence.as_posix()}"',
-            "GIT_EDITOR": f'"{python}" "{editor.as_posix()}"',
+            "GIT_SEQUENCE_EDITOR": editor,
+            "GIT_EDITOR": editor,
         }
         # The user's own Git settings must not change what this rebase does: joining «fixup!» commits, moving other
         # branches, writing «p» instead of «pick» or dropping the lines of the message that start with #.

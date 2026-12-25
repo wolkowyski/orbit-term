@@ -10,6 +10,7 @@ from pathlib import Path
 from orbit import constants as C
 from orbit import stacks, ui
 from orbit.core import project as P
+from orbit.core import python as interpreter
 from orbit.core import validators as V
 from orbit.git.repo import ensure_gitignore
 from orbit.i18n import t
@@ -63,7 +64,9 @@ def for_task(task):
 
 def installed_pythons():
     """{version: command} of the Pythons of this computer, the newest first."""
-    found = {f"{sys.version_info.major}.{sys.version_info.minor}": [sys.executable]}
+    found = {}
+    if not interpreter.STANDALONE:
+        found[f"{sys.version_info.major}.{sys.version_info.minor}"] = [sys.executable]
     if os.name == "nt" and shutil.which("py"):
         listing = subprocess.run(["py", "-0"], capture_output=True, text=True, errors="replace").stdout
         for version in re.findall(r"-(?:V:)?(3\.\d+)(?:-64)?\s", listing + " "):
