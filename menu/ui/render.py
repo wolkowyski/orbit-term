@@ -2,7 +2,7 @@
 import re
 
 from menu.ui import style
-from menu.ui.text import clip, window, RESET
+from menu.ui.text import RESET, clip, sanitize, window
 
 HIDE_CURSOR, SHOW_CURSOR = "\033[?25l", "\033[?25h"
 _RESETS = re.compile(r"\033\[0*m")
@@ -14,13 +14,13 @@ def on_base(row, base):
 
 
 class Painter:
-    """Writes each frame in one go. Every row is placed at its own position and cut to the window width
-    (minus one free column), so a long or wide row can never push the others down. A frame equal to the last
-    one is not written again (moving the mouse over something that does not change draws nothing)."""
+    """Writes each frame in one go, and of each frame only the rows that changed. Every row is placed at its own
+    position, cut to the window width (minus one free column) and cleaned of any code that is not a color, so
+    whatever a file, a commit or a program says it can never move the cursor or push the other rows."""
 
     def __init__(self, terminal):
         self.terminal = terminal
-        self.last = None
+        self.last = None    # (window size, rows, cursor) of the last frame
 
     def invalidate(self):
         self.last = None
@@ -31,19 +31,23 @@ class Painter:
         columns, height = self.terminal.size()
         usable = max(1, columns - 1)
         base = style.base()
-        out = [HIDE_CURSOR]
+        same_window = self.last is not None and self.last[0] == (columns, height)
+        before = self.last[1] if same_window else [None] * height
+        drawn, out = [], []
         for index in range(height):
-            row = rows[index] if index < len(rows) else ""
+            row = sanitize(rows[index]) if index < len(rows) else ""
             if shift > 0:
                 row = " " * shift + row
             elif shift < 0:
                 row = window(row, -shift, usable)
             row = on_base(f"{clip(row.rstrip(' '), usable)}{RESET}", base)
-            out.append(f"\033[{index + 1};1H{row}\033[K")
+            drawn.append(row)
+            if row != before[index]:
+                out.append(f"\033[{index + 1};1H{row}\033[K")
+        if not out and same_window and cursor == self.last[2]:
+            return
         if cursor is not None and 0 <= cursor[0] < height:
             out.append(f"\033[{cursor[0] + 1};{min(cursor[1], usable) + 1}H{SHOW_CURSOR}")
-        frame = "".join(out)
-        if frame != self.last:
-            self.terminal.write(frame)
-            self.terminal.flush()
-            self.last = frame
+        self.terminal.write(HIDE_CURSOR + "".join(out))
+        self.terminal.flush()
+        self.last = (columns, height), drawn, cursor

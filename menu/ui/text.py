@@ -4,19 +4,21 @@ Everything here counts terminal columns, not characters: accents typed as a sepa
 emoji and East Asian characters take 2. Colors (SGR codes) take none and are always kept."""
 import re
 import unicodedata
+from functools import lru_cache
 
 SGR = re.compile(r"\033\[[0-9;]*m")
 RESET = "\033[0m"
 _TOKEN = re.compile(r"\033\[[0-9;]*m|.", re.S)
 _RESET_CODE = re.compile(r"\033\[0*m")
-# Every escape sequence that is not a color: cursor moves, screen clears, titles, hyperlinks...
+# Every escape sequence that is not a plain color: cursor moves, screen clears, titles, hyperlinks...
 _OTHER_ESCAPES = re.compile(
-    r"\033\[[0-9;?<=>!]*[ -/]*[@-ln-~]"      # CSI that is not SGR (final byte other than "m")
-    r"|\033\][^\007\033]*(?:\007|\033\\)?"   # OSC ... BEL / ST
-    r"|\033[PX^_][^\033]*(?:\033\\)?"        # DCS, SOS, PM, APC
-    r"|\033[@-Z\\-_]"                        # two-character escapes
-    r"|\033(?!\[)"                           # a lone ESC
+    r"\033(?!\[[0-9;]*m)(?:"
+    r"\[[0-?]*[ -/]*[@-~]?"                  # CSI, also one cut before its end
+    r"|\][^\007\033]*(?:\007|\033\\)?"       # OSC ... BEL / ST
+    r"|[PX^_][^\033]*(?:\033\\)?"            # DCS, SOS, PM, APC
+    r"|[@-Z\\-_])?"                          # two-character escapes, or a lone ESC
 )
+_UNSAFE = re.compile(r"[\x00-\x1a\x1c-\x1f\x7f-\x9f]|\033(?!\[[0-9;]*m)")
 TAB_SIZE = 4
 
 
@@ -24,15 +26,20 @@ def strip_ansi(text):
     return SGR.sub("", text)
 
 
+@lru_cache(maxsize=4096)
 def char_width(char):
     if unicodedata.combining(char) or unicodedata.category(char) in ("Mn", "Me", "Cf"):
         return 0
     return 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
 
 
+@lru_cache(maxsize=16384)
 def width(text):
-    """Columns that `text` takes on screen (colors take none)."""
-    return sum(char_width(c) for c in strip_ansi(text))
+    """Columns that `text` takes on screen (colors take none). Every screen measures the same few texts again and
+    again, so the answers are kept."""
+    if "\033" in text:
+        text = strip_ansi(text)
+    return len(text) if text.isascii() else sum(map(char_width, text))
 
 
 def sanitize(text):
@@ -41,6 +48,8 @@ def sanitize(text):
     A carriage return rewrites the line from its start (progress bars), so only what comes after the last one
     is kept. Tabs become spaces. Every other control character and every escape sequence that is not a color
     is removed: drawn as-is they would move the cursor or erase parts of the screen."""
+    if not _UNSAFE.search(text):
+        return text
     if "\r" in text:
         parts = [p for p in text.split("\r") if p]
         text = parts[-1] if parts else ""
@@ -110,10 +119,6 @@ def window(text, offset, columns):
 
 def pad(text, columns):
     return text + " " * max(0, columns - width(text))
-
-
-def center(text, columns):
-    return " " * max(0, (columns - width(text)) // 2) + text
 
 
 def split_rows(text, columns):
