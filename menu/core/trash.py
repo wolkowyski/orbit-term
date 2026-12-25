@@ -1,14 +1,13 @@
 """Orbit's trash: what «Deshacer cambios» and «Borrar los últimos commits» remove is kept here for a while, so it
 can come back. It lives in the data folder (papelera/), never inside a project. Each entry is a folder with a
 papelera.json that says what it holds; files keep their place inside the project under archivos/."""
-import json
 import re
 import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from menu.core import store
+from menu.core import files, store
 
 KEEP_DAYS = 14
 MANIFEST = "papelera.json"
@@ -51,16 +50,16 @@ def _new_folder(project_name, now):
 def _write(entry):
     data = {"proyecto": entry.project, "tipo": entry.kind, "cuando": entry.when, "archivos": entry.files,
             "rama": entry.branch, "ref": entry.ref, "commits": entry.commits}
-    (entry.folder / MANIFEST).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    files.write_json(entry.folder / MANIFEST, data)
 
 
 def _read(path):
+    data = files.read_json(path / MANIFEST)
     try:
-        data = json.loads((path / MANIFEST).read_text(encoding="utf-8"))
         return Entry(path, str(data["proyecto"]), str(data["tipo"]), float(data["cuando"]),
                      list(data.get("archivos") or []), str(data.get("rama") or ""), str(data.get("ref") or ""),
                      list(data.get("commits") or []))
-    except (OSError, ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError):
         return None
 
 
@@ -118,20 +117,31 @@ def entries(project_key=None, now=None):
 
 
 def expired(now=None):
-    """Entries older than KEEP_DAYS (and folders without a readable papelera.json)."""
+    """Entries older than KEEP_DAYS. A folder without a readable papelera.json counts from its own date: it may
+    be one that another window of Orbit is still writing, and what it keeps is somebody's work."""
     now = time.time() if now is None else now
     old = []
     if folder().is_dir():
         for path in folder().iterdir():
             if path.is_dir():
-                entry = _read(path)
-                if entry is None or entry.expires() <= now:
-                    old.append(entry or Entry(path, "", "", 0))
+                entry = _read(path) or Entry(path, "", "", path.stat().st_mtime)
+                if entry.expires() <= now:
+                    old.append(entry)
     return old
 
 
 def remove(entry):
-    shutil.rmtree(entry.folder, ignore_errors=True)
+    try:
+        files.remove_tree(entry.folder)
+    except OSError:
+        pass  # something has it open: it is tried again the next time Orbit opens
+
+
+def project_moved(old_key, new_key):
+    """The entries of a project whose folder moved are still its own."""
+    for entry in entries(old_key):
+        entry.project = new_key
+        _write(entry)
 
 
 def stored_path(entry, name):

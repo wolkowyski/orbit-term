@@ -142,7 +142,10 @@ def edit_list(field, label):
             return
         if choice == "+":
             def validate(value):
-                value = value.strip('"')
+                try:
+                    value = V.inside_project(value, P.folder())[1].as_posix()
+                except ValueError:
+                    raise ValueError(t("validate.file_inside")) from None
                 if value in current:
                     raise ValueError(t("settings.already_listed"))
                 return value

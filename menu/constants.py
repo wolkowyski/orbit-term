@@ -10,7 +10,6 @@ ENV_PREFIX, OLD_ENV_PREFIX = "ORBIT_", "PYKITO_"
 MENU_ROOT = Path(__file__).resolve().parent.parent   # the folder with main.py
 COMMIT_LIMIT = 30                 # how many commits the lists show
 BACKUP_BRANCH_PREFIX = "respaldo-"   # branches created when renaming old commits (kept for compatibility)
-# Loose copies left by old versions of this menu when it was a single menu.py: never part of a project.
 RECOMMENDED_PYTHON = "3.13"
 DEFAULT_TESTS_FOLDER = "tools/tests"
 DEFAULT_VERSION_FILE = "app/core/constants.py"

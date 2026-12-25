@@ -2,6 +2,7 @@
 never inside the menu or inside a project, so the menu can live anywhere and does not touch the projects' Git.
 
 The file format (and its Spanish keys) is the same as always, so existing files keep working."""
+import copy
 import json
 import os
 import re
@@ -10,6 +11,7 @@ import time
 from pathlib import Path
 
 from menu import constants as C
+from menu.core import files
 from menu.i18n import t
 
 
@@ -138,43 +140,85 @@ def make_backup(path):
         return None
 
 
+_last_seen = []     # the projects as this window last read or wrote them
+_last_stamp = None  # and the date of the file then
+
+
+def _stamp(path):
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+def _remember(projects):
+    global _last_seen, _last_stamp
+    _last_seen, _last_stamp = copy.deepcopy(projects), _stamp(config_path())
+
+
+def _read(path):
+    """The projects of the file. Raises OSError, or ValueError if it is damaged."""
+    data = json.loads(path.read_text(encoding="utf-8-sig"))   # Notepad and PowerShell add a mark at the start
+    items = data.get("proyectos") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        raise ValueError(t("projects.no_list"))
+    return [p for p in map(normalize_project, items) if p]
+
+
 def load():
     """Reads proyectos.json. Returns (projects, warning text or "")."""
     path = config_path()
+    projects, warning = [], ""
     try:
-        raw = path.read_text(encoding="utf-8")
+        projects = _read(path)
     except FileNotFoundError:
-        return [], ""
+        pass
     except OSError as error:
-        return [], t("projects.read_failed", path=path, error=error)
-    try:
-        data = json.loads(raw)
-        items = data["proyectos"] if isinstance(data, dict) else data
-        if not isinstance(items, list):
-            raise ValueError(t("projects.no_list"))
-    except (ValueError, KeyError) as error:
+        warning = t("projects.read_failed", path=path, error=error)
+    except ValueError as error:
         # The broken file is moved aside (to backups) instead of overwritten, so nothing is lost.
         try:
             backups_folder().mkdir(parents=True, exist_ok=True)
-            copy = backups_folder() / f"danado_{time.strftime('%Y-%m-%d_%H-%M-%S')}.json"
-            os.replace(path, copy)
-            return [], t("projects.damaged_moved", error=error, name=copy.name)
+            aside = backups_folder() / f"danado_{time.strftime('%Y-%m-%d_%H-%M-%S')}.json"
+            os.replace(path, aside)
+            warning = t("projects.damaged_moved", error=error, name=aside.name)
         except OSError:
-            return [], t("projects.damaged", error=error)
-    return [p for p in map(normalize_project, items) if p], ""
+            warning = t("projects.damaged", error=error)
+    _remember(projects)
+    return projects, warning
+
+
+def changed_outside():
+    """True if another window of Orbit (or an editor) wrote the file after this one read it."""
+    return _stamp(config_path()) not in (None, _last_stamp)
+
+
+def _join_other_window(projects):
+    """With two windows of Orbit open, saving in one must not undo what the other saved: projects this window did
+    not touch are taken as they are in the file, and the new ones are added."""
+    try:
+        there = {p["carpeta"]: p for p in _read(config_path())}
+    except (OSError, ValueError):
+        return
+    before = {p["carpeta"]: p for p in _last_seen}
+    kept = []
+    for project in projects:
+        key = project["carpeta"]
+        if project == before.get(key):
+            if key not in there:
+                continue   # removed in the other window
+            project.update(there[key])
+        kept.append(project)
+    here = {p["carpeta"] for p in projects}
+    projects[:] = kept + [p for key, p in there.items() if key not in before and key not in here]
 
 
 def save(projects):
-    """Writes proyectos.json in one go (to a temporary file that then replaces it, so it is never left half
-    written), keeping a copy of the previous one in backups."""
+    """Writes proyectos.json, keeping a copy of the previous one in backups."""
     path = config_path()
+    if changed_outside():
+        _join_other_window(projects)
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({"version": 1, "proyectos": projects}, ensure_ascii=False, indent=2)
-    temporary = path.with_name(path.name + ".tmp")
-    try:
-        temporary.write_text(text + "\n", encoding="utf-8")
-        make_backup(path)
-        os.replace(temporary, path)
-    finally:
-        if temporary.exists():
-            temporary.unlink()
+    make_backup(path)
+    files.write_json(path, {"version": 1, "proyectos": projects})
+    _remember(projects)

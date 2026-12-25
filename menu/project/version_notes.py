@@ -18,7 +18,7 @@ def read_version():
     if not project.version_file:
         return None
     try:
-        content = (P.folder() / project.version_file).read_text(encoding="utf-8")
+        content = (P.folder() / project.version_file).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
     match = re.search(rf'^{re.escape(project.version_variable)}\s*=\s*["\']([^"\']+)["\']', content, re.MULTILINE)

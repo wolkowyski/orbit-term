@@ -3,7 +3,7 @@ import copy
 from pathlib import Path
 
 from menu import constants as C
-from menu.core import store
+from menu.core import recents, store, test_results, trash
 
 projects = []      # the list as it is in proyectos.json (dictionaries)
 current = None     # the open Project, or None
@@ -46,6 +46,12 @@ class Project:
         except OSError:
             self.data[key] = previous
             raise
+        if field == "folder_text" and previous != value:
+            for kept in (recents, test_results, trash):   # what Orbit remembers of a project goes by its folder
+                try:
+                    kept.project_moved(previous, value)
+                except OSError:
+                    pass
 
 
 def activate(data):
@@ -64,6 +70,12 @@ def load():
     global projects
     projects, warning = store.load()
     return warning
+
+
+def reload_if_changed():
+    """Another window of Orbit may have added or changed projects."""
+    if store.changed_outside():
+        load()
 
 
 def save():

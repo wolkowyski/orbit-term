@@ -41,6 +41,10 @@ def add_project(first):
             if not cloned:
                 return "again"
             data["name"], data["folder"] = cloned
+            try:
+                V.project_name(data["name"])
+            except ValueError:
+                return "again"   # another project has that name: this one is asked for, with the folder kept
             return "cloned"
         data["name"] = name
         return "ok"
@@ -142,12 +146,9 @@ def relocate(project):
                             validate=lambda value: V.project_folder(value, except_for=project), esc="cancel")
     if key != "ok":
         return False
-    previous = project["carpeta"]
-    project["carpeta"] = str(folder)
     try:
-        P.save()
+        P.Project(project).set("folder_text", str(folder))
     except OSError as error:
-        project["carpeta"] = previous
         ui.say(style.red(t("wizard.save_failed_short", error=error)))
         ui.pause()
         return False

@@ -1,9 +1,8 @@
 """How the last run of each project's tests ended, for the project's panel. Kept in pruebas.json, next to
 proyectos.json, so it never touches the project nor fills the backups."""
-import json
 import time
 
-from menu.core import store
+from menu.core import files, store
 
 
 def _path():
@@ -11,11 +10,7 @@ def _path():
 
 
 def _read():
-    try:
-        data = json.loads(_path().read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return files.read_json(_path())
 
 
 def last(project_key):
@@ -44,7 +39,10 @@ def remember(project_key, passed, when=None):
     runs = (history(project_key) + [bool(passed)])[-HISTORY:]
     data[project_key] = {"ok": bool(passed), "cuando": when if when is not None else time.time(), "historial": runs}
     try:
-        _path().parent.mkdir(parents=True, exist_ok=True)
-        _path().write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        files.write_json(_path(), data)
     except OSError:
         pass  # the panel just shows nothing then
+
+
+def project_moved(old_key, new_key):
+    files.move_key(_path(), old_key, new_key)
