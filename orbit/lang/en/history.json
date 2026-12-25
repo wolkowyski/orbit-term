@@ -1,0 +1,11 @@
+{
+  "title": "History",
+  "weekdays": "mon tue wed thu fri sat sun",
+  "today": "today",
+  "unpushed": "↑ not uploaded",
+  "see_changes": "See the changes",
+  "go_back_here": "Go back here",
+  "no_files": "It changed no files.",
+  "keys": "[↑↓] commit  [Enter] see changes  [V] go back here  [Shift+↑↓] scroll  [Esc] back",
+  "not_this_branch": "That commit is not in this branch. To go back to it, first switch to its branch."
+}

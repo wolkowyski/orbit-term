@@ -1,0 +1,13 @@
+{
+  "could_not_run": "No se pudo ejecutar: {error}",
+  "stopped_from_menu": "Proceso terminado desde el menú.",
+  "no_terminal": "No encontré ninguna terminal para abrir el programa.",
+  "opened_separate": "Listo: el programa se abrió en su propia ventana.",
+  "window_closed": "La ventana del programa se cerró.",
+  "no_tests": "No encontré cómo se prueba este proyecto.",
+  "no_tests_hint": "Puedes decirlo en Ajustes, en «Comando de los tests».",
+  "nothing_to_start": "No encontré qué iniciar en este proyecto.",
+  "nothing_to_start_hint": "Puedes decirlo en Ajustes, en «Comando para iniciar», o agregar uno en Comandos.",
+  "not_installed": "«{program}» no está instalado en esta computadora.",
+  "not_installed_hint": "Instálalo y vuelve a intentarlo."
+}

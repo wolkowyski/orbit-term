@@ -1,0 +1,8 @@
+{
+  "type": "type part of the name to find any file",
+  "none": "The folder has no files.",
+  "gone": "That file is no longer there.",
+  "lines": "{n} {n:line|lines}",
+  "others": "others",
+  "help_bar": "[↑↓] move  [Enter] open  [←] up  [Shift+↑↓] scroll  [Ctrl+Y] copy the path  [Esc] back"
+}

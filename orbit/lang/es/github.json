@@ -1,0 +1,14 @@
+{
+  "pulls": "Pull requests abiertos",
+  "issues": "Issues abiertos",
+  "checks": "Chequeos automáticos (Actions)",
+  "new_pull": "Crear un pull request de esta rama",
+  "draft": "borrador",
+  "approved": "aprobado",
+  "changes_requested": "piden cambios",
+  "review_required": "espera revisión",
+  "failed": "GitHub no respondió lo esperado. ¿Iniciaste sesión con «gh auth login»?",
+  "nothing": "No hay nada pendiente.",
+  "opens": "Enter lo abre en el navegador.",
+  "pull_of": "el pull request de {branch}"
+}

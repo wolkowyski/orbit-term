@@ -1,0 +1,10 @@
+{
+  "editor": "En el editor",
+  "folder": "La carpeta",
+  "terminal": "Una terminal aquí",
+  "web": "Su página en internet",
+  "notes_file": "El archivo de notas",
+  "opened": "Abrí {name}.",
+  "failed": "No pude abrir {name}: {error}",
+  "no_editor_hint": "El editor se elige en Ajustes, y también vale el de la variable EDITOR."
+}

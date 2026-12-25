@@ -1,0 +1,16 @@
+{
+  "seconds": "{n} s",
+  "waiting": "Looking for the tests...",
+  "open_in_editor": "Open in the editor",
+  "rerun_this": "Run only this again",
+  "details": "See the details",
+  "failure_of": "failure {n} of {total} · ↑↓ others",
+  "none_ran": "No tests were found.",
+  "all_passed": "{n:The only test passed|All {n} tests passed}.",
+  "opened": "I opened {file} in the editor.",
+  "open_failed": "I could not open the file: {error}",
+  "cut_short": "The tests stopped before the end: {done} of {total} ran.",
+  "rerun_all": "Run all again",
+  "title": "Tests",
+  "single": "Running one test again"
+}

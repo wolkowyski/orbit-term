@@ -1,0 +1,21 @@
+{
+  "title": "Code",
+  "option_files": "Browse the files",
+  "option_search": "Search for a text",
+  "option_todo": "See the TODOs and FIXMEs",
+  "option_stats": "Statistics",
+  "option_clean": "Free up space",
+  "search_field": "Text to find",
+  "search_hint": "With a capital letter, capitals matter.",
+  "found": "{n} {n:result|results}. Enter opens the file at that line.",
+  "found_many": "The first {n} results. Enter opens the file at that line.",
+  "nothing": "I did not find «{text}».",
+  "no_marks": "There is no TODO or FIXME left in the code.",
+  "nothing_to_count": "There is no code to count yet.",
+  "stats_languages": "Lines per language · files",
+  "stats_authors": "Commits per person",
+  "stats_days": "Commits per day",
+  "stats_hours": "Commits per hour",
+  "stats_files": "What changes the most",
+  "stats_summary": "{lines} lines of code in {files} files · {commits} commits"
+}

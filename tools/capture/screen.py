@@ -112,6 +112,9 @@ class ColorScreen:
             i += 1
 
 
+import os
+
+FONT_FILE = os.environ.get("ORBIT_CAPTURE_FONT", "DejaVuSansMono.ttf")
 FONT = "Cascadia Mono, JetBrains Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"
 
 
@@ -187,8 +190,8 @@ def to_image(screen, title="", scale=1, background=None, chrome=True):
     width, height = screen.columns * cell_w + 2 * pad, screen.rows * cell_h + 2 * pad + bar
     image = Image.new("RGB", (width, height), bg)
     draw = ImageDraw.Draw(image)
-    font = ImageFont.truetype("DejaVuSansMono.ttf", int(16 * scale))
-    bold = ImageFont.truetype("DejaVuSansMono-Bold.ttf", int(16 * scale))
+    font = ImageFont.truetype(FONT_FILE, int(16 * scale))
+    bold = ImageFont.truetype(FONT_FILE, int(16 * scale))
     if chrome:
         draw.rectangle([0, 0, width, bar], fill=_mix(bg, "#000000", 0.25))
         for n, color in enumerate(("#FF5F57", "#FEBC2E", "#28C840")):

@@ -1,0 +1,9 @@
+{
+  "best": "el día con más: {day}, con {n}",
+  "days": "{n} {n:día|días} con commits",
+  "help_bar": "[←→] semana  [↑↓] día  [Inicio] hoy  [Esc] volver",
+  "months": "ene feb mar abr may jun jul ago sep oct nov dic",
+  "nothing": "Ese día no hiciste commits.",
+  "reading": "leyendo {n} {n:proyecto|proyectos}…",
+  "streak": "{n} {n:día seguido|días seguidos}"
+}

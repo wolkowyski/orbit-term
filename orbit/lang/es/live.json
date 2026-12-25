@@ -1,0 +1,16 @@
+{
+  "seconds": "{n} s",
+  "waiting": "Buscando los tests...",
+  "open_in_editor": "Abrir en el editor",
+  "rerun_this": "Repetir solo este",
+  "details": "Ver detalle",
+  "failure_of": "fallo {n} de {total} · ↑↓ otros",
+  "none_ran": "No se encontró ningún test.",
+  "all_passed": "{n:Pasó el único test|Pasaron los {n} tests}.",
+  "opened": "Abrí {file} en el editor.",
+  "open_failed": "No pude abrir el archivo: {error}",
+  "cut_short": "Los tests se cortaron antes de terminar: corrieron {done} de {total}.",
+  "rerun_all": "Repetir todos",
+  "title": "Tests",
+  "single": "Repitiendo un test"
+}

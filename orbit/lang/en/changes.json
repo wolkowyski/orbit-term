@@ -1,0 +1,10 @@
+{
+  "commit": "Commit ({n})",
+  "discard": "Undo ({n})",
+  "empty": "The file is empty.",
+  "files": "{n} {n:file|files}",
+  "help_bar": "[Space] mark  [A] all  [C] commit  [D] undo  [E] edit  [Shift+↑↓] scroll  [Esc] back",
+  "mark_all": "Mark all",
+  "not_text": "It is not a text file.",
+  "only_mode": "Its permissions changed, not what it says."
+}

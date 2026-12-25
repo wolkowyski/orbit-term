@@ -1,0 +1,10 @@
+{
+  "done": "Done: you freed {size}.",
+  "failed": "I could not delete {name}: {error}",
+  "go": "Delete what is marked ({n})",
+  "intro": "What your tools can make again. Your code is never on this list.",
+  "nothing": "There is nothing to clean.",
+  "alone": "comes back by itself",
+  "install": "comes back when installing",
+  "build": "comes back when building"
+}

@@ -1,0 +1,14 @@
+{
+  "pulls": "Open pull requests",
+  "issues": "Open issues",
+  "checks": "Automatic checks (Actions)",
+  "new_pull": "Create a pull request from this branch",
+  "draft": "draft",
+  "approved": "approved",
+  "changes_requested": "changes requested",
+  "review_required": "waiting for review",
+  "failed": "GitHub did not answer as expected. Did you sign in with «gh auth login»?",
+  "nothing": "There is nothing pending.",
+  "opens": "Enter opens it in the browser.",
+  "pull_of": "the pull request of {branch}"
+}

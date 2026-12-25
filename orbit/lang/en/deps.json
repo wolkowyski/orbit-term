@@ -1,0 +1,17 @@
+{
+  "install": "Install what the project asks for",
+  "outdated": "Look for new versions",
+  "list": "See what is installed",
+  "add": "Add a package",
+  "remove": "Remove a package",
+  "update_all": "Update everything",
+  "update_these": "Update what is marked ({n})",
+  "which": "Which ones? You can type several, separated by spaces.",
+  "which_hint": "Also with their version, the way each tool writes it.",
+  "names": "Name of the package",
+  "bad_names": "Type names of packages, without options.",
+  "looking": "Looking for new versions…",
+  "all_new": "Everything is in its latest version.",
+  "failed": "The tool could not answer:",
+  "none": "I found no packages that can be managed from here."
+}

@@ -1,0 +1,8 @@
+{
+  "type": "escribe parte del nombre para encontrar cualquier archivo",
+  "none": "La carpeta no tiene archivos.",
+  "gone": "Ese archivo ya no está.",
+  "lines": "{n} {n:línea|líneas}",
+  "others": "otros",
+  "help_bar": "[↑↓] moverse  [Enter] abrir  [←] subir  [Shift+↑↓] recorrer  [Ctrl+Y] copiar la ruta  [Esc] volver"
+}

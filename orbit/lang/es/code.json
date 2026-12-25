@@ -1,0 +1,21 @@
+{
+  "title": "Código",
+  "option_files": "Explorar los archivos",
+  "option_search": "Buscar un texto",
+  "option_todo": "Ver los TODO y FIXME",
+  "option_stats": "Estadísticas",
+  "option_clean": "Liberar espacio",
+  "search_field": "Texto a buscar",
+  "search_hint": "Con alguna mayúscula, distingue mayúsculas de minúsculas.",
+  "found": "{n} {n:resultado|resultados}. Enter abre el archivo en esa línea.",
+  "found_many": "Los primeros {n} resultados. Enter abre el archivo en esa línea.",
+  "nothing": "No encontré «{text}».",
+  "no_marks": "No quedó ningún TODO ni FIXME en el código.",
+  "nothing_to_count": "Todavía no hay código para contar.",
+  "stats_languages": "Líneas por lenguaje · archivos",
+  "stats_authors": "Commits por persona",
+  "stats_days": "Commits por día",
+  "stats_hours": "Commits por hora",
+  "stats_files": "Lo que más cambia",
+  "stats_summary": "{lines} líneas de código en {files} archivos · {commits} commits"
+}

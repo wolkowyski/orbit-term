@@ -1,0 +1,14 @@
+{
+  "title": "Help",
+  "keys": [
+    "[↑↓] move · [Enter] choose · [Esc] back, or clear what you typed",
+    "[1 2 3…] and [Enter]: choose by number",
+    "Typing a word: the list shows only what has it",
+    "[Ctrl+K] find anything: an action, a setting, a project",
+    "[Ctrl+F] on the list: mark a project as a favorite",
+    "[Shift+↑↓] scroll what is shown beside a list",
+    "Mouse: click to choose, wheel to go up and down",
+    "In a text: dragging selects, double click picks a word, [Ctrl+C] copies",
+    "When typing: [Ctrl+V] pastes and [Ctrl+A] selects everything"
+  ]
+}

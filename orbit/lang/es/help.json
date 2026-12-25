@@ -1,0 +1,14 @@
+{
+  "title": "Ayuda",
+  "keys": [
+    "[↑↓] moverse · [Enter] elegir · [Esc] volver o borrar lo escrito",
+    "[1 2 3…] y [Enter]: elegir por número",
+    "Escribir una palabra: la lista muestra solo lo que la tiene",
+    "[Ctrl+K] buscar cualquier cosa: una acción, un ajuste, un proyecto",
+    "[Ctrl+F] en la lista: marcar un proyecto como favorito",
+    "[Shift+↑↓] recorrer lo que se ve al lado de una lista",
+    "Ratón: clic para elegir, rueda para subir y bajar",
+    "En un texto: arrastrar selecciona, doble clic elige una palabra, [Ctrl+C] copia",
+    "Al escribir: [Ctrl+V] pega y [Ctrl+A] selecciona todo"
+  ]
+}

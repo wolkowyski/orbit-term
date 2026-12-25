@@ -14,11 +14,12 @@ sys.path[:0] = [str(ROOT / "tools" / "tests"), str(HERE)]
 
 import support  # noqa: E402  (temporary home, fake terminal)
 from screen import ColorScreen, replace_text, to_image, to_svg  # noqa: E402
-from menu import app, i18n  # noqa: E402
-from menu.core import preferences, store, test_results  # noqa: E402
-from menu.ui import style  # noqa: E402
-from menu.ui.render import Painter  # noqa: E402
-from menu.ui.screen import run  # noqa: E402
+
+from orbit import app, i18n  # noqa: E402
+from orbit.core import preferences, store, test_results  # noqa: E402
+from orbit.ui import style  # noqa: E402
+from orbit.ui.render import Painter  # noqa: E402
+from orbit.ui.screen import run  # noqa: E402
 
 COLUMNS, ROWS = 100, 34
 
@@ -104,7 +105,9 @@ def live_tests_screen():
     """The live tests of Herramientas, caught in the middle of a run with one failure."""
     import json
     import queue
-    from menu.tools import live_tests, test_report as R
+
+    from orbit.project import live_tests
+    from orbit.project import test_report as R
     counts = {"piezas": 24, "busqueda": 9, "raton": 18, "pantallas": 14, "git": 33, "navegacion": 12,
               "papelera": 9, "github": 11, "apariencia": 31}
     done = {"piezas": 24, "busqueda": 9, "raton": 18, "pantallas": 14, "git": 33, "navegacion": 7}
@@ -151,7 +154,7 @@ def pick(number):
 
 def splash_frames(fps=15, seconds=2.4, logo=None, columns=COLUMNS, rows=ROWS):
     """The opening animation, frame by frame, with a clock that moves only when we say."""
-    from menu.ui.splash import Splash
+    from orbit.ui.splash import Splash
     clock = [0.0]
     frames = []
     terminal = CaptureTerminal([], columns, rows)
@@ -162,7 +165,7 @@ def splash_frames(fps=15, seconds=2.4, logo=None, columns=COLUMNS, rows=ROWS):
         clock[0] += 1 / fps
         if clock[0] > seconds:
             splash.finish(True)
-        return None
+        return
     terminal.read = read
     run(splash, terminal, Painter(terminal), clock=lambda: clock[0])
     return frames
@@ -205,7 +208,8 @@ def tour(theme):
     """The README's animation: the opening, the list, a project with its board, the Git menu sliding in, the
     history and Ctrl+K. The frames of each slide are kept too."""
     import os
-    from support import key, ctrl, esc
+
+    from support import ctrl, esc, key
     frames = [(f, 66) for f in splash_frames(fps=15, seconds=2.2)]
     frames[-1] = (frames[-1][0], 900)
     os.environ.pop("ORBIT_NO_TRANSITIONS", None)

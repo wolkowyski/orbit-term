@@ -1,0 +1,21 @@
+{
+  "create_failed": "Couldn't create the environment (check the messages above).",
+  "package_failed": "The environment was created, but {package} couldn't be installed. Install it by hand later.",
+  "requirements_failed": "The environment was created, but the requirements in requirements.txt couldn't be installed.",
+  "created": "The environment is ready in {folder}.",
+  "folder_field": "Folder name",
+  "which_python": "With which Python?",
+  "gitignore_added": "I added to .gitignore: {names}",
+  "missing": "{folder}  (doesn't exist yet)",
+  "create_new": "Create a new environment",
+  "create": "Create",
+  "which": "With which environment?",
+  "folder_question": "What is its folder called, inside the project?",
+  "packages_question": "Shall I install any package?",
+  "packages_hint": "What is in requirements.txt is installed by itself. Empty: nothing else.",
+  "packages_field": "For example: pytest ruff PySide6",
+  "menu_intro": "Orbit uses by itself the one it finds in .venv, venv or env. Here you can add others.",
+  "change_folder": "Change the folder",
+  "take_out": "Take out of the list",
+  "new_folder_question": "Folder, inside the project or in full: "
+}

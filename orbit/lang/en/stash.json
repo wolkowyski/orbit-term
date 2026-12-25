@@ -1,0 +1,13 @@
+{
+  "title": "Put aside",
+  "put_aside": "Put the current changes aside",
+  "nothing": "there are no changes",
+  "name": "Under which name",
+  "about": "The project goes back to its last commit, and these changes are kept aside to go on later.",
+  "done": "Changes put aside.",
+  "bring_back": "Bring them back",
+  "brought_back": "Your changes are back.",
+  "does_not_fit": "They do not fit with how the project is now, so I left them aside. Try on the branch where you made them.",
+  "delete": "Delete them",
+  "delete_sure": "«{name}» is deleted forever."
+}

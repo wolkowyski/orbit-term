@@ -1,0 +1,19 @@
+{
+  "folder_question": "¿En qué carpeta está el proyecto?",
+  "folder_field": "Carpeta del proyecto",
+  "save_failed": "No se pudo guardar el proyecto: {error}",
+  "folder_missing": "No encuentro la carpeta de «{name}»:",
+  "moved_question": "Si la moviste, escribe o pega la ruta nueva.",
+  "remove_question": "¿Quitar «{name}» de la lista?",
+  "remove_note": "Solo se borra su referencia en proyectos.json. Tus archivos, tu repositorio de Git y tus entornos virtuales no se tocan.",
+  "add": "Agregar",
+  "finds_out": "Lo demás lo averiguo solo: con qué está hecho, cómo se inicia y cómo se prueba.",
+  "added": "«{name}» ya está en tu lista.",
+  "added_many": "Agregué {n} {n:proyecto|proyectos}.",
+  "found": "Está hecho con {stacks} y le encontré {n} {n:tarea|tareas}.",
+  "scan": "Buscar",
+  "scan_question": "¿En qué carpeta guardas tus proyectos?",
+  "scan_hint": "Miro también las carpetas de adentro. No cambio nada.",
+  "nothing_found": "No encontré proyectos nuevos en {folder}.",
+  "add_these": "Agregar {n} {n:proyecto|proyectos}"
+}
