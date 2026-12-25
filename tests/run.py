@@ -13,12 +13,17 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# What failed can have letters that the system's alphabet lacks. Said only to this process: the programs that the
+# tests start have to work with the alphabet they would get.
+UNITTEST = """import sys, unittest
+sys.stdout.reconfigure(encoding="utf-8"), sys.stderr.reconfigure(encoding="utf-8")
+unittest.main(module=None)"""
 
 
 def run(name):
     began = time.monotonic()
     done = subprocess.run(
-        [sys.executable, "-m", "unittest", name],
+        [sys.executable, "-c", UNITTEST, name],
         cwd=HERE,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
@@ -28,6 +33,7 @@ def run(name):
 
 
 def main(wanted):
+    sys.stdout.reconfigure(encoding="utf-8")
     names = [f"test_{name}" for name in wanted] or sorted(p.stem for p in HERE.glob("test_*.py"))
     began, failed = time.monotonic(), []
     with ThreadPoolExecutor(min(8, os.cpu_count() or 2)) as pool:
