@@ -6,7 +6,6 @@ import datetime
 
 from orbit.i18n import t
 from orbit.project.status import ACTIVITY_WEEKS, ago, first_day
-from orbit.stacks import START
 from orbit.ui import cards, style
 from orbit.ui.text import cut, pad, width
 
@@ -113,17 +112,8 @@ def facts(status, room):
     return cut("   ".join(parts), room)
 
 
-def start_command(status):
-    """The command that starts it, if Orbit found one."""
-    task = next((task for task in status.tasks if task.kind == START), None)
-    if task is None:
-        return ""
-    return task.command if isinstance(task.command, str) else " ".join(task.command)
-
-
 def how_it_starts(status):
-    command = start_command(status)
-    return style.gray(t("panel.starts_with") + " ") + command if command else ""
+    return style.gray(t("panel.starts_with") + " ") + status.start if status.start else ""
 
 
 class Board:
@@ -170,8 +160,8 @@ class Board:
             ]
         else:
             rows += [("panel.tests", _tests(status)), ("panel.git", style.gray(t("panel.no_git")))]
-        if command := start_command(status):
-            rows.append(("panel.starts_with", command))
+        if status.start:
+            rows.append(("panel.starts_with", status.start))
         names = max(width(t(name)) for name, _ in rows) + 2
         said = ((t(name), last_commit(status, room - names) if text is None else text) for name, text in rows)
         return [style.gray(pad(name[:1].upper() + name[1:], names)) + cut(text, room - names) for name, text in said]

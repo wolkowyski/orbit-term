@@ -410,8 +410,3 @@ def git_color_args():
 
 
 use_theme()
-
-
-def text_code():
-    """The theme's own letter color (its base), or the terminal's."""
-    return (BASE[2:-1].split(";48;")[0] if BASE else "") or "39"

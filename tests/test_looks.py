@@ -328,6 +328,12 @@ class BoardTests(TempDataMixin, UITestCase):
             self.assertIn(fact, text)
         self.assertTrue(all(width(line) <= 88 for line in lines))
 
+    def test_how_it_starts_is_what_the_settings_say_or_what_was_found(self):
+        self.repo.write("package.json", '{"scripts": {"dev": "vite"}}')
+        self.assertIn("Arranca con    npm run dev", "\n".join(self.drawn()))
+        self.project["inicio"] = "make run"
+        self.assertIn("Arranca con    make run", "\n".join(self.drawn()))
+
     def test_a_short_window_folds_the_board(self):
         self.assertEqual([len(self.drawn(size=size)) for size in range(4)], [9, 4, 2, 0])
 
