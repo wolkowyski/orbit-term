@@ -1,12 +1,12 @@
 {
-  "colors": {"green": "92", "yellow": "33", "red": "31", "cyan": "1;96", "gray": "90"},
+  "colors": {"green": "32", "yellow": "33", "red": "31", "cyan": "1;36", "gray": "39", "border": "39"},
   "bars": {
-    "highlight": {"fg": "30", "bg": "107"},
-    "box": {"bg": "100"},
-    "selection": {"fg": "97", "bg": "44"},
-    "field": {"fg": "30", "bg": "107"},
-    "field_idle": {"bg": "100"},
-    "field_placeholder": {"fg": "90", "bg": "107"},
-    "field_placeholder_idle": {"fg": "37", "bg": "100"}
+    "highlight": {"code": "7"},
+    "mark": {"code": "7"},
+    "selection": {"code": "7"},
+    "field": {"code": "7"},
+    "field_idle": {"code": "4"},
+    "field_placeholder": {"code": "7"},
+    "field_placeholder_idle": {"code": "4"}
   }
 }
