@@ -18,7 +18,7 @@ class MenuMouseTests(UITestCase):
         lit = []
 
         def look(terminal):
-            lit.append([line for line in terminal.screen.lines() if "▌" in line])
+            lit.append([line for line in terminal.screen.lines() if "│▌" in line])
             return [enter()]
 
         ui = self.session(on_text("Crear rama", "move"), look)
@@ -46,7 +46,7 @@ class MenuMouseTests(UITestCase):
             screen.marquee.tick(step * 0.2)
         later = screen.render(40, 20).lines[line]
         self.assertNotEqual(first, later)
-        self.assertIn("limitado", later)
+        self.assertIn("plazo", later)
         self.assertEqual(hit(frame.zones, row, frame.zones["2"][1]), "2")
 
 

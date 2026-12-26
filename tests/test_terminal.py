@@ -9,8 +9,9 @@ from support import FakeTerminal, Key, Mouse, Paste, ProgramTestCase, Resize
 
 from orbit import app
 from orbit.term import factory, windows
+from orbit.term.events import Colors
 from orbit.term.posix import ENTER, LEAVE, InputParser, PosixTerminal
-from orbit.term.windows import KeyTranslator, MouseTranslator, translate_key, wheel_direction
+from orbit.term.windows import KeyTranslator, MouseTranslator, colors_of_table, translate_key, wheel_direction
 
 
 class SizeTests(unittest.TestCase):
@@ -51,6 +52,43 @@ class WindowsTranslationTests(unittest.TestCase):
         down = (0x10000 - 120) << 16
         self.assertEqual(wheel_direction(up), 1)
         self.assertEqual(mouse.translate(0, 0, down, 0x0004), Mouse(0, 0, "wheel", wheel=-1))
+
+
+class ColorAnswersTests(unittest.TestCase):
+    """What a terminal says when it is asked for its colors comes among the keys and must never look like typed text."""
+
+    ANSWER = (
+        "\033]10;rgb:e9e9/dddd/bfbf\033\\\033]11;rgb:12/10/0e\007\033]4;14;rgba:8f8f/d8d8/cccc/ffff\033\\\033[?62;4c"
+    )
+    COLORS = Colors("#E9DDBF", "#12100E", {14: "#8FD8CC"})
+
+    def test_all_at_once_with_a_key_after_it(self):
+        self.assertEqual(InputParser().feed(self.ANSWER + "a"), [self.COLORS, Key("char", "a")])
+
+    def test_in_pieces_and_with_waits_in_the_middle(self):
+        for size in (1, 3, 7):
+            parser, events = InputParser(), []
+            for start in range(0, len(self.ANSWER), size):
+                events += parser.feed(self.ANSWER[start : start + size])
+                if size > 1 and parser.buffer.startswith("\033]"):
+                    events += parser.flush()  # it is not the Esc key, however long the rest takes
+            self.assertEqual(events, [self.COLORS])
+
+    def test_a_terminal_that_only_says_what_it_is(self):
+        self.assertEqual(InputParser().feed("\033[?6cb"), [Key("char", "b")])
+
+    def test_on_windows_it_comes_letter_by_letter(self):
+        translator = KeyTranslator()
+        events = [translator.translate(down, 0, char, 0) for char in self.ANSWER for down in (True, False)]
+        self.assertEqual([event for event in events if event is not None], [self.COLORS])
+        self.assertEqual(translator.translate(True, 0x41, "a", 0), Key("char", "a"))
+        self.assertEqual(translator.translate(True, 0x1B, "\x1b", 0), Key("esc"))
+
+    def test_the_table_of_the_classic_console(self):
+        table = [0x0C0C0C, 0xDA3700, 0x0EA113, 0xDD963A, 0x1F0FC5, *[0] * 10, 0xF2F2F2]
+        colors = colors_of_table(table, 0x0F)
+        self.assertEqual((colors.letters, colors.back), ("#F2F2F2", "#0C0C0C"))
+        self.assertEqual((colors.palette[1], colors.palette[4]), ("#C50F1F", "#0037DA"))
 
 
 class PosixParsingTests(unittest.TestCase):

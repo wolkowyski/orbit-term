@@ -39,8 +39,8 @@ class SearchTests(UITestCase):
 
         ui = self.session(*text("commit"), look)
         self.assertEqual(ui.menu(git_like_entries()), "0")
-        self.assertIn("VERSIONES", seen[0])
-        self.assertNotIn("RAMAS", seen[0])
+        self.assertIn("Versiones", seen[0])
+        self.assertNotIn("Ramas", seen[0])
         self.assertIn("Volver al menú principal", seen[0])
 
     def test_no_results_shows_a_message_and_esc_clears(self):

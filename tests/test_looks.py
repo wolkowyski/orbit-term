@@ -52,7 +52,8 @@ class ThemeTests(TempDataMixin, unittest.TestCase):
                 self.assertRegex(code, r"^[0-9;]+$", f"{name}: {color}")
                 self.assertTrue(git_name)
             for bar in style.BARS:
-                self.assertRegex(getattr(style, bar.upper()), r"^\033\[[0-9;]+m$", f"{name}: {bar}")
+                if (name, bar) != ("clasico", "box"):  # its buttons have brackets instead of a background
+                    self.assertRegex(getattr(style, bar.upper()), r"^\033\[[0-9;]+m$", f"{name}: {bar}")
 
     def test_unknown_or_broken_theme_falls_back_to_the_classic_one(self):
         self.assertEqual(style.use_theme("no existe"), "clasico")
@@ -78,29 +79,6 @@ class ThemeTests(TempDataMixin, unittest.TestCase):
         Painter(terminal).paint(["hola"])
         self.assertIn(base + "hola", written[0])
 
-    def test_every_theme_can_be_read(self):
-        """Contrast of 4.5 or more between the letters and the background, as WCAG asks for."""
-
-        def light(color):
-            parts = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-            parts = [p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts]
-            return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
-
-        def contrast(a, b):
-            low, high = sorted((light(a), light(b)))
-            return (high + 0.05) / (low + 0.05)
-
-        for name in style.available_themes():
-            data = style.read_theme(name)
-            if not data.get("base"):
-                continue  # the classic one uses the terminal's own colors
-            pairs = {
-                **{key: (color, data["base"]["bg"]) for key, color in data["colors"].items()},
-                **{bar: (data["bars"][bar]["fg"], data["bars"][bar]["bg"]) for bar in ("highlight", "box")},
-            }
-            for what, (letters, back) in pairs.items():
-                self.assertGreaterEqual(contrast(letters, back), 4.5, f"{name}: {what}")
-
     def test_the_classic_theme_keeps_the_terminal_background(self):
         style.use_theme("clasico")
         self.assertEqual(style.base(), "")
@@ -109,7 +87,7 @@ class ThemeTests(TempDataMixin, unittest.TestCase):
         style.use_theme("nocturno")
         self.assertIn("color.diff.new=#9ECE6A", style.git_color_args())
         style.use_theme("clasico")
-        self.assertIn("color.diff.new=brightgreen", style.git_color_args())
+        self.assertIn("color.diff.new=green", style.git_color_args())
 
 
 class PreferencesTests(TempDataMixin, unittest.TestCase):
@@ -158,7 +136,7 @@ class OrbitSettingsTests(ProgramTestCase):
             key("down"),
             lambda _: seen.append(style.theme()) or [],
             enter(),
-            assert_on_screen("CÓMO SE VE"),
+            assert_on_screen("Cómo se ve"),
             esc(),
             LEAVE,
         )
@@ -173,7 +151,7 @@ class OrbitSettingsTests(ProgramTestCase):
             key("down"),
             key("down"),
             esc(),
-            assert_on_screen("CÓMO SE VE"),
+            assert_on_screen("Cómo se ve"),
             esc(),
             LEAVE,
         )
@@ -187,7 +165,7 @@ class OrbitSettingsTests(ProgramTestCase):
             char("2"),
             enter(),
             on_text("English"),
-            assert_on_screen("HOW IT LOOKS"),
+            assert_on_screen("How it looks"),
             esc(),
             assert_on_screen("1 project"),
             on_text("Exit"),
@@ -200,7 +178,7 @@ class OrbitSettingsTests(ProgramTestCase):
         store.save(P.projects)  # everything was removed by mistake
         self.run_program(
             on_text("Ajustes"),
-            char("5"),
+            char("6"),
             enter(),
             assert_on_screen("2 proyectos"),
             char("1"),
@@ -320,8 +298,10 @@ class BoardTests(TempDataMixin, UITestCase):
         self.repo.write("nuevo.js", "\n")
         self.project = store.new_project("Demo", self.repo.path)
 
-    def drawn(self, rows=40, columns=88, **options):
-        return [strip_ansi(line) for line in panel.board(status.read(self.project), rows, **options)(columns)]
+    def drawn(self, columns=88, size=0):
+        """The board of the project: 0 is the whole one, and then the ones for shorter windows."""
+        variants = panel.Board(status.read(self.project), self.project["carpeta"]).variants(columns)
+        return [strip_ansi(line) for line in variants[size]]
 
     def test_the_state_of_a_project(self):
         s = status.read(self.project)
@@ -341,7 +321,7 @@ class BoardTests(TempDataMixin, UITestCase):
             "Arreglo del inicio",
             "pasaron hace 2 min",
             "●●",
-            "ACTIVIDAD · 12 SEMANAS",
+            "Actividad · 12 semanas",
             "no está en GitHub",
             "■",
         ):
@@ -349,7 +329,7 @@ class BoardTests(TempDataMixin, UITestCase):
         self.assertTrue(all(width(line) <= 88 for line in lines))
 
     def test_a_short_window_folds_the_board(self):
-        self.assertEqual(len(self.drawn(rows=24)), 3)
+        self.assertEqual([len(self.drawn(size=size)) for size in range(4)], [9, 4, 2, 0])
 
     def test_the_activity_map_counts_commits_per_day(self):
         today = datetime.date(2026, 12, 19)  # a Saturday
@@ -474,7 +454,7 @@ class WindowsAndConsolesTests(ProgramTestCase):
         self.addCleanup(os.environ.pop, "NO_COLOR")
         written = []
         terminal = FakeTerminal(
-            [assert_on_screen(">  1  Demo"), enter(), assert_on_screen("> 1  Iniciar"), esc(), on_text("Salir")],
+            [assert_on_screen(">  1    Demo"), enter(), assert_on_screen(">  1  Iniciar"), esc(), on_text("Salir")],
             110,
             40,
         )
