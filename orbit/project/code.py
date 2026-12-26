@@ -26,9 +26,7 @@ def code_menu():
             item(str(n), t(label), danger=action_id == "code:clean", about=actions.get(action_id).about())
             for n, (action_id, label, _) in enumerate(catalog.CODE_OPTIONS, 1)
         ]
-        choice = ui.menu(
-            [*rows, back(t("main.back_to_project"))], focus=focus, header=[style.head(P.current.name, t("code.title"))]
-        )
+        choice = ui.menu([*rows, back()], focus=focus, header=[style.head(P.current.name, t("code.title"))])
         if choice == "0":
             return
         focus = choice
@@ -80,7 +78,7 @@ def show_places(found, title, about):
                 rows.append(Entry(label=name, title=True))
                 last = name
             shown = sanitize(text.strip())
-            rows.append(Entry(key=f"#{i}", number=str(number), label=cut(shown, 200), full=shown))
+            rows.append(Entry(key=f"#{i}", label=cut(shown, 200), full=shown, extra=t("code.line", n=number)))
         choice = ui.menu(
             [*rows, back()], header=[style.head(P.current.name, title), style.gray(about), ""], focus=focus
         )

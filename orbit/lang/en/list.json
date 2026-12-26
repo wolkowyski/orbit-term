@@ -5,14 +5,14 @@
   "options": "Options",
   "remove_mode": "Choose the project to take out of the list. Its files are not deleted.",
   "missing": "I can't find its folder",
-  "help_bar": "[↑↓←→] move  [Enter] choose  [Ctrl+F] favorite  [Del] remove  [Ctrl+K] search all  [F1] help",
+  "help_bar": "[↑↓] move  [Enter] choose  [Space] see more  [F1] help",
   "help_bar_removing": "[↑↓] move  [Enter] remove  [Esc] stop removing  [F1] help",
   "plain_remove_question": "  Number of the project you want to remove (Enter to cancel): ",
   "add": "Add a project",
   "scan": "Search a folder",
   "clone": "Bring from GitHub",
   "activity": "Your activity",
-  "settings": "{app} settings",
+  "settings": "Settings",
   "remove": "Remove from the list",
   "projects": "{n} {n:project|projects}",
   "with_changes": "{n} with changes",
@@ -23,9 +23,8 @@
   "search": "Search everything",
   "take_out": "Remove a project",
   "stop_removing": "Stop removing",
-  "missing_folder": "its folder is not there: open it and I will ask where it is",
+  "missing_folder": "I can't find its folder: open it and I will ask where it is",
   "welcome_title": "Welcome",
   "unknown_technology": "I do not know what it is made with",
-  "welcome_knows": "It knows Python, Node.js, Rust, Go, Java, C#, PHP, Ruby, C++, Docker and several more.",
-  "few": "Add another with {add}, or search with {scan} for all the ones of a folder."
+  "welcome_knows": "It knows Python, Node.js, Rust, Go, Java, C#, PHP, Ruby, C++, Docker and several more."
 }

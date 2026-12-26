@@ -40,7 +40,7 @@ def main(argv=None):
     from orbit.core import preferences
 
     preferences.load()
-    i18n.load(env("LANG") or preferences.get("idioma") or None)
+    i18n.load(env("LANG") or preferences.get("language") or None)
     options = _parser(i18n.t).parse_args(argv)
     try:
         code = _do(options)
@@ -57,7 +57,7 @@ def _do(options):
     from orbit.ui import style
 
     catalog.load()
-    style.use_theme("clasico")
+    style.use_theme("terminal")
     style.set_enabled(plain_text_has_colors())
     warning = P.load()
     if warning:
@@ -78,8 +78,8 @@ def _do(options):
     if not (options.tasks or options.test or options.run is not None):
         app.main(first=data)
         return 0
-    if not Path(data["carpeta"]).is_dir():
-        print(t("main.folder_gone", path=data["carpeta"]), file=sys.stderr)
+    if not Path(data["folder"]).is_dir():
+        print(t("main.folder_gone", path=data["folder"]), file=sys.stderr)
         return 2
     P.activate(data)
     from orbit.project import runner
@@ -90,7 +90,7 @@ def _do(options):
         return 0
     task = _wanted_task(runner, options)
     if task is None:
-        print(t("cli.no_task", name=options.run or data["nombre"]), file=sys.stderr)
+        print(t("cli.no_task", name=options.run or data["name"]), file=sys.stderr)
         return 2
     return _run(runner, task)
 
@@ -120,12 +120,12 @@ def find(name):
 
     folder = Path(name).resolve()
     if name in (".", "..") or any(c in name for c in "/\\") or folder.is_dir():
-        inside = [p for p in P.projects if folder.is_relative_to(Path(p["carpeta"]).resolve())]
+        inside = [p for p in P.projects if folder.is_relative_to(Path(p["folder"]).resolve())]
         if inside:
-            return max(inside, key=lambda p: len(p["carpeta"]))
+            return max(inside, key=lambda p: len(p["folder"]))
     wanted = name.casefold()
-    exact = [p for p in P.projects if p["nombre"].casefold() == wanted]
-    starts = [p for p in P.projects if p["nombre"].casefold().startswith(wanted)]
+    exact = [p for p in P.projects if p["name"].casefold() == wanted]
+    starts = [p for p in P.projects if p["name"].casefold().startswith(wanted)]
     return exact[0] if exact else starts[0] if len(starts) == 1 else None
 
 
@@ -139,12 +139,12 @@ def _print_list():
     from orbit.ui.text import pad, width
 
     projects = in_order(P.projects)
-    names = max((width(p["nombre"]) for p in projects), default=0)
+    names = max((width(p["name"]) for p in projects), default=0)
     with ThreadPoolExecutor(4) as readers:
         for project, state in zip(projects, readers.map(status.read, projects), strict=True):
             what = panel.brief(state) if state.exists else i18n.t("list.missing")
             tech = state.stack.name if state.stack else ""
-            print(f"{pad(project['nombre'], names)}  {pad(tech, 10)}  {pad(what, 16)}  {project['carpeta']}")
+            print(f"{pad(project['name'], names)}  {pad(tech, 10)}  {pad(what, 16)}  {project['folder']}")
 
 
 def _add(folder):

@@ -21,38 +21,41 @@ COLORS = {24: "tools.colors_24", 8: "tools.colors_8", 4: "tools.colors_4"}
 ISSUES = "https://github.com/wolkowyski/orbit-term/issues"
 
 
+def show_checks():
+    ui.current().place = (t("list.tools"), t("tools.check"))
+    ui.view(checks())
+    ui.current().place = ()
+
+
 def tools_menu():
+    if not (TESTS / "run.py").is_file():  # the program that is downloaded has only this one
+        show_checks()
+        return
     focus = None
     while True:
         ui.clear()
-        there = (TESTS / "run.py").is_file()
-        failed = test_results.failed(str(C.PROGRAM_ROOT)) if there else []
+        failed = test_results.failed(str(C.PROGRAM_ROOT))
         extra = style.yellow(t("tools.failed_count", n=len(failed))) if failed else ""
         rows = [
             section(t("tools.computer")),
             item("1", t("tools.check"), about=t("tools.check_about")),
             section(t("tools.own_tests")),
-            item("2", t("tools.run_all"), gray=not there, about=t("tools.run_all_about")),
-            item("3", t("tools.run_group"), gray=not there, about=t("tools.run_group_about")),
-            item("4", t("tools.run_failed"), extra, gray=not failed, about=t("tools.run_failed_about")),
+            item("2", t("tools.run_all")),
+            item("3", t("tools.run_group")),
+            item("4", t("tools.run_failed"), extra, gray=not failed),
             item("5", t("tools.terminal"), about=COMMAND),
-            back(t("main.back_to_list")),
+            back(),
         ]
-        header = [style.head(t("list.tools")), style.gray(t("tools.intro")), ""]
-        choice = ui.menu(rows, header=header, focus=focus)
+        choice = ui.menu(rows, header=[style.head(t("list.tools"))], focus=focus)
         if choice == "0":
             return
         focus = choice
         ui.clear()
         if choice == "1":
-            ui.current().place = (t("list.tools"), t("tools.check"))
-            ui.view(checks())
-            ui.current().place = ()
+            show_checks()
         elif choice == "5":
             for line in t("tools.terminal_help").split("\n"):
                 ui.say(line)
-        elif not there:
-            ui.say(style.yellow(t("tools.no_tests")))
         elif choice == "4" and not failed:
             ui.say(style.green("✓ " + t("tools.no_failures")))
         else:

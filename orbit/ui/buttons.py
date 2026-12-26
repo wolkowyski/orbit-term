@@ -7,6 +7,17 @@ from orbit.ui.text import columns_to_index, cut, slide_offset, width
 GAP, PADDING = 2, 4  # space between boxes, two spaces inside each side
 
 
+def numbered(labels):
+    """The labels with the number that presses each one, when there is something to choose from."""
+    return [f"{n} {label}" for n, label in enumerate(labels, 1)] if 1 < len(labels) < 10 else list(labels)
+
+
+def pressed(key, labels):
+    """The position of the button whose number was typed, or None."""
+    number = int(key.char) if key.is_char() and key.char in "123456789" else 0
+    return number - 1 if 1 < len(labels) < 10 and 0 < number <= len(labels) else None
+
+
 def layout(labels, columns):
     """(row, start, end) of each box. If they do not fit in one row they are shared out among as few as needed, each
     with about as many, so none is left alone under the others."""

@@ -18,22 +18,22 @@ class NotesTests(GitTestCase):
     def test_what_changed_since_the_last_version_in_groups(self):
         self.repo.git("tag", "v1.0.0")
         for message in (
-            "feat(web): modo oscuro",
-            "fix: el botón",
-            "chore: limpiar",
-            "algo suelto",
-            "perf: el doble de rápido",
-            "refactor!: otra forma de guardar",
+            "feat(web): dark mode",
+            "fix: the button",
+            "chore: clean up",
+            "something loose",
+            "perf: twice as fast",
+            "refactor!: another way of saving",
         ):
             self.repo.commit("a.txt", message, message)
         groups = release.changes_since("v1.0.0")
         self.assertEqual(
             groups,
             {
-                "release.new": ["Modo oscuro"],
-                "release.fixed": ["El botón"],
-                "release.faster": ["El doble de rápido"],
-                "release.other": ["Otra forma de guardar", "Algo suelto"],
+                "release.new": ["Dark mode"],
+                "release.fixed": ["The button"],
+                "release.faster": ["Twice as fast"],
+                "release.other": ["Another way of saving", "Something loose"],
             },
         )
         self.assertEqual(release.suggested("1.0.0", groups), 1)  # something new: 1.1.0
@@ -46,37 +46,37 @@ class PublishTests(GitTestCase):
 
     def setUp(self):
         super().setUp()
-        self.repo.commit("package.json", '{\n  "version": "1.4.0"\n}\n', "chore: datos")
+        self.repo.commit("package.json", '{\n  "version": "1.4.0"\n}\n', "chore: data")
         self.repo.git("tag", "v1.4.0")
-        self.repo.commit("CHANGELOG.md", "# Cambios\n\n## 1.4.0\n\n- lo de antes\n", "docs: cambios")
+        self.repo.commit("CHANGELOG.md", "# Changes\n\n## 1.4.0\n\n- what was before\n", "docs: changes")
         self.repo.commit("a.txt", "x", "feat: exportar a PDF")
 
     def test_the_whole_way(self):
         said = self.act(
             release.publish,
-            assert_on_screen("Versión actual: 1.4.0"),
-            assert_on_screen("algo nuevo"),
+            assert_on_screen("Current version: 1.4.0"),
+            assert_on_screen("something new"),
             enter(),
-            assert_on_screen("escribir 1.5.0 en package.json"),
+            assert_on_screen("write 1.5.0 in package.json"),
             assert_on_screen("Exportar a PDF"),
-            on_text("Publicar sin subir"),
+            on_text("Publish without uploading"),
         )
-        self.assertIn("Versión v1.5.0 lista", said)
+        self.assertIn("v1.5.0", said)
         self.assertEqual(json.loads((self.repo.path / "package.json").read_text())["version"], "1.5.0")
-        self.assertEqual(self.log()[0], "Versión v1.5.0")
+        self.assertEqual(self.log()[0], "Release v1.5.0")
         self.assertEqual(self.repo.git("describe"), "v1.5.0")
-        self.assertIn("### Nuevo", self.repo.git("tag", "-l", "--format=%(contents)", "v1.5.0"))
+        self.assertIn("### New", self.repo.git("tag", "-l", "--format=%(contents)", "v1.5.0"))
         changelog = (self.repo.path / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertLess(changelog.index("## 1.5.0"), changelog.index("## 1.4.0"))
-        self.assertTrue(changelog.startswith("# Cambios"))
-        self.assertIn("No hay commits nuevos desde v1.5.0", self.act(release.publish))
+        self.assertTrue(changelog.startswith("# Changes"))
+        self.assertIn("There are no new commits since v1.5.0", self.act(release.publish))
 
     def test_publishing_and_uploading(self):
-        server = Path(tempfile.mkdtemp(prefix="servidor "))
+        server = Path(tempfile.mkdtemp(prefix="server "))
         self.addCleanup(shutil.rmtree, server, True)
         subprocess.run(["git", "init", "-q", "--bare", str(server)], check=True)
         self.repo.git("remote", "add", "origin", str(server))
-        self.act(release.publish, enter(), on_text("Publicar y subir"))
+        self.act(release.publish, enter(), on_text("Publish and upload"))
         self.assertIn("v1.5.0", subprocess.run(["git", "tag"], cwd=server, capture_output=True, text=True).stdout)
 
     def test_if_the_commit_fails_nothing_changes(self):
@@ -84,14 +84,14 @@ class PublishTests(GitTestCase):
         hook.parent.mkdir(exist_ok=True)
         hook.write_text("#!/bin/sh\nexit 1\n")
         hook.chmod(0o755)
-        said = self.act(release.publish, enter(), on_text("Publicar sin subir"))
-        self.assertIn("no cambió nada", said)
+        said = self.act(release.publish, enter(), on_text("Publish without uploading"))
+        self.assertIn("nothing changed", said)
         self.assertEqual(self.repo.git("status", "--porcelain"), "")
         self.assertEqual(self.repo.git("tag"), "v1.4.0")
 
     def test_leaving_half_way_changes_nothing(self):
         self.act(release.publish, enter(), esc())
-        self.act(release.publish, on_text("Otro número"), *text("1.4.0"), enter())  # already there
+        self.act(release.publish, on_text("Another number"), *text("1.4.0"), enter())  # already there
         self.assertEqual((self.repo.git("tag"), self.log()[0]), ("v1.4.0", "feat: exportar a PDF"))
 
 
@@ -102,7 +102,7 @@ class GitHubTests(GitTestCase):
     def setUp(self):
         super().setUp()
         self.repo.git("remote", "add", "origin", "git@github.com:ana/app.git")
-        self.folder = Path(tempfile.mkdtemp(prefix="gh falso "))
+        self.folder = Path(tempfile.mkdtemp(prefix="gh fake "))
         self.addCleanup(shutil.rmtree, self.folder, True)
         self.opened = []
         patch = mock.patch.object(github.webbrowser, "open", self.opened.append)
@@ -133,7 +133,7 @@ class GitHubTests(GitTestCase):
             [
                 {
                     "number": 7,
-                    "title": "Modo oscuro",
+                    "title": "Dark mode",
                     "author": {"login": "ana"},
                     "isDraft": False,
                     "reviewDecision": "APPROVED",
@@ -142,7 +142,7 @@ class GitHubTests(GitTestCase):
                 }
             ]
         )
-        self.act(github.pulls, assert_on_screen("#7  Modo oscuro"), assert_on_screen("aprobado · ana"), enter(), esc())
+        self.act(github.pulls, assert_on_screen("#7  Dark mode"), assert_on_screen("approved · ana"), enter(), esc())
         self.assertEqual(self.opened, ["https://x/7"])
 
     def test_checks_and_nothing_pending(self):
@@ -155,13 +155,13 @@ class GitHubTests(GitTestCase):
                     "status": "completed",
                     "conclusion": "failure",
                     "url": "https://x/1",
-                    "updatedAt": "raro",
+                    "updatedAt": "odd",
                 }
             ]
         )
         self.act(github.checks, assert_on_screen("✘  fix"), esc())
         self.answer([])
-        self.assertIn("No hay nada pendiente", self.act(github.issues))
+        self.assertIn("There is nothing pending", self.act(github.issues))
 
     def test_without_a_session_it_says_how_to_start_it(self):
         self.answer(None, code=1)
@@ -170,11 +170,11 @@ class GitHubTests(GitTestCase):
         self.assertIn("not logged in", said)
 
     def test_a_pull_request_of_this_branch(self):
-        self.repo.git("switch", "-q", "-c", "nueva")
-        self.assertIn("todavía no está en GitHub", self.act(github.new_pull))
-        self.repo.git("update-ref", "refs/remotes/origin/nueva", "HEAD")
+        self.repo.git("switch", "-q", "-c", "fresh")
+        self.assertIn("is not on GitHub yet", self.act(github.new_pull))
+        self.repo.git("update-ref", "refs/remotes/origin/fresh", "HEAD")
         self.act(github.new_pull)
-        self.assertEqual(self.opened, ["https://github.com/ana/app/compare/nueva?expand=1"])
+        self.assertEqual(self.opened, ["https://github.com/ana/app/compare/fresh?expand=1"])
 
 
 if __name__ == "__main__":

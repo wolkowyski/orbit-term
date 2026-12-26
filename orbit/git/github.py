@@ -9,7 +9,7 @@ from orbit import ui
 from orbit.core import project as P
 from orbit.git import repo
 from orbit.git.runner import run
-from orbit.i18n import t
+from orbit.i18n import about, t
 from orbit.project.open_with import web_address
 from orbit.project.status import ago
 from orbit.ui import style
@@ -46,10 +46,10 @@ def github_menu():
     while True:
         ui.clear()
         rows = [
-            item("1", t("github.pulls"), about=t("about.github:pulls")),
-            item("2", t("github.issues"), about=t("about.github:issues")),
-            item("3", t("github.checks"), about=t("about.github:checks")),
-            item("4", t("github.new_pull"), about=t("about.github:new_pull")),
+            item("1", t("github.pulls"), about=about("github:pulls")),
+            item("2", t("github.issues"), about=about("github:issues")),
+            item("3", t("github.checks"), about=about("github:checks")),
+            item("4", t("github.new_pull"), about=about("github:new_pull")),
             item("5", t("open.web"), about=web_address()),
         ]
         choice = ui.menu(

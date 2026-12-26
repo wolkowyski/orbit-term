@@ -11,7 +11,7 @@ from orbit.git.pickers import new_branch_validator
 from orbit.git.runner import run
 from orbit.i18n import t
 from orbit.ui import style
-from orbit.ui.menu_screen import item
+from orbit.ui.menu_screen import back, item
 
 
 def describe(entry):
@@ -44,7 +44,7 @@ def trash_menu():
             item(str(i), describe(e), style.gray(f"{when(e)} · " + t("trash.days_left", n=days_left(e))))
             for i, e in enumerate(found, 1)
         ]
-        rows.append(item("0", t("common.back"), keep=True))
+        rows.append(back())
         header = [style.head(P.current.name, t("trash.title")), style.gray(t("trash.intro", days=trash.KEEP_DAYS)), ""]
         choice = ui.menu(rows, header=header)
         if choice == "0":
@@ -62,7 +62,7 @@ def open_entry(entry):
         [
             item("1", t("trash.restore")),
             item("2", t("trash.delete_forever"), danger=True),
-            item("0", t("common.back"), keep=True),
+            back(),
         ],
         header=header + lines + [""],
     )
@@ -105,7 +105,7 @@ def _restore_commits(entry):
         return
     suggestion = entry.branch
     if not suggestion or run("show-ref", "--verify", "--quiet", f"refs/heads/{suggestion}").ok:
-        suggestion = "recuperado-" + time.strftime("%Y%m%d-%H%M", time.localtime(entry.when))
+        suggestion = "recovered-" + time.strftime("%Y%m%d-%H%M", time.localtime(entry.when))
     ui.say(t("trash.branch_hint", name=suggestion))
     name = ui.ask(t("trash.branch_question"), new_branch_validator(t("git.empty_cancels")), value=suggestion)
     if not name:

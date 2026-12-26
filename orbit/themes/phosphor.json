@@ -1,4 +1,5 @@
 {
+  "name": "Phosphor",
   "base": {
     "fg": "#8CFF98",
     "bg": "#070D08"

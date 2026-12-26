@@ -19,7 +19,6 @@ from orbit.ui.textfield import TextField
 
 READERS = 4  # projects read at the same time
 OPTIONS = ("add", "scan", "clone", "search", "activity", "tools", "settings", "take_out", "exit")
-LOGO_RESTS = 120  # seconds without a key after which the logo stops moving
 SPARK = "▁▂▃▄▅▆▇"  # without the full block: it would touch the row above
 
 FRESH = 20  # seconds during which a state is not read again
@@ -51,8 +50,8 @@ class Reader:
                 found = status.read(project)
             except Exception:  # noqa: BLE001 - one odd project must not leave the others without their state
                 found = status.Status()
-                found.exists = Path(project["carpeta"]).is_dir()
-            self.ready.put((project["carpeta"], found))
+                found.exists = Path(project["folder"]).is_dir()
+            self.ready.put((project["folder"], found))
 
     def stop(self):
         while not self.waiting.empty():
@@ -73,13 +72,13 @@ class Reader:
 
 def known(project):
     """The state of a project, if it was already read."""
-    return _known.get(project["carpeta"])
+    return _known.get(project["folder"])
 
 
 def in_order(projects):
     """The favorites first, and then the ones opened last."""
     opened = recents.last_opened()
-    return sorted(projects, key=lambda p: (not p["favorito"], -opened.get(p["carpeta"], 0), p["nombre"].casefold()))
+    return sorted(projects, key=lambda p: (not p["favorite"], -opened.get(p["folder"], 0), p["name"].casefold()))
 
 
 def spark(activity, today=None):
@@ -99,12 +98,15 @@ def spark(activity, today=None):
 class HomeScreen(Screen):
     """Finishes with (what to do, project or None): "open", "remove", "favorite" or one of OPTIONS."""
 
-    def __init__(self, projects, focus=None):
+    direct = {"ctrl+k": "search", "ctrl+n": "add"}
+
+    def __init__(self, projects, focus=None, notice=""):
         super().__init__()
+        self.notice = notice  # how what was done before ended
         self.projects = in_order(projects)
         old = time.monotonic() - FRESH
-        self.reader = Reader([p for p in self.projects if p is focus or _read_at.get(p["carpeta"], old) <= old])
-        self.field = TextField(max_length=40)
+        self.reader = Reader([p for p in self.projects if p is focus or _read_at.get(p["folder"], old) <= old])
+        self.field = TextField(placeholder=t("menu.type_here"), max_length=80)
         self.message = ""
         places = [i for i, p in enumerate(self.projects) if p is focus]
         self.focus = places[0] if places else 0  # position in the list
@@ -115,9 +117,8 @@ class HomeScreen(Screen):
         self.top, self.follow = 0, True  # first project in view, and whether the view goes after the marked one
         self.grid = 1  # options in each row, as they were last drawn; 1 is a column beside the list
         self.page = 10
-        self.sliding = False  # the folder of the marked project does not fit
-        self.logo_moves = preferences.get("logo_animado") and not env("NO_SPLASH")
-        self._last_key = self._logo_step = None
+        self.unfolded = preferences.get("properties")  # everything about the marked project is in view
+        self.logo = logo.Clock(preferences.get("moving_logo") and not env("NO_SPLASH"))
 
     # --- which projects are shown ---
 
@@ -134,7 +135,7 @@ class HomeScreen(Screen):
     def _words(project):
         status = known(project)
         more = f"{status.stack.name if status.stack else ''} {status.branch}" if status else ""
-        return fold(f"{project['nombre']} {more}")
+        return fold(f"{project['name']} {more}")
 
     def current(self):
         shown = self.shown()
@@ -144,10 +145,22 @@ class HomeScreen(Screen):
         return shown[self.focus][1]
 
     def lit(self):
-        """("project", position) or ("option", position): what is marked, with the mouse or with the keyboard."""
+        """("project", position) or ("option", position): what is marked, with the mouse or with the keyboard. A number
+        that nothing has marks nothing."""
         if self.mouse_mode and self.hover:
             return self.hover
+        if self.field.text.strip().isdigit() and self.numbered() is None:
+            return None, None
         return ("project", self.focus) if self.option is None else ("option", self.option)
+
+    def numbered(self):
+        """What has the number that was typed: ("project", position), ("option", position) or None."""
+        typed = self.field.text.strip()
+        number = int(typed) - 1 if typed.isdigit() else -1
+        if 0 <= number < len(self.projects):
+            return "project", number
+        number -= len(self.projects)
+        return ("option", number) if 0 <= number < len(OPTIONS) else None
 
     def pick(self, what, project=None):
         self.reader.stop()
@@ -162,49 +175,63 @@ class HomeScreen(Screen):
         elif self.projects:
             self.removing, self.option = not self.removing, None
 
+    def unfold(self):
+        """Everything about the marked project, or only the usual. It stays like that the next time."""
+        self.unfolded = preferences.flip("properties")
+
     # --- keys and mouse ---
 
     def tick(self, now):
         changed = self.reader.collect()
-        moved, wake = self.marquee.tick(now)
-        waits = [wake, now + 0.05 if self.reader.left else None]
-        if self._last_key is None:
-            self._last_key = now
-        if self.logo_moves and now - self._last_key < LOGO_RESTS:
-            step = logo.next_step(now)
-            moved = moved or step != self._logo_step
-            self._logo_step = step
-            waits.append(step)
-        return changed or moved, min((w for w in waits if w is not None), default=None)
+        turned, next_turn = self.logo.tick(now)
+        waits = [next_turn, now + 0.05 if self.reader.left else None]
+        return changed or turned, min((w for w in waits if w is not None), default=None)
 
     def on_key(self, key):
-        self.mouse_mode, self.message, self.follow, self._last_key = False, "", True, None
+        self.mouse_mode, self.message, self.notice, self.follow = False, "", "", True
+        self.logo.touch()
         spec, project = key.spec(), self.current()
-        if key.is_ctrl("c"):
+        if key.is_ctrl("c") and not self.field.selection():
             raise KeyboardInterrupt
-        direct = {"ctrl+k": "search", "ctrl+n": "add"}
-        if spec in direct:
-            self.pick(direct[spec])
+        if spec in self.direct:
+            self.pick(self.direct[spec])
         elif spec == "f1" or (spec == "?" and not self.field.text):
             self.session.help()
         elif spec == "f5":
             self.reader = Reader(self.projects)
+        elif spec == " " and not self.field.text:
+            self.unfold()
         elif project and self.option is None and (spec == "ctrl+f" or (spec == "delete" and not self.field.text)):
             self.pick("favorite" if spec == "ctrl+f" else "remove", project)
-        elif key.name in ("tab", "left", "right"):
-            self._sideways(key.name)
-        elif key.name in ("up", "down", "pageup", "pagedown", "home", "end"):
-            self._move(key.name)
         elif key.name == "enter":
             self._enter()
         elif key.name == "esc":
             self.option, self.removing = None if self.projects else 0, False
             self.field.set("")
-        else:
-            self.option = None if self.projects else 0
-            self.field.key(key)
-            if self.field.text and not self.field.text.isdigit():
-                self.focus = 0
+        elif self.field.wants(key) or key.is_ctrl("c"):
+            self._type(self.field.key, key)
+        elif key.name in ("tab", "left", "right"):
+            self._sideways(key.name)
+        elif key.name in ("up", "down", "pageup", "pagedown", "home", "end"):
+            self._move(key.name)
+
+    def on_paste(self, text):
+        self._type(self.field.paste, text)
+
+    def _type(self, change, what):
+        """Something was typed: a number marks what has it, and a word the first project that has it."""
+        before = self.field.text
+        change(what)
+        if self.field.text == before:
+            return
+        self.option = None if self.projects else 0
+        found = self.numbered()
+        if found:
+            kind, position = found
+            self.option = position if kind == "option" else None
+            self.focus = position if kind == "project" else self.focus
+        elif self.field.text and not self.field.text.isdigit():
+            self.focus = 0
 
     def _move(self, name):
         """Up and down go around the list, or around the options. With the options under the list, one goes on from the
@@ -243,31 +270,38 @@ class HomeScreen(Screen):
             self.option = None
 
     def _enter(self):
-        typed = self.field.text.strip()
+        typed, found = self.field.text.strip(), self.numbered()
         if typed.isdigit():
             self.field.set("")
-            number = int(typed) - 1
-            if 0 <= number < len(self.projects):
-                self._choose_project(self.projects[number])
-            elif 0 <= number - len(self.projects) < len(OPTIONS):
-                self._choose_option(number - len(self.projects))
-            else:
-                self.message = t("common.invalid_option")
+        if found:
+            kind, position = found
+            self._choose_project(self.projects[position]) if kind == "project" else self._choose_option(position)
+        elif typed.isdigit():
+            self.message = t("menu.no_number", number=typed)
         elif self.option is not None:
             self._choose_option(self.option)
         elif self.current():
             self._choose_project(self.current())
 
     def on_mouse(self, mouse, line, frame):
-        self._last_key = None
+        self.logo.touch()
         if mouse.kind == "wheel":
             self.top, self.follow = self.top - mouse.wheel, False  # the drawing keeps it inside the list
             return
         self.mouse_mode, self.follow = True, False
-        self.hover = hit(frame.zones, line, mouse.x)
-        kind, value = self.hover or (None, None)
-        self.marquee.point(value if kind == "project" and self.sliding else None, self.now())
-        if kind == "project":
+        target = hit(frame.zones, line, mouse.x)
+        start = frame.zones["input"][1]
+        if target == "input" and mouse.kind == "press":
+            self.field.mouse("press", mouse.x - start, mouse.double)
+            return
+        if self.field.dragging:
+            self.field.mouse(mouse.kind, mouse.x - start)
+            return
+        kind, value = target[:2] if isinstance(target, tuple) else (None, None)
+        self.hover = (kind, value) if kind in ("project", "option") else None
+        if kind == "properties" and mouse.kind == "press":
+            self.unfold()
+        elif kind == "project":
             self.focus, self.option = value, None
             if mouse.kind == "press":
                 self._choose_project(self.current())
@@ -296,7 +330,7 @@ def plain_home(screen):
         "q": "exit",
     }
     for number, project in enumerate(screen.projects, 1):
-        say(f"  {style.cyan(str(number).rjust(3))}  {project['nombre']}   {style.gray(project['carpeta'])}")
+        say(f"  {style.cyan(str(number).rjust(3))}  {project['name']}   {style.gray(project['folder'])}")
     for letter, what in letters.items():
         say(f"  {style.cyan(letter.rjust(3))}  {t(f'list.{what}')}")
 

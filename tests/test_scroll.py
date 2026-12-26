@@ -53,40 +53,40 @@ class ViewportTests(unittest.TestCase):
 
 class MenuScrollTests(UITestCase):
     def long_menu(self):
-        return [item(str(i), f"Opción {i}") for i in range(1, 41)] + [item("0", "Volver")]
+        return [item(str(i), f"Option {i}") for i in range(1, 41)] + [item("0", "Back")]
 
     def test_keyboard_keeps_the_chosen_option_in_view(self):
-        ui = self.session(*[key("down")] * 30, assert_on_screen("Opción 31"), enter(), rows=12)
+        ui = self.session(*[key("down")] * 30, assert_on_screen("Option 31"), enter(), rows=12)
         self.assertEqual(ui.menu(self.long_menu()), "31")
 
     def test_wheel_scrolls_and_click_hits_what_is_shown(self):
-        ui = self.session(*[wheel(-1)] * 15, on_text("Opción 20"), rows=12)
+        ui = self.session(*[wheel(-1)] * 15, on_text("Option 20"), rows=12)
         self.assertEqual(ui.menu(self.long_menu()), "20")
 
     def test_question_line_stays_visible_while_scrolling(self):
-        ui = self.session(*[wheel(-1)] * 50, assert_on_screen("escribe para buscar"), esc(), rows=12)
+        ui = self.session(*[wheel(-1)] * 50, assert_on_screen("Type to search"), esc(), rows=12)
         self.assertEqual(ui.menu(self.long_menu()), "0")
 
 
 class ConsoleScrollTests(UITestCase):
     def test_long_output_starts_at_the_end_and_the_wheel_goes_up(self):
         ui = self.session(
-            assert_on_screen("línea 99"),
+            assert_on_screen("line 99"),
             *[wheel(1)] * 95,
-            assert_on_screen("línea 3"),
-            on_text("Presiona Enter"),
+            assert_on_screen("line 3"),
+            on_text("Press Enter"),
             rows=10,
         )
         for i in range(100):
-            ui.say(f"línea {i}")
+            ui.say(f"line {i}")
         ui.pause()
 
     def test_view_starts_at_the_top(self):
         ui = self.session(
-            assert_on_screen("fila 0"),
+            assert_on_screen("row 0"),
             *[wheel(-1)] * 60,
-            assert_on_screen("fila 59"),
-            on_text("Volver al menú"),
+            assert_on_screen("row 59"),
+            on_text("Back to the menu"),
             rows=10,
         )
-        ui.view([f"fila {i}" for i in range(60)])
+        ui.view([f"row {i}" for i in range(60)])

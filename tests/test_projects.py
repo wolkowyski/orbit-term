@@ -1,9 +1,10 @@
-"""Projects: saving them in proyectos.json (with backups), reading broken files, checks and settings."""
+"""Projects: saving them in projects.json (with backups), reading broken files, checks and settings."""
 
 import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -12,8 +13,8 @@ from support import UITestCase, assert_on_screen, char, ctrl, enter, esc, on_tex
 
 from orbit import constants as C
 from orbit import system
+from orbit.core import notes, preferences, recents, store, test_results, trash
 from orbit.core import project as P
-from orbit.core import store
 from orbit.core import validators as V
 from orbit.project import open_with, settings_menu, version
 
@@ -22,48 +23,111 @@ class StoreTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp(prefix="config "))
         self._old = os.environ["ORBIT_MENU_CONFIG"]
-        os.environ["ORBIT_MENU_CONFIG"] = str(self.folder / "proyectos.json")
+        os.environ["ORBIT_MENU_CONFIG"] = str(self.folder / "projects.json")
         self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", self._old)
 
     def test_save_and_load_keep_the_same_format(self):
-        project = store.new_project("Mi Proyecto", self.folder)
+        project = store.new_project("My Project", self.folder)
         store.save([project])
-        data = json.loads((self.folder / "proyectos.json").read_text(encoding="utf-8"))
-        self.assertEqual(data["version"], 1)
-        self.assertEqual(data["proyectos"][0]["nombre"], "Mi Proyecto")
-        self.assertEqual(data["proyectos"][0]["variable_qt"], "MIPROYECTO_QT")
+        data = json.loads((self.folder / "projects.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["version"], 2)
+        self.assertEqual(data["projects"][0]["name"], "My Project")
+        self.assertEqual(data["projects"][0]["qt_variable"], "MYPROJECT_QT")
         loaded, warning = store.load()
         self.assertEqual((loaded, warning), ([project], ""))
 
     def test_old_files_with_missing_values_get_defaults(self):
-        (self.folder / "proyectos.json").write_text(
-            json.dumps([{"nombre": "Viejo", "carpeta": "/x", "colores": "raro", "entornos": [{"nombre": "A"}]}]),
+        (self.folder / "projects.json").write_text(
+            json.dumps([{"name": "Old", "folder": "/x", "use_colors": "odd", "environments": [{"name": "A"}]}]),
             encoding="utf-8",
         )
         loaded, _ = store.load()
-        self.assertEqual((loaded[0]["tests"], loaded[0]["comandos"]), ("", []))
-        self.assertTrue(loaded[0]["colores"])
-        self.assertEqual(loaded[0]["entornos"], [])
+        self.assertEqual((loaded[0]["tests"], loaded[0]["commands"]), ("", []))
+        self.assertTrue(loaded[0]["use_colors"])
+        self.assertEqual(loaded[0]["environments"], [])
+
+    def test_the_data_of_an_earlier_version_is_brought_with_its_new_names(self):
+        """Before 2.3 the files and their keys were in Spanish. Nothing of what they said can be lost."""
+
+        def old(name, data):
+            (self.folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.folder / name).write_text(json.dumps(data), encoding="utf-8")
+
+        here = str(self.folder)
+        command = {"nombre": "web", "comando": "npm start", "carpeta": "front"}
+        environment = {"nombre": "main", "carpeta": ".venv", "binding": ""}
+        project = {"nombre": "Demo", "carpeta": here, "favorito": True, "inicio": "make", "editor": "vim"}
+        old(
+            "proyectos.json",
+            {"version": 1, "proyectos": [{**project, "comandos": [command], "entornos": [environment]}]},
+        )
+        old("ajustes.json", {"tema": "bosque", "idioma": "en", "logo_animado": False})
+        old("pendientes.json", {here: [{"texto": "buy bread", "hecho": True, "cuando": 5}]})
+        old("pruebas.json", {here: {"ok": False, "cuando": 7, "historial": [True, False], "fallaron": ["a"]}})
+        old("abiertos.json", {here: 9})
+        old("recientes.json", {here: ["git:commit"]})
+        old("backups/proyectos_2026-01-01_10-00-00.json", {"version": 1, "proyectos": [project]})
+        entry = {
+            "proyecto": here,
+            "tipo": "archivos",
+            "cuando": time.time(),
+            "archivos": ["a.txt"],
+            "rama": "",
+            "ref": "",
+        }
+        old("papelera/one/papelera.json", entry)
+        (self.folder / "papelera/one/archivos").mkdir()
+        (self.folder / "papelera/one/archivos/a.txt").write_text("mine", encoding="utf-8")
+
+        [found], warning = store.load()
+        self.assertEqual(
+            (found["name"], found["favorite"], found["start"], found["editor"]), ("Demo", True, "make", "vim")
+        )
+        self.assertEqual(found["commands"], [{"name": "web", "command": "npm start", "folder": "front"}])
+        self.assertEqual((found["environments"][0]["folder"], warning), (".venv", ""))
+        values = preferences.load()
+        self.addCleanup(preferences.load)
+        self.assertEqual((values["theme"], values["language"], values["moving_logo"]), ("forest", "en", False))
+        self.assertEqual(notes.all_of(here), [{"text": "buy bread", "done": True, "when": 5}])
+        self.assertEqual((test_results.last(here), test_results.history(here)), ((False, 7), [True, False]))
+        self.assertEqual((test_results.failed(here), recents.get(here)), (["a"], ["git:commit"]))
+        self.assertEqual(recents.last_opened(), {here: 9})
+        [kept] = trash.entries(here)
+        self.assertEqual(
+            (kept.kind, trash.stored_path(kept, "a.txt").read_text(encoding="utf-8")), (trash.FILES, "mine")
+        )
+        self.assertEqual(len(list((self.folder / "backups").glob("projects_*.json"))), 1)
+        self.assertTrue((self.folder / "proyectos.json").exists())  # an earlier version still opens
+
+    def test_what_is_there_is_never_replaced_by_older_data(self):
+        (self.folder / "projects.json").write_text('{"version": 2, "projects": []}', encoding="utf-8")
+        (self.folder / "proyectos.json").write_text('[{"nombre": "Old", "carpeta": "/x"}]', encoding="utf-8")
+        self.assertEqual(store.load(), ([], ""))
+
+    def test_the_theme_that_early_versions_wrote_by_themselves_was_not_chosen(self):
+        (self.folder / "ajustes.json").write_text('{"tema": "clasico"}', encoding="utf-8")
+        self.addCleanup(preferences.load)
+        self.assertEqual(preferences.load()["theme"], "")
 
     def test_damaged_file_is_moved_aside(self):
-        (self.folder / "proyectos.json").write_text("{roto", encoding="utf-8")
+        (self.folder / "projects.json").write_text("{broken", encoding="utf-8")
         loaded, warning = store.load()
         self.assertEqual(loaded, [])
-        self.assertIn("dañado", warning)
-        self.assertTrue(list((self.folder / "backups").glob("danado_*.json")))
+        self.assertIn("damaged", warning)
+        self.assertTrue(list((self.folder / "backups").glob("damaged_*.json")))
 
     def test_a_file_saved_with_notepad_or_in_another_alphabet(self):
         """Old: the mark that Notepad adds made the list look damaged, and another alphabet closed the program."""
-        text = json.dumps({"version": 1, "proyectos": [store.new_project("Ñandú", "/x")]}, ensure_ascii=False)
-        (self.folder / "proyectos.json").write_bytes(text.encode("utf-8-sig"))
-        self.assertEqual([p["nombre"] for p in store.load()[0]], ["Ñandú"])
-        (self.folder / "proyectos.json").write_bytes(text.encode("latin-1"))
-        self.assertIn("dañado", store.load()[1])
+        text = json.dumps({"version": 1, "projects": [store.new_project("Ñandú", "/x")]}, ensure_ascii=False)
+        (self.folder / "projects.json").write_bytes(text.encode("utf-8-sig"))
+        self.assertEqual([p["name"] for p in store.load()[0]], ["Ñandú"])
+        (self.folder / "projects.json").write_bytes(text.encode("latin-1"))
+        self.assertIn("damaged", store.load()[1])
 
     def test_backups_are_made_and_limited(self):
         for i in range(C.MAX_BACKUPS + 5):
             store.save([store.new_project(f"P{i}", self.folder)])
-        copies = list((self.folder / "backups").glob("proyectos_*.json"))
+        copies = list((self.folder / "backups").glob("projects_*.json"))
         self.assertEqual(len(copies), C.MAX_BACKUPS)
 
     def test_qt_variable_names(self):
@@ -73,20 +137,20 @@ class StoreTests(unittest.TestCase):
 
 class ValidatorTests(unittest.TestCase):
     def setUp(self):
-        P.projects = [store.new_project("Existente", "/tmp")]
+        P.projects = [store.new_project("Existing", "/tmp")]
 
     def tearDown(self):
         P.projects = []
 
     def test_project_name(self):
-        self.assertEqual(V.project_name("  Nuevo "), "Nuevo")
+        self.assertEqual(V.project_name("  New "), "New")
         with self.assertRaises(ValueError):
             V.project_name("a/b")
         with self.assertRaises(ValueError):
-            V.project_name("existente")
+            V.project_name("existing")
 
     def test_paths_with_spaces_and_quotes(self):
-        folder = tempfile.mkdtemp(prefix="carpeta con espacios ")
+        folder = tempfile.mkdtemp(prefix="folder with spaces ")
         self.assertEqual(V.plain_existing_folder(f'"{folder}"'), os.path.abspath(folder))
         self.assertEqual(V.tests_folder("tools\\tests", base=folder), "tools/tests")
         with self.assertRaises(ValueError):
@@ -107,7 +171,7 @@ class ValidatorTests(unittest.TestCase):
 class SettingsTests(UITestCase):
     def setUp(self):
         super().setUp()
-        self.folder = Path(tempfile.mkdtemp(prefix="proyecto "))
+        self.folder = Path(tempfile.mkdtemp(prefix="project "))
         self.addCleanup(shutil.rmtree, self.folder, True)
         (self.folder / "package.json").write_text('{"scripts": {"dev": "vite", "test": "vitest"}}', encoding="utf-8")
         P.projects = [store.new_project("Ajustable", self.folder)]
@@ -118,7 +182,7 @@ class SettingsTests(UITestCase):
         self.install(
             char("1"),
             enter(),
-            assert_on_screen("Enter guarda"),
+            assert_on_screen("Enter saves"),
             ctrl("a"),
             *text("docs/version.txt"),
             enter(),
@@ -127,7 +191,7 @@ class SettingsTests(UITestCase):
             ctrl("a"),
             char("-"),
             enter(),
-            assert_on_screen("automático"),
+            assert_on_screen("automatic"),
             esc(),
         )
         settings_menu.settings_group("settings.group_version")
@@ -139,7 +203,7 @@ class SettingsTests(UITestCase):
             enter(),
             *text("1abc"),
             enter(),
-            assert_on_screen("nombre de variable"),
+            assert_on_screen("variable name"),
             ctrl("a"),
             *text("VERSION"),
             enter(),
@@ -149,7 +213,7 @@ class SettingsTests(UITestCase):
         self.assertEqual(P.current.version_variable, "VERSION")
 
     def test_yes_no_switches_with_one_click(self):
-        self.install(on_text("Usar colores"), esc())
+        self.install(on_text("Use colors"), esc())
         settings_menu.settings_group("settings.group_editor")
         self.assertFalse(P.current.use_colors)
 
@@ -157,29 +221,29 @@ class SettingsTests(UITestCase):
         choose = lambda *keys: (self.install(*keys), settings_menu.choose_command("start", "start"))  # noqa: E731
         choose(assert_on_screen("npm run dev"), char("3"), enter())
         self.assertEqual(P.current.start, "npm run test")
-        choose(char("+"), enter(), ctrl("a"), *text("make run"), enter())
+        choose(char("5"), enter(), ctrl("a"), *text("make run"), enter())
         self.assertEqual(P.current.start, "make run")
         choose(char("1"), enter())
         self.assertEqual(P.current.start, "")
 
     def test_what_is_left_out_is_kept_as_git_writes_it(self):
-        """Old: «docs\\notas.md» was saved with the backslash and did not leave anything out."""
+        """Old: «docs\\notes.md» was saved with the backslash and did not leave anything out."""
         self.install(
             char("+"),
             enter(),
-            *text(str(self.folder / "docs" / "notas.md")),
+            *text(str(self.folder / "docs" / "notes.md")),
             enter(),
-            assert_on_screen("docs/notas.md"),
+            assert_on_screen("docs/notes.md"),
             char("+"),
             enter(),
-            *text("../fuera"),
+            *text("../outside"),
             enter(),
-            assert_on_screen("dentro del proyecto"),
+            assert_on_screen("inside the project"),
             enter(),
             esc(),
         )
         settings_menu.edit_excluded()
-        self.assertEqual(P.current.excluded, ["docs/notas.md"])
+        self.assertEqual(P.current.excluded, ["docs/notes.md"])
 
     def test_failed_save_leaves_the_value_as_it_was(self):
         self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", os.environ["ORBIT_MENU_CONFIG"])
@@ -214,7 +278,7 @@ class VersionTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder, True)
         (folder / "v.py").write_bytes('# versi\xf3n\nAPP = "3.1"\n'.encode("latin-1"))
         self.assertEqual(
-            version.read(store.new_project("x", folder, version_archivo="v.py", version_variable="APP")), "3.1"
+            version.read(store.new_project("x", folder, version_file="v.py", version_variable="APP")), "3.1"
         )
 
     def test_the_next_ones(self):
@@ -226,38 +290,38 @@ class NewNameTests(unittest.TestCase):
     """The menu used to be called Pykito Menu: what was set up with that name keeps working."""
 
     def setUp(self):
-        self.folder = Path(tempfile.mkdtemp(prefix="nombre nuevo "))
+        self.folder = Path(tempfile.mkdtemp(prefix="new name "))
         self.addCleanup(shutil.rmtree, self.folder, True)
 
     def test_old_environment_variables_still_work(self):
         from orbit.constants import env
 
-        os.environ["PYKITO_PRUEBA"] = "viejo"
-        self.addCleanup(os.environ.pop, "PYKITO_PRUEBA", None)
-        self.assertEqual(env("PRUEBA"), "viejo")
-        os.environ["ORBIT_PRUEBA"] = "nuevo"
-        self.addCleanup(os.environ.pop, "ORBIT_PRUEBA", None)
-        self.assertEqual(env("PRUEBA"), "nuevo")
+        os.environ["PYKITO_TRIAL"] = "old"
+        self.addCleanup(os.environ.pop, "PYKITO_TRIAL", None)
+        self.assertEqual(env("TRIAL"), "old")
+        os.environ["ORBIT_TRIAL"] = "new"
+        self.addCleanup(os.environ.pop, "ORBIT_TRIAL", None)
+        self.assertEqual(env("TRIAL"), "new")
 
     def test_the_old_data_folder_is_copied_once_and_kept(self):
         old, new = self.folder / "PykitoMenu", self.folder / "Orbit"
         old.mkdir()
-        (old / "proyectos.json").write_text('{"version": 1, "proyectos": []}', encoding="utf-8")
+        (old / "projects.json").write_text('{"version": 1, "projects": []}', encoding="utf-8")
         store.bring_old_data(old, new)
-        self.assertTrue((new / "proyectos.json").is_file())
-        self.assertTrue((old / "proyectos.json").is_file())
-        (new / "proyectos.json").write_text("cambiado", encoding="utf-8")
+        self.assertTrue((new / "projects.json").is_file())
+        self.assertTrue((old / "projects.json").is_file())
+        (new / "projects.json").write_text("changed", encoding="utf-8")
         store.bring_old_data(old, new)
-        self.assertEqual((new / "proyectos.json").read_text(encoding="utf-8"), "cambiado")
+        self.assertEqual((new / "projects.json").read_text(encoding="utf-8"), "changed")
 
     def test_a_gitignore_written_with_the_old_name_is_not_marked_twice(self):
         from orbit.git.repo import ensure_gitignore
 
         (self.folder / ".gitignore").write_text("# Entornos virtuales (Pykito Menu)\n/.venv/\n", encoding="utf-8")
-        added, warning = ensure_gitignore(self.folder, [{"nombre": "Otro", "carpeta": ".venv2", "binding": ""}])
+        added, warning = ensure_gitignore(self.folder, [{"name": "Other", "folder": ".venv2", "binding": ""}])
         text = (self.folder / ".gitignore").read_text(encoding="utf-8")
         self.assertEqual(added, [".venv2", "__pycache__/", "*.py[cod]"])
-        self.assertEqual(text.count("# Entornos virtuales"), 1)
+        self.assertEqual((text.count("# Entornos virtuales"), text.count("# Virtual")), (1, 0))
 
 
 class OpeningTests(unittest.TestCase):
@@ -271,14 +335,14 @@ class OpeningTests(unittest.TestCase):
             mock.patch.dict(system.os.environ, {"VISUAL": "", "EDITOR": ""}),
             mock.patch.object(system, "start_quietly", lambda command, *_: started.append(command)),
         ):
-            system.edit("notas.md", line, editor)
+            system.edit("notes.md", line, editor)
         return started[0]
 
     def test_the_editor_the_line_and_the_program_of_the_system(self):
-        self.assertEqual(self.open("linux", "code", ["code"], 7), ["/bin/code", "-g", "notas.md:7"])
-        self.assertEqual(self.open("linux", "gedit", ["gedit"], 7), ["/bin/gedit", "notas.md"])
-        self.assertEqual(self.open("linux", "code", ["xdg-open"]), ["xdg-open", "notas.md"])
-        self.assertEqual(self.open("darwin", "code", ["open"]), ["open", "notas.md"])
+        self.assertEqual(self.open("linux", "code", ["code"], 7), ["/bin/code", "-g", "notes.md:7"])
+        self.assertEqual(self.open("linux", "gedit", ["gedit"], 7), ["/bin/gedit", "notes.md"])
+        self.assertEqual(self.open("linux", "code", ["xdg-open"]), ["xdg-open", "notes.md"])
+        self.assertEqual(self.open("darwin", "code", ["open"]), ["open", "notes.md"])
         with self.assertRaises(OSError):
             self.open("linux", "code", [])
 
@@ -290,7 +354,7 @@ class OpeningTests(unittest.TestCase):
             "https://ana:clave@github.com/ana/app",
         ):
             self.assertEqual(open_with.web_address(remote), "https://github.com/ana/app")
-        self.assertEqual(open_with.web_address("C:/carpeta/servidor"), "")
+        self.assertEqual(open_with.web_address("C:/folder/server"), "")
 
 
 if __name__ == "__main__":

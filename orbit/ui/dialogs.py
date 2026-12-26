@@ -140,7 +140,7 @@ class Dialog(Screen):
                 self.activate(self.focus)
             return
         if self.field is None and key.is_char():
-            index = self.shortcuts.get(key.char.lower())
+            index = self.shortcuts.get(key.char.lower(), buttons.pressed(key, self.buttons))
             if index is not None:
                 self.activate(index)
 
@@ -218,7 +218,10 @@ class Dialog(Screen):
         )
 
     def _place_buttons(self, rows, zones, room):
-        """The buttons in their rows. If the ones of a row do not fit in it, they take more."""
+        """The buttons in their rows. If the ones of a row do not fit in it, they take more. With a box to type in, a
+        number is part of what is typed, so they have none."""
+        labels = [button.label for button in self.buttons]
+        labels = buttons.numbered(labels) if self.field is None else labels
         indexes, groups = list(range(len(self.buttons))), []
         for count in self.button_rows or (len(self.buttons),):
             groups.append(indexes[:count])
@@ -227,7 +230,7 @@ class Dialog(Screen):
             if number:
                 rows.append("")
             lit = next((place for place, i in enumerate(group) if self.lit(i)), -1)
-            boxes, places = buttons.draw([self.buttons[i].label for i in group], lit, room)
+            boxes, places = buttons.draw([labels[i] for i in group], lit, room)
             for i, (row, start, end) in zip(group, places, strict=True):
                 zones[("b", i)] = (len(rows) + row, start, end)
             rows += boxes

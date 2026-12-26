@@ -61,8 +61,9 @@ class Splash(Screen):
         typed = tagline[: int(max(0.0, (p - 0.65) / 0.3) * len(tagline))]
         cursor = style.cyan("▌") if p > 0.6 and (p < 1 or int(self.now() * 2) % 2 == 0) else ""
         body = [*self._checks(p), "", *(row if i < shown else "" for i, row in enumerate(drawing)), ""]
-        body.append(style.gray(typed) + cursor)
-        left = max(0, (columns - 1 - max(width(line) for line in [*drawing, tagline])) // 2)
+        wide = max(width(line) for line in [*drawing, tagline])
+        body.append(" " * ((wide - width(tagline)) // 2) + style.gray(typed) + cursor)
+        left = max(0, (columns - 1 - wide) // 2)
         lines = [""] * max(0, (rows - len(body) - 2) // 2) + [" " * left + line for line in body]
         lines += [""] * max(0, rows - len(lines) - 1)
         hint = style.gray(t("splash.skip"))

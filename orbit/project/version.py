@@ -23,10 +23,10 @@ _PLACES = (
 
 def find(data):
     """(file, version, pattern) of where the version is, or None. What the settings say goes first."""
-    folder = Path(data["carpeta"])
-    if data["version_archivo"]:
+    folder = Path(data["folder"])
+    if data["version_file"]:
         pattern = _QUOTED.format(name=re.escape(data["version_variable"] or "__version__"))
-        return _match(folder / data["version_archivo"], pattern)
+        return _match(folder / data["version_file"], pattern)
     for name, pattern in _PLACES:
         found = _match(folder / name, pattern)
         if found:

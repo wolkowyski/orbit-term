@@ -1,4 +1,5 @@
 {
+  "name": "Contrast",
   "base": {
     "fg": "#FFFFFF",
     "bg": "#000000"

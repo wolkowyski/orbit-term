@@ -1,13 +1,13 @@
 {
-  "menu_name": "Menú de Git",
+  "menu_name": "Git",
   "section_versions": "Versiones",
-  "section_changes": "Cambios sin guardar",
+  "section_changes": "Cambios",
   "section_history": "Historial",
   "section_branches": "Ramas",
   "section_maintenance": "Mantenimiento",
   "section_github": "GitHub",
-  "option_commit": "Hacer commit de todo",
-  "option_tag": "Taggear una versión",
+  "option_commit": "Guardar todo (commit)",
+  "option_tag": "Etiquetar una versión",
   "option_zip": "Crear zip de una versión",
   "option_discard": "Deshacer cambios sin guardar",
   "option_history": "Ver el historial",
@@ -245,10 +245,10 @@
   "search_message": "En los mensajes",
   "search_code": "En el código que cambiaron",
   "search_author": "Por persona",
-  "help_bar": "[↑↓←→] moverse  [Enter] elegir  [Ctrl+K] buscar todo  [Esc] volver  [F1] ayuda",
   "option_summary": "Ver resumen por archivo",
   "option_show_commit": "Ver qué cambió en un commit",
   "new_files_not_above": "Archivos nuevos, que no salen arriba:",
   "pick_commit_to_see": "¿De qué commit?",
-  "nothing_to_compare": "Todavía no hay commits con los que comparar."
+  "nothing_to_compare": "Todavía no hay commits con los que comparar.",
+  "section_more_history": "Más del historial"
 }

@@ -21,15 +21,15 @@ CARGO = """   Compiling demo v0.1.0 (C:\\demo)
      Running unittests src/lib.rs (target/debug/deps/demo-0a1b)
 
 running 3 tests
-test tests::suma ... ok
-test tests::lento ... ignored
-test tests::resta ... FAILED
+test tests::add ... ok
+test tests::slow ... ignored
+test tests::take ... FAILED
 
 failures:
 
----- tests::resta stdout ----
+---- tests::take stdout ----
 
-thread 'tests::resta' (4242) panicked at src/lib.rs:14:9:
+thread 'tests::take' (4242) panicked at src/lib.rs:14:9:
 assertion `left == right` failed
   left: 4
  right: 5
@@ -37,7 +37,7 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 
 failures:
-    tests::resta
+    tests::take
 
 test result: FAILED. 1 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -47,52 +47,52 @@ running 0 tests
 """
 GO = [
     {"Action": "start", "Package": "ex.com/app/calc"},
-    {"Action": "run", "Package": "ex.com/app/calc", "Test": "TestSuma"},
-    {"Action": "output", "Package": "ex.com/app/calc", "Test": "TestSuma", "Output": "--- PASS: TestSuma (0.00s)\n"},
-    {"Action": "pass", "Package": "ex.com/app/calc", "Test": "TestSuma", "Elapsed": 0},
+    {"Action": "run", "Package": "ex.com/app/calc", "Test": "TestAdd"},
+    {"Action": "output", "Package": "ex.com/app/calc", "Test": "TestAdd", "Output": "--- PASS: TestAdd (0.00s)\n"},
+    {"Action": "pass", "Package": "ex.com/app/calc", "Test": "TestAdd", "Elapsed": 0},
     {
         "Action": "output",
         "Package": "ex.com/app/calc",
-        "Test": "TestResta/negativos",
-        "Output": "    calc_test.go:12: quería 5 y salió 4\n",
+        "Test": "TestTake/negatives",
+        "Output": "    calc_test.go:12: wanted 5 and got 4\n",
     },
-    {"Action": "fail", "Package": "ex.com/app/calc", "Test": "TestResta/negativos", "Elapsed": 0},
-    {"Action": "fail", "Package": "ex.com/app/calc", "Test": "TestResta", "Elapsed": 0},
+    {"Action": "fail", "Package": "ex.com/app/calc", "Test": "TestTake/negatives", "Elapsed": 0},
+    {"Action": "fail", "Package": "ex.com/app/calc", "Test": "TestTake", "Elapsed": 0},
     {"Action": "fail", "Package": "ex.com/app/calc", "Elapsed": 0.01},
 ]
 JEST = """FAIL src/calc.test.js
   calc
-    ✓ suma (2 ms)
-    ✕ resta (3 ms)
+    ✓ add (2 ms)
+    ✕ take (3 ms)
 
-  ● calc › resta
+  ● calc › take
 
     expect(received).toBe(expected) // Object.is equality
 
       at Object.<anonymous> (src/calc.test.js:9:20)
 """
 NODE = """▶ calc
-  ✔ suma (0.4ms)
-  ✖ resta (0.9ms)
+  ✔ add (0.4ms)
+  ✖ take (0.9ms)
 ✖ calc (2.1ms)
 ℹ tests 2
 
 ✖ failing tests:
 
 test at test/calc.test.js:7:3
-✖ resta (0.9ms)
+✖ take (0.9ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 """
 VITEST = """ RUN  v5.1.2 C:/demo
 
- ✓ src/uno.test.js > suma 1ms
- × src/dos.test.js > calc > resta 5ms
+ ✓ src/one.test.js > add 1ms
+ × src/two.test.js > calc > take 5ms
    → expected 1 to be 2 // Object.is equality
 
- FAIL  src/dos.test.js > calc > resta
+ FAIL  src/two.test.js > calc > take
 AssertionError: expected 1 to be 2 // Object.is equality
 
- ❯ src/dos.test.js:3:11
+ ❯ src/two.test.js:3:11
 """
 
 
@@ -111,7 +111,7 @@ class ReadersTests(unittest.TestCase):
             [(g.key, g.count, g.results) for g in run.groups.values()], [("src/lib.rs", 3, ["ok", "skip", "fail"])]
         )
         [failure] = run.failures
-        self.assertEqual((failure["id"], failure["file"], failure["line"]), ("tests::resta", "src/lib.rs", 14))
+        self.assertEqual((failure["id"], failure["file"], failure["line"]), ("tests::take", "src/lib.rs", 14))
         self.assertEqual(failure["reason"], "assertion `left == right` failed")
         self.assertFalse(run.cut_short())
 
@@ -121,9 +121,9 @@ class ReadersTests(unittest.TestCase):
         [failure] = run.failures
         self.assertEqual(
             (failure["id"], failure["file"], failure["line"], failure["reason"]),
-            ("ex.com/app/calc.TestResta", "calc/calc_test.go", 12, "quería 5 y salió 4"),
+            ("ex.com/app/calc.TestTake", "calc/calc_test.go", 12, "wanted 5 and got 4"),
         )
-        self.assertIn("--- PASS: TestSuma (0.00s)", run.output)  # what is read is Go's text, not its JSON
+        self.assertIn("--- PASS: TestAdd (0.00s)", run.output)  # what is read is Go's text, not its JSON
 
     def test_go_that_does_not_compile(self):
         run = fed(
@@ -144,9 +144,9 @@ class ReadersTests(unittest.TestCase):
 
     def test_javascript(self):
         for output, passed, failed, file, line in (
-            (JEST, 1, "resta", "src/calc.test.js", 9),
-            (NODE, 1, "resta", "test/calc.test.js", 7),
-            (VITEST, 1, "calc > resta", "src/dos.test.js", 3),
+            (JEST, 1, "take", "src/calc.test.js", 9),
+            (NODE, 1, "take", "test/calc.test.js", 7),
+            (VITEST, 1, "calc > take", "src/two.test.js", 3),
         ):
             run = fed("checks", output.splitlines())
             results = [r for g in run.groups.values() for r in g.results]
@@ -158,24 +158,24 @@ class ReadersTests(unittest.TestCase):
             "",
             [
                 '@orbit {"kind": "plan", "groups": [{"key": "git", "count": 2}]}',
-                "una línea \033[2Jcualquiera",
+                "some \x1b[2Jline",
                 '..@orbit {"kind": "result", "id": "c", "group": "git", "outcome": "ok"}',
-                "@orbit roto",
+                "@orbit broken",
                 '@orbit {"kind": "result", "id": "b", "group": "git", "outcome": "fail", "reason": "\\u001b[2Jx"}',
                 '@orbit {"kind": "done"}',
             ],
         )
         self.assertEqual((run.total(), run.done()), (2, 2))
-        self.assertEqual(run.output, ["una línea cualquiera", "..", "@orbit roto"])
+        self.assertEqual(run.output, ["some line", "..", "@orbit broken"])
         self.assertEqual(run.failures[0]["reason"], "x")
 
 
 PROJECT = {
-    "calc.py": "def suma(a, b):\n    return a + b\n",
+    "calc.py": "def add(a, b):\n    return a + b\n",
     "tests/test_calc.py": (
         "import unittest\nimport calc\n\n\nclass Calc(unittest.TestCase):\n"
-        "    def test_suma(self):\n        self.assertEqual(calc.suma(2, 2), 4)\n\n"
-        "    def test_resta(self):\n        self.assertEqual(calc.suma(2, -2), 1)\n"
+        "    def test_add(self):\n        self.assertEqual(calc.add(2, 2), 4)\n\n"
+        "    def test_take(self):\n        self.assertEqual(calc.add(2, -2), 1)\n"
     ),
 }
 
@@ -204,7 +204,7 @@ class UnittestHelperTests(unittest.TestCase):
         [failure] = run.failures
         self.assertEqual(
             (failure["id"], failure["file"].replace("\\", "/"), failure["line"]),
-            ("test_calc.Calc.test_resta", "tests/test_calc.py", 10),
+            ("test_calc.Calc.test_take", "tests/test_calc.py", 10),
         )
         self.assertIn("0 != 1", failure["reason"])
         self.assertIn("FAILED", done.stderr)  # unittest's own output is still there
@@ -212,7 +212,7 @@ class UnittestHelperTests(unittest.TestCase):
     def test_a_tests_package_and_one_test_alone(self):
         run, _ = self.run_helper({**PROJECT, "tests/__init__.py": ""}, top=".")
         self.assertEqual(list(run.groups), ["test_calc"])
-        run, done = self.run_helper(PROJECT, "test_calc.Calc.test_suma")
+        run, done = self.run_helper(PROJECT, "test_calc.Calc.test_add")
         self.assertEqual((done.returncode, run.done()), (0, 1))
 
     def test_no_tests_ends_with_code_5(self):
@@ -246,10 +246,10 @@ class UnittestHelperTests(unittest.TestCase):
     def test_a_file_that_cannot_be_imported_and_a_failed_setup_say_whose_they_are(self):
         run, _ = self.run_helper(
             {
-                "tests/test_a.py": "import no_existe\n",
+                "tests/test_a.py": "import not_there\n",
                 "tests/test_b.py": (
                     "import unittest\nclass T(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls):\n"
-                    "        raise ValueError('sin base')\n    def test_1(self): pass\n"
+                    "        raise ValueError('no base')\n    def test_1(self): pass\n"
                 ),
             }
         )
@@ -261,14 +261,14 @@ class PytestPluginTests(unittest.TestCase):
         """pytest may not be installed here: its reports are imitated, with the same names."""
         script = (
             "import sys; sys.path.insert(0, sys.argv[1]); import orbit_live as o; from types import SimpleNamespace as F\n"
-            "a = 'tests/test_a.py::test_uno'; b = 'tests/test_a.py::test_dos'\n"
+            "a = 'tests/test_a.py::test_one'; b = 'tests/test_a.py::test_two'\n"
             "o.pytest_collection_finish(F(items=[F(nodeid=a), F(nodeid=b)]))\n"
             "print('.', end='', flush=True)\n"
             "o.pytest_runtest_logreport(F(nodeid=a, when='call', passed=True, failed=False, skipped=False))\n"
             "crash = F(reprcrash=F(message='assert 1 == 2\\n + where', path='x', lineno=9), reprtraceback=F(reprentries=["
             "F(reprfileloc=F(path='tests/test_a.py', lineno=7)), F(reprfileloc=F(path='lib.py', lineno=9))]))\n"
             "o.pytest_runtest_logreport(F(nodeid=b, when='call', passed=False, failed=True, skipped=False, longrepr=crash,"
-            " location=('tests/test_a.py', 3, 'test_dos')))\n"
+            " location=('tests/test_a.py', 3, 'test_two')))\n"
             "o.pytest_sessionfinish(None)\n"
         )
         done = subprocess.run(
@@ -290,29 +290,29 @@ class CommandTests(unittest.TestCase):
                 "vitest",
                 ["npm", "run", "test"],
                 "npm run test -- --reporter=verbose",
-                "src/a.test.js::calc > resta",
-                "npm run test -- --reporter=verbose src/a.test.js -t resta",
+                "src/a.test.js::calc > take",
+                "npm run test -- --reporter=verbose src/a.test.js -t take",
             ),
             (
                 "jest",
                 ["pnpm", "run", "test"],
                 "pnpm run test --verbose",
-                "tests::suma",
-                "pnpm run test --verbose -t suma",
+                "tests::add",
+                "pnpm run test --verbose -t add",
             ),
             (
                 "cargo",
                 ["cargo", "test"],
                 "cargo test --no-fail-fast",
-                "tests::suma",
-                "cargo test tests::suma -- --exact",
+                "tests::add",
+                "cargo test tests::add -- --exact",
             ),
             (
                 "go",
                 ["go", "test", "-json", "./..."],
                 "go test -json ./...",
-                "ex.com/app/calc.TestSuma",
-                "go test -json -run ^TestSuma$ ex.com/app/calc",
+                "ex.com/app/calc.TestAdd",
+                "go test -json -run ^TestAdd$ ex.com/app/calc",
             ),
             (
                 "pytest",
@@ -346,13 +346,13 @@ class LiveScreenTests(UITestCase):
         text = self.shown(
             self.screen_after(
                 [
-                    {"kind": "plan", "groups": [{"key": "a", "name": "Piezas", "count": 4}]},
+                    {"kind": "plan", "groups": [{"key": "a", "name": "Pieces", "count": 4}]},
                     {"kind": "result", "id": "x", "group": "a", "outcome": "ok"},
                 ],
                 finished=False,
             )
         )
-        for piece in ("◐ Piezas", "●○○○", "1/4", "Terminar proceso"):
+        for piece in ("◐ Pieces", "●○○○", "1/4", "Stop the program"):
             self.assertIn(piece, text)
 
     def test_the_failures_one_by_one_and_what_can_be_done_with_them(self):
@@ -362,7 +362,7 @@ class LiveScreenTests(UITestCase):
                 "id": f"t{i}",
                 "group": "a",
                 "outcome": "fail",
-                "description": f"falla {i}",
+                "description": f"failure {i}",
                 "file": "a.py",
                 "line": i,
             }
@@ -372,11 +372,11 @@ class LiveScreenTests(UITestCase):
         screen = self.screen_after(
             [{"kind": "plan", "groups": [{"key": "a", "count": 2}]}, *failures],
             tool="pytest",
-            open_failure=lambda f: opened.append(f["line"]) or "Abierto",
+            open_failure=lambda f: opened.append(f["line"]) or "Opened",
         )
-        self.assertIn("falla 1", self.shown(screen))
+        self.assertIn("failure 1", self.shown(screen))
         screen.on_key(key("down"))
-        self.assertIn("fallo 2 de 2", self.shown(screen))
+        self.assertIn("failure 2 of 2", self.shown(screen))
         screen.press("open")
         self.assertEqual(opened, [2])
         screen.press("one")
@@ -403,7 +403,7 @@ class OutputTests(UITestCase):
 
         from support import esc
 
-        process = self.program("import itertools\nfor i in itertools.count(): print('línea', i)")
+        process = self.program("import itertools\nfor i in itertools.count(): print('line', i)")
         began = time.monotonic()
 
         def after_a_second(terminal):
@@ -423,13 +423,13 @@ class OutputTests(UITestCase):
     def test_half_a_line_is_shown_and_other_alphabets_are_read(self):
         source = programs.read_output(
             self.program(
-                "import sys, time; w = sys.stdout.buffer.write; w('¿Seguro? '.encode()); sys.stdout.flush(); time.sleep(0.3);"
-                "w('sí\\r\\n'.encode()); w(b'\\xa4\\n' if sys.platform == 'win32' else 'ñ\\n'.encode())"
+                "import sys, time; w = sys.stdout.buffer.write; w('¿Sure? '.encode()); sys.stdout.flush(); time.sleep(0.3);"
+                "w('yés\\r\\n'.encode()); w(b'\\xa4\\n' if sys.platform == 'win32' else 'ñ\\n'.encode())"
             )
         )
         items = list(iter(source.get, None))
-        self.assertEqual(items[0], ("¿Seguro? ", False))
-        self.assertIn(("¿Seguro? sí", True), items)
+        self.assertEqual(items[0], ("¿Sure? ", False))
+        self.assertIn(("¿Sure? yés", True), items)
         self.assertEqual(items[-1][0], "ñ" if os.name != "nt" else b"\xa4".decode("oem"))
 
     def test_stopping_a_program_stops_what_it_started(self):

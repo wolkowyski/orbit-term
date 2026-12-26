@@ -65,15 +65,15 @@ class ReadableTests(ProgramTestCase):
         super().setUp()
         self.addCleanup(style.set_depth, 24)
         self.addCleanup(style.forget)
-        self.add_project("Uno")
-        self.add_project("No está", "/no/existe")
-        P.projects[0]["favorito"] = True
+        self.add_project("One")
+        self.add_project("Not there", "/not/there")
+        P.projects[0]["favorite"] = True
         found = status.Status()
         found.exists = found.has_git = True
-        found.branch, found.commit, found.subject, found.commit_time = "main", "abc1234", "arreglo", 1_700_000_000
+        found.branch, found.commit, found.subject, found.commit_time = "main", "abc1234", "repair", 1_700_000_000
         found.changes, found.ahead, found.behind = 3, 1, 2
         found.tests, found.test_history = (False, 1_700_000_000), [True, False]
-        home._known[P.projects[0]["carpeta"]] = found
+        home._known[P.projects[0]["folder"]] = found
 
     def frames(self):
         """The first screen, a menu of all kinds of options and a question with a box."""
@@ -84,15 +84,19 @@ class ReadableTests(ProgramTestCase):
         rows = screen.render(110, 40).lines
         screen.on_key(key("down"))
         rows += screen.render(110, 40).lines
-        options = [section("Una"), item("1", "Normal", "extra", about="para algo"), item("2", "Peligro", danger=True)]
-        options += [item("3", "Gris", style.green("sí"), gray=True), back("Volver")]
+        options = [
+            section("One"),
+            item("1", "Normal", "extra", about="for something"),
+            item("2", "Danger", danger=True),
+        ]
+        options += [item("3", "Gris", style.green("yes"), gray=True), back("Back")]
         menu = MenuScreen(options, header=[style.head("A", "B", right="C"), style.gray("intro"), ""])
         for _ in range(4):
             rows += menu.render(100, 30).lines
             menu.on_key(key("down"))
-        dialog = Dialog("Título", ["hola", ("gris", "gray")], [Button("Sí", "s"), Button("No", "n")], field="Nombre")
+        dialog = Dialog("Title", ["hello", ("gris", "gray")], [Button("Yes", "s"), Button("No", "n")], field="Name")
         rows += dialog.render(100, 30).lines
-        dialog.field.set("escrito")
+        dialog.field.set("written")
         return rows + dialog.render(100, 30).lines
 
     def check(self, own=None):
@@ -121,7 +125,7 @@ class ReadableTests(ProgramTestCase):
 
     def test_the_classic_theme_over_the_colors_of_anybody(self):
         """In a terminal painted in beige, the letters of the buttons were beige over beige."""
-        style.use_theme("clasico")
+        style.use_theme("terminal")
         for depth in (24, 8):
             style.set_depth(depth)
             for letters, back, palette in (BEIGE, SOLARIZED, WHITE):
@@ -129,34 +133,73 @@ class ReadableTests(ProgramTestCase):
                 self.check((letters, back))
 
     def test_the_classic_theme_without_knowing_them_swaps_the_ones_there_are(self):
-        style.use_theme("clasico")
+        style.use_theme("terminal")
         self.check()
         self.assertEqual((style.HIGHLIGHT, style.BOX), (style.INVERSE, ""))
 
+    def test_the_background_can_be_the_one_of_the_terminal(self):
+        """The colors stay the ones of the theme, and are read over whatever there is behind."""
+        self.addCleanup(style.set_own_background, True)
+        style.set_own_background(False)
+        for letters, back, palette in (BEIGE, SOLARIZED, WHITE):
+            style.learn(letters, back, palette)
+            for name in style.available_themes():
+                style.use_theme(name)
+                self.assertNotIn("48;", style.base())
+                self.check((letters, back))
+
+    def test_a_theme_is_the_same_in_every_terminal(self):
+        """Old: over the colors of somebody else, the ones of Orbit were others."""
+        style.use_theme("night")
+        alone = style.PALETTE.copy(), style.base()
+        for letters, back, palette in (BEIGE, WHITE):
+            style.learn(letters, back, palette)
+            self.assertEqual((style.PALETTE, style.base()), alone)
+
     def test_a_terminal_with_16_colors_gets_the_classic_theme(self):
         style.set_depth(4)
-        style.use_theme("nocturno")
-        self.assertEqual((style.theme(), style.base(), style.HIGHLIGHT), ("nocturno", "", style.INVERSE))
+        style.use_theme("night")
+        self.assertEqual((style.theme(), style.base(), style.HIGHLIGHT), ("night", "", style.INVERSE))
         self.check()
 
     def test_the_colors_of_the_terminal_arrive_while_a_screen_is_open(self):
-        style.use_theme("clasico")
+        style.use_theme("terminal")
         self.session(Colors(*BEIGE), enter()).pause()
         self.assertIn("38;2;", style.PALETTE["cyan"][0])
-        style.use_theme("nocturno")
+        style.use_theme("night")
         self.assertIn("48;2;15;17;23", style.base())  # the others stay as they are
 
-    def test_how_many_colors_a_terminal_says_it_has(self):
+    def test_how_many_colors_a_terminal_gets(self):
+        """Old: one that only said 256 got those, and there every theme looked gray."""
         for variables, bits in (
             ({"TERM": "xterm-256color", "COLORTERM": "truecolor"}, 24),
             ({"TERM": "xterm-kitty"}, 24),
             ({"TERM": "xterm-256color", "TERM_PROGRAM": "vscode"}, 24),
-            ({"TERM": "xterm-256color"}, 8),
-            ({"TERM": "tmux-256color"}, 8),
+            ({"TERM": "xterm-256color"}, 24),
+            ({"TERM": "xterm-256color", "TERM_PROGRAM": "Apple_Terminal"}, 8),
+            ({"TERM": "xterm-256color", "ORBIT_COLORS": "256"}, 8),
+            ({"TERM": "tmux-256color"}, 24),
+            ({"TERM": "screen-256color"}, 8),
             ({"TERM": "linux"}, 4),
             ({}, 4),
         ):
             self.assertEqual(style.color_depth(variables), bits, variables)
+
+
+class LogoTests(unittest.TestCase):
+    def test_every_pixel_is_square_and_the_satellite_never_changes_its_shape(self):
+        """Old: it was drawn with quarters of a letter, twice as tall as wide, and was bent as it went around."""
+        for size, art in logo.SIZES.items():
+            for step in range(logo.STEPS):
+                pixels = logo._pixels(size, step)
+                dots = [place for place, what in pixels.items() if what == "satellite"]
+                columns, rows = {x for x, _ in dots}, {y for _, y in dots}
+                side = len(art["satellite"])
+                self.assertEqual((len(columns), len(rows), len(dots)), (side, side, side * side), (size, step))
+                self.assertTrue(min(columns | rows) >= 0 and max(columns | rows) < art["side"], (size, step))
+                rows = logo.rows(size, step * logo.TURN / logo.STEPS)
+                self.assertLessEqual(set(strip_ansi("".join(rows))), set(" ▀▄█"))
+                self.assertEqual(len({width(row) for row in rows}), 1)
 
 
 class SignsTests(ProgramTestCase):
@@ -167,8 +210,8 @@ class SignsTests(ProgramTestCase):
 
     def test_only_the_signs_there_are_get_to_the_console(self):
         self.addCleanup(setattr, logo, "plain", False)
-        self.add_project("Uno")
-        P.projects[0]["favorito"] = True
+        self.add_project("One")
+        P.projects[0]["favorite"] = True
         store.save(P.projects)
         terminal = FakeTerminal([enter(), *text("5"), enter(), esc(), esc(), key("right"), key("up"), enter()], 110, 40)
         terminal.signs = signs.table()
@@ -187,16 +230,10 @@ class SignsTests(ProgramTestCase):
 class NothingIsLostTests(ProgramTestCase):
     """What earlier versions had and a new look must not leave out."""
 
-    def test_every_option_says_what_it_is_for(self):
+    def test_what_can_lose_work_says_what_happens(self):
+        """The options that speak for themselves have no explanation. The ones in red always have it."""
         catalog.load()
-        for language in i18n.available_languages():
-            i18n.load(language)
-            without = [
-                a.id for a in actions._registry.values() if not a.about() and not a.id.startswith("settings:edit")
-            ]
-            self.assertEqual(without, [], language)
-            for name in home.OPTIONS:
-                self.assertTrue(i18n.has(f"about.home:{name}"), (language, name))
+        self.assertEqual([a.id for a in actions._registry.values() if a.danger and not a.about()], [])
 
     def test_no_explanation_is_of_something_that_is_not_there(self):
         catalog.load()
@@ -205,21 +242,21 @@ class NothingIsLostTests(ProgramTestCase):
         self.assertEqual([k for k in texts if not k.startswith(own) and k not in actions._registry], [])
 
     def test_the_themes_of_every_version_are_there(self):
-        themes = {"clasico", "nocturno", "claro", "contraste", "brasa", "fosforo", "piton", "ambar", "bosque"}
-        self.assertLessEqual(themes | {"grafito", "oceano", "sakura"}, set(style.available_themes()))
+        themes = {"terminal", "night", "light", "contrast", "ember", "phosphor", "python", "amber", "forest"}
+        self.assertLessEqual(themes | {"graphite", "ocean", "sakura"}, set(style.available_themes()))
 
     def test_the_tools(self):
         self.run_program(
             *text("6"),
             enter(),
-            lambda t: self.assertIsNotNone(t.screen.find("Correr todas las pruebas")) or [],
+            lambda t: self.assertIsNotNone(t.screen.find("Run every test")) or [],
             *text("1"),
             enter(),
-            lambda t: self.assertIsNotNone(t.screen.find("Colores")) or [],
+            lambda t: self.assertIsNotNone(t.screen.find("Colors")) or [],
             esc(),
             *text("4"),
             enter(),
-            lambda t: self.assertIsNotNone(t.screen.find("No hay fallos guardados")) or [],
+            lambda t: self.assertIsNotNone(t.screen.find("There are no failures saved")) or [],
             enter(),
             *text("5"),
             enter(),

@@ -46,11 +46,11 @@ class RibbonTests(unittest.TestCase):
         rows = [
             drawn(r)
             for r in graph.ribbon(
-                points, 50, selected=0, now=now, day_names=["L", "M", "X", "J", "V", "S", "D"], today_name="hoy"
+                points, 50, selected=0, now=now, day_names=["M", "T", "W", "T", "F", "S", "S"], today_name="now"
             )
         ]
         self.assertEqual(len(rows), 4)
-        self.assertIn("hoy", rows[0])
+        self.assertIn("now", rows[0])
         self.assertEqual(rows[1].count("●"), 3)
         self.assertEqual(rows[2].count("●"), 1)  # the commit of another branch, on its own row
         self.assertIn("◆v1.0", rows[3])
@@ -86,11 +86,11 @@ class HistoryScreenTests(GitTestCase):
 
     def setUp(self):
         super().setUp()
-        self.repo.commit("a.txt", "dos\n", "segundo")
+        self.repo.commit("a.txt", "two\n", "second")
         self.repo.git("checkout", "-q", "-b", "idea")
-        self.repo.commit("idea.txt", "x\n", "una idea")
+        self.repo.commit("idea.txt", "x\n", "an idea")
         self.repo.git("checkout", "-q", "main")
-        self.repo.commit("b.txt", "b\n", "tercero")
+        self.repo.commit("b.txt", "b\n", "third")
         self.repo.git("merge", "-q", "--no-edit", "idea")
         self.repo.git("tag", "v0.2", "HEAD~1")
 
@@ -99,8 +99,8 @@ class HistoryScreenTests(GitTestCase):
             history.show_history,
             assert_on_screen("├─╮"),
             assert_on_screen("├─╯"),
-            assert_on_screen("tercero ◆ v0.2"),
-            assert_on_screen("una idea (idea)"),
+            assert_on_screen("third ◆ v0.2"),
+            assert_on_screen("an idea (idea)"),
             assert_on_screen("+ idea.txt +1"),
             key("down"),
             key("down"),
@@ -116,15 +116,15 @@ class HistoryScreenTests(GitTestCase):
             enter(),
             wait_for("diff --git a/b.txt"),
             esc(),
-            assert_on_screen("Historial"),
+            assert_on_screen("History"),
             esc(),
         )
 
     def test_the_end_of_the_list_brings_older_commits(self):
         self.repo.git("branch", "-q", "-D", "idea")  # with a single tip, commits of the same second keep their order
         self.repo.git("tag", "-d", "v0.2")
-        self.repo.commit("c.txt", "c\n", "cuarto")
-        self.repo.commit("d.txt", "d\n", "quinto")
+        self.repo.commit("c.txt", "c\n", "fourth")
+        self.repo.commit("d.txt", "d\n", "fifth")
         with mock.patch.object(history_screen, "BATCH", 2):
             self.act(
                 history.show_history,
@@ -143,26 +143,26 @@ class HistoryScreenTests(GitTestCase):
         self.act(
             history.show_history,
             key("end"),
-            on_text("Volver acá"),
-            assert_on_screen("primero"),
+            on_text("Go back here"),
+            assert_on_screen("first"),
             esc(),
-            char("s"),
-            wait_for("Listo. Para regresar"),
+            char("y"),
+            wait_for("Done. To come back"),
             enter(),
-            assert_on_screen("Historial"),
+            assert_on_screen("History"),
             esc(),
         )
-        self.assertIn("Volver al estado de", self.log()[0])
-        self.assertEqual((self.repo.path / "a.txt").read_text(), "uno\n")
+        self.assertIn("Back to the state of", self.log()[0])
+        self.assertEqual((self.repo.path / "a.txt").read_text(), "one\n")
 
     def test_a_commit_of_another_branch_cannot_be_the_way_back(self):
         self.repo.git("reset", "-q", "--hard", "HEAD~1")  # «una idea» is now only in the branch idea
         self.act(
             history.show_history,
-            assert_on_screen("una idea"),
-            on_text("una idea"),
+            assert_on_screen("an idea"),
+            on_text("an idea"),
             char("v"),
-            assert_on_screen("no es de esta rama"),
+            assert_on_screen("not in this branch"),
             enter(),
             esc(),
         )
@@ -172,18 +172,18 @@ class HistoryScreenTests(GitTestCase):
         import tempfile
         from pathlib import Path
 
-        remote = Path(tempfile.mkdtemp(prefix="remoto "))
+        remote = Path(tempfile.mkdtemp(prefix="remote "))
         self.addCleanup(shutil.rmtree, remote, True)
         self.repo.git("init", "-q", "--bare", str(remote))
         self.repo.git("remote", "add", "origin", str(remote))
         self.repo.git("push", "-q", "-u", "origin", "main")
-        self.repo.commit("c.txt", "c\n", "nuevo")
-        self.act(history.show_history, assert_on_screen("nuevo (main) ↑ sin subir"), esc())
+        self.repo.commit("c.txt", "c\n", "new")
+        self.act(history.show_history, assert_on_screen("new (main) ↑ not uploaded"), esc())
 
     def test_a_narrow_window_puts_the_details_under_the_list(self):
         self.act(
             history.show_history,
-            assert_on_screen("Ver cambios"),
+            assert_on_screen("See the changes"),
             assert_on_screen("+ idea.txt"),
             esc(),
             columns=80,

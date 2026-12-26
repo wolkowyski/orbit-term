@@ -1,58 +1,164 @@
-"""Orbit's logo in letters of the terminal, in the colors of the theme, with its satellite going around. It is drawn by
-tools/logo.py."""
+"""Orbit's logo, in the colors of the theme and with its satellite going around.
 
-import json
+It is pixel art: every letter of the terminal holds two square pixels, the upper and the lower half, so nothing is
+stretched and any font can draw it. There is one drawing for each size, made for it, and not one made smaller."""
+
+import math
 from functools import lru_cache
-from pathlib import Path
 
-from orbit.ui import style
+from orbit.ui import colors, style
 from orbit.ui.text import width
 
-FILE = Path(__file__).resolve().parent.parent / "assets" / "logo.json"
 TURN = 9.0  # seconds of a whole turn
-COLORS = {"c": "cyan", "y": "yellow", "g": "gray"}
+STEPS = 32  # drawings in a turn: about a pixel of the ring in each one
+TONES = 8  # colors of the tail; with more of them there is more to write in each drawing, and it looks the same
+RESTS = 120  # seconds without a key after which it stops moving
+TAIL = 1.35 * math.pi  # how far behind the satellite the ring is still lit
 
-plain = False  # the console lacks the signs with quarters of a letter: the drawing has only halves
+# The ring goes from `inside` to `outside` pixels away from the middle.
+BIG = {
+    "side": 16,
+    "inside": 5.0,
+    "outside": 7.05,
+    "satellite": ("XXX", "XXX", "XXX"),
+    "prompt": ("XX..", ".XX.", "..XX", "..XX", ".XX.", "XX.."),
+    "letters": (
+        "XXXXXXX...XXXXXXX...XX..XXXXXXXXXX",
+        "XXXXXXXX..XXXXXXXX..XX..XXXXXXXXXX",
+        "XX....XX..XX....XX..XX......XX....",
+        "XX....XX..XX....XX..XX......XX....",
+        "XXXXXXXX..XXXXXXX...XX......XX....",
+        "XXXXXXX...XXXXXXXX..XX......XX....",
+        "XX..XX....XX....XX..XX......XX....",
+        "XX...XX...XX....XX..XX......XX....",
+        "XX....XX..XXXXXXXX..XX......XX....",
+        "XX....XX..XXXXXXX...XX......XX....",
+    ),
+}
+SMALL = {
+    "side": 10,
+    "inside": 3.1,
+    "outside": 5.0,
+    "satellite": ("XX", "XX"),
+    "prompt": ("X..", ".X.", "..X", ".X.", "X.."),
+    "letters": (
+        "XXXXX...XXXXX...XX..XXXXXX",
+        "XX..XX..XX..XX..XX..XXXXXX",
+        "XX..XX..XX..XX..XX....XX..",
+        "XXXXX...XXXXX...XX....XX..",
+        "XX.XX...XX..XX..XX....XX..",
+        "XX..XX..XX..XX..XX....XX..",
+        "XX..XX..XXXXX...XX....XX..",
+    ),
+}
+SIZES = {"big": BIG, "small": SMALL}
+GAP = 3  # pixels between the ring and the letters
 
 
-@lru_cache(maxsize=1)
-def _drawings():
-    return json.loads(FILE.read_text(encoding="utf-8"))
+def _stamp(pixels, drawing, x, y, what):
+    for row, line in enumerate(drawing):
+        for column, dot in enumerate(line):
+            if dot == "X":
+                pixels[x + column, y + row] = what
 
 
-def _painted(characters, colors):
-    if not style.enabled():
-        return characters
-    out, before = "", " "
-    for char, color in zip(characters, colors, strict=True):
-        if color != before and char != " ":
-            out += style.RESET + (f"\033[{style.PALETTE[COLORS[color]][0]}m" if color in COLORS else style.BOLD)
-            before = color
-        out += char
-    return out + style.RESET
+@lru_cache(maxsize=128)
+def _pixels(size, step):
+    """{(x, y): "text", "satellite", or how far behind the satellite that part of the ring is, from 0 to 1}."""
+    art = SIZES[size]
+    side, half = art["side"], art["side"] / 2
+    angle = 2 * math.pi * (step / STEPS - 1 / 8)
+    satellite, away = art["satellite"], (art["inside"] + art["outside"]) / 2
+    long = len(satellite)
+    sx = round(half + away * math.cos(angle) - long / 2)
+    sy = round(half + away * math.sin(angle) - long / 2)
+    pixels = {}
+    for y in range(side):
+        for x in range(side):
+            dx, dy = x + 0.5 - half, y + 0.5 - half
+            beside = sx - 1 <= x <= sx + long and sy - 1 <= y <= sy + long  # it is a pixel away from the ring
+            if art["inside"] <= math.hypot(dx, dy) <= art["outside"] and not beside:
+                behind = (angle - math.atan2(dy, dx)) % (2 * math.pi) / TAIL
+                pixels[x, y] = min(TONES, round(behind * TONES)) / TONES
+    prompt, letters = art["prompt"], art["letters"]
+    _stamp(pixels, prompt, math.ceil((side - len(prompt[0])) / 2), (side - len(prompt)) // 2, "text")
+    _stamp(pixels, letters, side + GAP, (side - len(letters)) // 2, "text")
+    _stamp(pixels, satellite, sx, sy, "satellite")
+    return pixels
+
+
+def _color(what):
+    """The color of a pixel: «#RRGGBB», or the code of one of the 16 of the terminal."""
+    if what == "text":
+        return style.tone("text")
+    if what == "satellite":
+        return style.tone("yellow")
+    lit, dim = style.tone("cyan"), style.tone("ring")
+    if not (lit.startswith("#") and dim.startswith("#")):
+        return lit if what < 0.6 else dim
+    return colors.mix(lit, dim, what)
+
+
+def _cell(above, below):
+    """A letter of the terminal with the colors of its two halves."""
+    if above == below:
+        return ("█", above, None) if above else (" ", None, None)
+    if not (above and below):
+        return ("▀", above, None) if above else ("▄", below, None)
+    if above.startswith("#") and below.startswith("#"):
+        return "▀", above, below
+    return "█", above, None  # with only 16 colors there are no two in one letter
 
 
 @lru_cache(maxsize=256)
 def _rows(size, step, _look):
-    drawing = _drawings()[size]
-    return [
-        _painted(*planet) + _painted(*name)
-        for planet, name in zip(drawing["planet"][step], drawing["name"], strict=True)
-    ]
+    pixels, side = _pixels(size, step), SIZES[size]["side"]
+    wide = side + GAP + len(SIZES[size]["letters"][0])
+    rows = []
+    for y in range(0, side, 2):
+        row, before = "", None
+        for x in range(wide):
+            both = (_color(pixels[x, z]) if (x, z) in pixels else None for z in (y, y + 1))
+            char, letters, back = _cell(*both)
+            if style.enabled() and (letters, back) != before and char != " ":
+                row += style.RESET + style.painted(letters, back)
+                before = letters, back
+            elif char == " " and before and before[1]:
+                row, before = row + style.RESET, None
+            row += char
+        rows.append(row + (style.RESET if style.enabled() else ""))
+    return rows
 
 
 def rows(size, moment=0.0):
     """The logo as rows of text. `size`: "big" (8 rows) or "small" (5). `moment`: seconds since it began to turn."""
-    size += " plain" if plain else ""
-    steps = len(_drawings()[size]["planet"])
-    return _rows(size, int(moment / TURN * steps) % steps, (style.theme(), style.PALETTE["cyan"][0], style.enabled()))
-
-
-def next_step(moment):
-    """The moment of the next drawing, to know when to look again."""
-    one = TURN / len(_drawings()["big"]["planet"])
-    return (int(moment / one) + 1) * one
+    return _rows(size, int(moment / TURN * STEPS) % STEPS, style.look())
 
 
 def columns(size):
     return width(rows(size)[0])
+
+
+class Clock:
+    """When a screen with the logo has to be drawn again. It rests if nobody touches a key for a while."""
+
+    def __init__(self, moves):
+        self.moves = moves
+        self.shown = False  # the screen says if there was room for the logo
+        self._touched = self._step = None
+
+    def touch(self):
+        self._touched = None
+
+    def moment(self, now):
+        return now if self.moves else 0.0
+
+    def tick(self, now):
+        """(draw again now, when to look again or None)."""
+        if self._touched is None:
+            self._touched = now
+        if not (self.moves and self.shown) or now - self._touched > RESTS:
+            return False, None
+        step = int(now / TURN * STEPS) + 1
+        changed, self._step = step != self._step, step
+        return changed, step * TURN / STEPS

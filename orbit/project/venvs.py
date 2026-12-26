@@ -23,7 +23,7 @@ CANCELLED = object()  # the user did not want to choose an environment
 
 
 def folder_of(environment):
-    return P.folder() / environment["carpeta"]  # a full path is used as it is
+    return P.folder() / environment["folder"]  # a full path is used as it is
 
 
 def programs_of(folder):
@@ -42,7 +42,7 @@ def environments(inside=""):
         return saved
     places = [f"{inside}/{name}" for name in USUAL_FOLDERS] if inside else []
     return [
-        {"nombre": place, "carpeta": place, "binding": ""}
+        {"name": place, "folder": place, "binding": ""}
         for place in [*places, *USUAL_FOLDERS]
         if python_of(P.folder() / place).is_file()
     ]
@@ -53,7 +53,7 @@ def for_task(task):
     found = environments(task.folder)
     if len(found) < 2 or task.kind not in (stacks.START, stacks.TEST):
         return found[0] if found else None
-    rows = [*numbered((e["nombre"], e["carpeta"]) for e in found), back(t("common.cancel"))]
+    rows = [*numbered((e["name"], e["folder"]) for e in found), back(t("common.cancel"))]
     choice = ui.menu(rows, header=[style.head(P.current.name, t("venv.which"))])
     ui.clear()
     return CANCELLED if choice == "0" else found[int(choice) - 1]
@@ -80,7 +80,7 @@ def installed_pythons():
 
 def create_and_register():
     """Creates an environment in the open project and adds it to its settings. Returns it, or None."""
-    used = {e["carpeta"] for e in P.current.environments}
+    used = {e["folder"] for e in P.current.environments}
     free = next(
         name
         for name in (".venv", *(f".venv{n}" for n in range(2, 100)))
@@ -120,8 +120,8 @@ def create_and_register():
     if created:
         binding = next((qt for qt, name in C.QT_BINDINGS.items() if name.lower() in map(str.lower, packages)), "")
         environment = {
-            "nombre": f"Python {version}" + (f" · {C.QT_BINDINGS[binding]}" if binding else ""),
-            "carpeta": folder,
+            "name": f"Python {version}" + (f" · {C.QT_BINDINGS[binding]}" if binding else ""),
+            "folder": folder,
             "binding": binding,
         }
         _keep_out_of_git(environment)
@@ -175,7 +175,7 @@ def environments_menu():
     while True:
         ui.clear()
         saved = [dict(e) for e in P.current.environments]
-        rows = [*numbered((e["nombre"], _state(e)) for e in saved), item("+", t("venv.create_new")), back()]
+        rows = [*numbered((e["name"], _state(e)) for e in saved), item("+", t("venv.create_new")), back()]
         header = [style.head(P.current.name, t("settings.environments")), style.gray(t("venv.menu_intro")), ""]
         choice = ui.menu(rows, header=header)
         if choice == "0":
@@ -187,15 +187,15 @@ def environments_menu():
             continue
         chosen = saved[int(choice) - 1]
         what = ui.choose(
-            f"{chosen['nombre']}  ({chosen['carpeta']})",
+            f"{chosen['name']}  ({chosen['folder']})",
             [t("venv.change_folder"), t("venv.take_out"), t("common.back")],
             initial=2,
         )
         if what == 0:
-            folder = ui.ask(t("venv.new_folder_question"), V.simple_name, value=chosen["carpeta"])
+            folder = ui.ask(t("venv.new_folder_question"), V.simple_name, value=chosen["folder"])
             if not folder:
                 continue
-            chosen["carpeta"] = folder
+            chosen["folder"] = folder
         elif what == 1:
             saved.remove(chosen)
         else:
@@ -209,5 +209,5 @@ def environments_menu():
 
 def _state(environment):
     if python_of(folder_of(environment)).is_file():
-        return environment["carpeta"]
-    return style.red(t("venv.missing", folder=environment["carpeta"]))
+        return environment["folder"]
+    return style.red(t("venv.missing", folder=environment["folder"]))

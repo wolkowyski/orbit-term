@@ -4,19 +4,19 @@ from orbit.core import files, store
 
 
 def _path():
-    return store.data_folder() / "pendientes.json"
+    return store.data_folder() / "to_do.json"
 
 
 def all_of(project_key):
-    """[{"texto", "hecho", "cuando"}] of a project, in the order they were written."""
+    """[{"text", "done", "when"}] of a project, in the order they were written."""
     notes = files.read_json(_path()).get(project_key)
     return (
-        [n for n in notes if isinstance(n, dict) and isinstance(n.get("texto"), str)] if isinstance(notes, list) else []
+        [n for n in notes if isinstance(n, dict) and isinstance(n.get("text"), str)] if isinstance(notes, list) else []
     )
 
 
 def pending(project_key):
-    return [n for n in all_of(project_key) if not n.get("hecho")]
+    return [n for n in all_of(project_key) if not n.get("done")]
 
 
 def save(project_key, notes):

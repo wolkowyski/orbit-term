@@ -262,14 +262,14 @@ def steps(script, pace=0.09):
     return found
 
 
-def play(folder, script, language, size, theme="nocturno", splash=False):
+def play(folder, script, language, size, theme="night", splash=False):
     from orbit import app
     from orbit.core import preferences
 
-    os.environ.update(ORBIT_MENU_CONFIG=str(folder / "data" / "proyectos.json"), ORBIT_LANG=language)
+    os.environ.update(ORBIT_MENU_CONFIG=str(folder / "data" / "projects.json"), ORBIT_LANG=language)
     os.environ.pop("ORBIT_NO_SPLASH", None) if splash else os.environ.update(ORBIT_NO_SPLASH="1")
     preferences.load()
-    preferences.set("tema", theme)
+    preferences.set("theme", theme)
     recorder = Recorder(script, *size, folder)
     app.main(terminal_factory=lambda: recorder)
     return recorder
@@ -336,7 +336,7 @@ def pictures(folder, language, out, pen, phone):
 
 def themes(folder, out, pen):
     """The first screen in six themes, in one picture."""
-    names = ("nocturno", "claro", "brasa", "bosque", "sakura", "ambar")
+    names = ("night", "light", "ember", "forest", "sakura", "amber")
     tiles = []
     for name in names:
         screen = play(folder, steps("2.0 [p]"), "en", (92, 30), theme=name).shots["p"]

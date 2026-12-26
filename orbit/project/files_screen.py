@@ -12,7 +12,7 @@ from orbit.project.clean import written
 from orbit.project.open_with import open_in_editor
 from orbit.ui import clip, style
 from orbit.ui.split import SplitScreen
-from orbit.ui.text import cut, fold, width
+from orbit.ui.text import fold, width
 from orbit.ui.textfield import TextField
 
 MOST_SHOWN = 300
@@ -57,16 +57,15 @@ class FilesScreen(SplitScreen):
     def __init__(self, names, folder="", selected=0):
         super().__init__(selected)
         self.names, self.folder = names, folder
-        self.field = TextField(max_length=80)
+        self.field = TextField(placeholder=t("files.type"), max_length=80)
         self.changed = {name for name, _ in changes.read()}
         self.crumbs = (P.current.name, t("code.option_files"))
         self.right, self.help_bar = style.gray(t("changes.files", n=len(names))), t("files.help_bar")
 
     def head_lines(self, room):
-        shown, _ = self.field.render(max(8, room - 4), boxed=False)
-        hint = "" if self.field.text else style.gray(cut(t("files.type"), room - 4))
         self.list_title = f"./{self.folder}" if not self.field.text else t("files.found")
-        return [style.cyan("❯ ") + (shown + style.cyan("▏") if self.field.text else style.cyan("▏") + hint)]
+        drawn, self.caret = self.field.render(room)
+        return [drawn]
 
     def title_of(self, key):
         return key
@@ -131,11 +130,19 @@ class FilesScreen(SplitScreen):
         elif spec == "esc" and self.field.text:
             self.field.set("")
             self.selected = 0
-        elif key.is_char() or spec == "backspace" or key.is_ctrl("v"):
-            self.field.key(key)
-            self.selected = self.detail_top = 0
+        elif self.field.wants(key):
+            self._type(self.field.key, key)
         else:
             super().on_key(key)
+
+    def on_paste(self, text):
+        self._type(self.field.paste, text)
+
+    def _type(self, change, what):
+        before = self.field.text
+        change(what)
+        if self.field.text != before:
+            self.selected = self.detail_top = 0
 
     def act(self, action):
         name = self.current()

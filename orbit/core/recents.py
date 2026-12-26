@@ -1,5 +1,5 @@
 """The actions used last in each project, and when each project was opened. Kept in their own small files
-(recientes.json and abiertos.json, next to proyectos.json) so they never fill the backups of the projects file."""
+(recent.json and opened.json, next to projects.json) so they never fill the backups of the projects file."""
 
 import time
 
@@ -8,7 +8,7 @@ from orbit.core import files, store
 
 
 def _path():
-    return store.data_folder() / "recientes.json"
+    return store.data_folder() / "recent.json"
 
 
 def get(project_key):
@@ -27,7 +27,7 @@ def remember(project_key, action_id):
 
 
 def _opened_path():
-    return store.data_folder() / "abiertos.json"
+    return store.data_folder() / "opened.json"
 
 
 def opened(project_key):

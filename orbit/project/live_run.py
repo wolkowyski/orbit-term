@@ -217,7 +217,7 @@ class Checks:
 
     def _result(self, passed, name):
         group, *parts = re.split(r" > ", name)
-        if parts and re.search(r"\.\w+$", group):  # Vitest: «src/a.test.js > calc > suma»
+        if parts and re.search(r"\.\w+$", group):  # Vitest: «src/a.test.js > calc > adds»
             name = " > ".join(parts)
         else:
             group = self.group

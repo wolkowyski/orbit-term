@@ -122,7 +122,7 @@ class ChoicePrompt(Prompt):
         rows.append("")
         lit = self.lit(screen)
         step = screen.marquee.step_for(("box", lit)) if lit >= 0 else None
-        boxes, places = buttons.draw(self.labels, lit, columns, step)
+        boxes, places = buttons.draw(buttons.numbered(self.labels), lit, columns, step)
         zones = {("box", i): (len(rows) + row, start, end) for i, (row, start, end) in enumerate(places)}
         rows += boxes
         if self.message:
@@ -139,7 +139,10 @@ class ChoicePrompt(Prompt):
         if key.is_char() and key.char.lower() in self.shortcuts:
             screen.finish(self.shortcuts[key.char.lower()])
             return
-        if key.name == "esc":
+        if (number := buttons.pressed(key, self.labels)) is not None:
+            self.chosen = number
+            self.pick(screen, number)
+        elif key.name == "esc":
             screen.finish(self.esc)
         elif key.name in ("left", "right"):
             self.chosen = (self.chosen + (-1 if key.name == "left" else 1)) % len(self.labels)
@@ -174,7 +177,7 @@ class InputPrompt(Prompt):
     def __init__(self, question, validate, repeat_on_empty=False, value=""):
         above, _, last = question.rpartition("\n")
         self.above = above.split("\n") if above else []
-        self.question = last
+        self.question = last.strip().removesuffix(":")
         self.validate = validate
         self.repeat_on_empty = repeat_on_empty
         self.field = TextField(value)
@@ -186,11 +189,12 @@ class InputPrompt(Prompt):
             rows += split_rows(part, columns)
         if self.warning:
             rows += [style.red(p) for p in wrap_words(self.warning, columns)]
-        room = max(8, columns - width(self.question))
-        drawn, cursor = self.field.render(room, boxed=False)
-        zones = {"field": (len(rows), width(self.question), width(self.question) + room)}
-        rows.append(self.question + drawn)
-        cursor = (len(rows) - 1, width(self.question) + cursor)
+        rows += split_rows_by_words(self.question, columns)
+        rows.append("")
+        drawn, cursor = self.field.render(columns)
+        zones = {"field": (len(rows), 1, columns - 1)}
+        cursor = (len(rows), cursor)
+        rows.append(drawn)
         if self.field.message:
             rows.append(self.field.message)
         return rows, zones, cursor

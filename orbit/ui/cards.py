@@ -12,7 +12,7 @@ def edge(text, active=False, danger=False):
     return style.red(text) if danger else style.cyan(text) if active else style.color("border", text)
 
 
-def top(columns, title="", right="", active=False, danger=False):
+def top(columns, title="", right="", active=False, danger=False, ends="╭╮"):
     """The first row of a card, with its name and something to know about it at the right."""
 
     def line(text):
@@ -24,9 +24,14 @@ def top(columns, title="", right="", active=False, danger=False):
     if right and width(name) + width(right) + 3 > room:
         right = ""  # there is no place for both
     painted = (style.red(name) if danger else style.bold(style.cyan(name))) + _reset() if name else ""
-    start = f"{line('╭─')} {painted} " if name else line("╭─")
-    end = f" {right} {line('─╮')}" if right else line("─╮")
+    start = f"{line(ends[0] + '─')} {painted} " if name else line(ends[0] + "─")
+    end = f" {right} {line('─' + ends[1])}" if right else line("─" + ends[1])
     return start + line("─" * max(0, columns - width(start) - width(end))) + end
+
+
+def divider(columns, title="", right="", active=False, danger=False):
+    """The row that starts another part of the same card."""
+    return top(columns, title, right, active, danger, ends="├┤")
 
 
 def bottom(columns, text="", active=False, danger=False):

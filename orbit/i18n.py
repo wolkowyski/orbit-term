@@ -81,6 +81,11 @@ def has(key):
     return name in _texts(group)
 
 
+def about(what):
+    """What something is for, or "" if its name already says it."""
+    return t(f"about.{what}") if has(f"about.{what}") else ""
+
+
 def t(key, **values):
     """The text for `key`, with {placeholders} filled from `values`. {app} is always the program's name, and
     {n:file|files} is one word or the other depending on whether `n` is one."""

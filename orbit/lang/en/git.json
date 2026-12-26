@@ -1,12 +1,12 @@
 {
-  "menu_name": "Git menu",
+  "menu_name": "Git",
   "section_versions": "Versions",
-  "section_changes": "Unsaved changes",
+  "section_changes": "Changes",
   "section_history": "History",
   "section_branches": "Branches",
   "section_maintenance": "Maintenance",
   "section_github": "GitHub",
-  "option_commit": "Commit everything",
+  "option_commit": "Save everything (commit)",
   "option_tag": "Tag a version",
   "option_zip": "Make a zip of a version",
   "option_discard": "Undo unsaved changes",
@@ -24,7 +24,7 @@
   "option_trash": "Trash of what was deleted",
   "option_upload": "Upload my commits",
   "option_download": "Bring what is new",
-  "option_connection": "Connect with GitHub",
+  "option_connection": "Connect to GitHub",
   "not_installed": "I can't find Git on this computer (it isn't in the PATH).",
   "install_hint": "Install it from https://git-scm.com and open this menu again.",
   "repository_gone": "\nThere's no repository in this folder anymore. Going back to the main menu.",
@@ -245,10 +245,10 @@
   "search_message": "In the messages",
   "search_code": "In the code they changed",
   "search_author": "By person",
-  "help_bar": "[↑↓←→] move  [Enter] choose  [Ctrl+K] search all  [Esc] back  [F1] help",
   "option_summary": "See a summary by file",
   "option_show_commit": "See what a commit changed",
   "new_files_not_above": "New files, that are not above:",
   "pick_commit_to_see": "Which commit?",
-  "nothing_to_compare": "There are no commits to compare with yet."
+  "nothing_to_compare": "There are no commits to compare with yet.",
+  "section_more_history": "More history"
 }

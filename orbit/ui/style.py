@@ -2,10 +2,10 @@
 what Git paints by itself. A theme gives each color as a terminal code ("92") or as #rrggbb; one with a
 "base" also paints the background of the whole screen.
 
-Orbit has to be readable in any terminal, whatever its owner did to its colors. So a theme never puts letters of one of
-the 16 colors of the terminal over a background of another: it paints both with colors of its own, or swaps the ones
-the terminal already uses. The classic theme, that keeps the terminal's background, asks the terminal which colors it
-has (`learn`) and corrects the ones that would not be read."""
+A theme looks the same in every terminal, whatever its owner did to its colors: it paints letters and background with
+colors of its own. Two things are left to who prefers the terminal's: the «terminal» theme, that takes its colors, and a
+setting to keep its background with the colors of any theme. For both, the terminal is asked which colors it has
+(`learn`), and the ones that would not be read are corrected."""
 
 import json
 import os
@@ -17,7 +17,8 @@ from orbit.ui import colors
 from orbit.ui.text import cut, pad, strip_ansi, width
 
 THEMES_DIR = Path(__file__).resolve().parent.parent / "themes"
-DEFAULT_THEME = "clasico"
+TERMINAL_THEME = "terminal"  # the one with the colors of the terminal itself
+DEFAULT_THEME = "night"
 INVERSE = "\033[7m"
 BOLD = "\033[1m"
 RESET = "\033[0m"
@@ -49,25 +50,27 @@ _enabled = True
 _theme_name = None
 _depth = 24  # bits of color of the terminal: 24, 8 (256 colors) or 4 (only its own 16)
 _terminal = None  # its real colors, if it said them: (letters, background, {number: color})
+_own_background = True  # the theme paints its background; if not, the one of the terminal is seen
 PALETTE = {}  # name: (terminal code, Git color)
+_tones = {}  # name: the color as the theme gives it, «#RRGGBB» or a code of the terminal
 BASE = ""  # the screen's own letters and background, or "" to keep the terminal's
 HIGHLIGHT = MARK = BOX = SELECTION = FIELD = FIELD_IDLE = FIELD_PLACEHOLDER = FIELD_PLACEHOLDER_IDLE = ""
 _mark_is_solid = False  # the marked row has one color for all its letters, so their own ones are left out
 
 
 def color_depth(variables=None):
-    """How many colors the terminal shows, by what it says of itself: 24, 8 or 4 bits."""
+    """How many colors the terminal gets: 24, 8 or 4 bits. Almost every one has the 16 million, also many that only say
+    256, so those are what it gets unless it is known not to have them (ORBIT_COLORS says another thing: 256 or 16)."""
     variables = os.environ if variables is None else variables
-    if os.name == "nt" and variables is os.environ:
-        return 24  # every console of Windows 10 and 11
+    said = {"256": 8, "16": 4}.get(variables.get("ORBIT_COLORS", ""))
+    if said or (os.name == "nt" and variables is os.environ):
+        return said or 24  # every console of Windows 10 and 11
     term, program = variables.get("TERM", "").lower(), variables.get("TERM_PROGRAM", "").lower()
-    if variables.get("COLORTERM", "").lower() in ("truecolor", "24bit") or "direct" in term:
+    if variables.get("COLORTERM", "").lower() in ("truecolor", "24bit"):
         return 24
-    if re.search("kitty|alacritty|foot|ghostty|wezterm|contour|rio", term):
-        return 24
-    if program in ("iterm.app", "wezterm", "vscode", "ghostty", "hyper", "rio"):
-        return 24
-    return 8 if "256" in term or program == "apple_terminal" else 4
+    if program == "apple_terminal" or term.startswith("screen"):
+        return 8
+    return 4 if term in ("", "linux", "dumb", "xterm-16color", "vt100", "vt220", "ansi", "cons25") else 24
 
 
 def set_depth(bits):
@@ -77,8 +80,15 @@ def set_depth(bits):
         use_theme(_theme_name)
 
 
+def set_own_background(value):
+    global _own_background
+    _own_background = bool(value)
+    if _theme_name:
+        use_theme(_theme_name)
+
+
 def learn(letters, back, palette):
-    """What the terminal answered: its colors as they really are. The classic theme is made again with them."""
+    """What the terminal answered: its colors as they really are."""
     global _terminal
     _terminal = (letters, back, palette)
     if _theme_name:
@@ -128,17 +138,20 @@ def _bar(spec):
 
 
 def available_themes():
-    return sorted(p.stem for p in THEMES_DIR.glob("*.json"))
+    """The usual one, the dark ones, the light ones and the one of the terminal. A broken one is left out."""
+    found = {}
+    for path in THEMES_DIR.glob("*.json"):
+        try:
+            back = (read_theme(path.stem).get("base") or {}).get("bg", "#000000")
+            found[path.stem] = (path.stem == TERMINAL_THEME, colors.light(back) > 0.18, path.stem != DEFAULT_THEME)
+        except (OSError, ValueError, AttributeError):
+            continue
+    return sorted(found, key=lambda name: (*found[name], name))
 
 
 def read_theme(name):
     with open(THEMES_DIR / f"{name}.json", encoding="utf-8") as file:
         return json.load(file)
-
-
-def first_theme():
-    """Before the user chooses one: Orbit's own, that paints its background, if the terminal has enough colors."""
-    return "nocturno" if color_depth() > 4 else DEFAULT_THEME
 
 
 def _from_the_terminal():
@@ -147,7 +160,7 @@ def _from_the_terminal():
     only256 = _depth < 24
     letters = colors.readable(letters, back, only256=only256)
     dark = colors.light(back) < 0.18
-    usual = read_theme("nocturno" if dark else "claro")["colors"]  # for the ones it did not say
+    usual = read_theme("night" if dark else "light")["colors"]  # for the ones it did not say
     # Each color has a bright and a normal one. Some palettes keep grays among the bright ones.
     theirs = {"green": (10, 2), "yellow": (11, 3), "red": (9, 1), "cyan": (14, 6)}
     own = {}
@@ -181,6 +194,9 @@ def _finished(data):
     if not over:
         return data  # only the codes of the terminal: nothing to work out
     only256 = _depth < 24
+    if not _own_background and "bg" in data["base"]:
+        over = data["over"] = _terminal[1] if _terminal else over
+        data["base"] = {"fg": data["base"]["fg"]}
     if only256 and "bg" in data["base"]:  # without one, the background is the real one of the terminal
         over = data["over"] = colors.snap(over)
     base, bars, own = data["base"], data["bars"], data["colors"]
@@ -188,6 +204,7 @@ def _finished(data):
     for name, color in own.items():
         own[name] = colors.readable(color, over, only256=only256)
     own["border"] = colors.mix(over, base["fg"], 0.3)
+    own["key"] = colors.mix(own["gray"], base["fg"], 0.55)  # stands out from the gray without calling for attention
     for bar in bars.values():
         back = bar["bg"] = colors.snap(bar["bg"]) if only256 else bar["bg"]
         bar["fg"] = colors.readable(bar["fg"], back, only256=only256)
@@ -212,11 +229,11 @@ def _finished(data):
 
 
 def use_theme(name=None):
-    """Activates a theme (an unknown or broken one falls back to the classic one). Returns its name."""
+    """Activates a theme (an unknown or broken one falls back to the usual one). Returns its name."""
     global _theme_name, PALETTE, BASE, _mark_is_solid
     name = name or DEFAULT_THEME
     try:
-        data = read_theme(DEFAULT_THEME if _depth < 8 else name)
+        data = read_theme(TERMINAL_THEME if _depth < 8 else name)
         if not data.get("base") and _terminal and _depth >= 8:
             data = _from_the_terminal()
         data["colors"] = {key: str(data["colors"][key]) for key in (*COLOR_NAMES, *data["colors"])}
@@ -227,6 +244,10 @@ def use_theme(name=None):
         return use_theme(DEFAULT_THEME)
     PALETTE = {key: (color_code(value), _git_color(value)) for key, value in data["colors"].items()}
     PALETTE.update((f"level{n}", (code, "")) for n, code in enumerate(_shades(data), 1))
+    _tones.clear()
+    _tones.update(data["colors"], text=(data.get("base") or {}).get("fg", "1"))
+    over = data.get("over")
+    _tones["ring"] = colors.mix(over, _tones["cyan"], 0.28) if over else _tones["gray"]
     BASE = _bar(data["base"]) if data.get("base") else ""
     bars = data["bars"]
     for bar in BARS:
@@ -238,6 +259,21 @@ def use_theme(name=None):
 
 def theme():
     return _theme_name
+
+
+def look():
+    """Changes when anything about the colors does: what is kept drawn has to be drawn again."""
+    return _theme_name, _depth, _own_background, _terminal and _terminal[1], _enabled
+
+
+def tone(name):
+    """A color of the theme to mix or to draw with: «#RRGGBB», or a code if it only has the ones of the terminal."""
+    return _tones[name]
+
+
+def painted(letters, back=None):
+    """What starts a text with these letters and this background."""
+    return f"\033[{color_code(letters)}{';' + color_code(back, background=True) if back else ''}m"
 
 
 def set_enabled(value):
@@ -288,9 +324,6 @@ def styled(style, text):
     return _STYLES[style](text) if style in _STYLES else text
 
 
-MARK_SIGN = "◍"  # Orbit's sign: the planet of its logo
-
-
 def title(text):
     return bold(cyan(text))
 
@@ -322,9 +355,9 @@ class Head:
         if not _enabled:
             left = " > ".join(crumbs)
         else:
-            while len(crumbs) > 1 and width(" › ".join(crumbs)) + 2 > room:
+            while len(crumbs) > 1 and width(" › ".join(crumbs)) > room:
                 del crumbs[0]
-            left = f"{cyan(MARK_SIGN)} " + gray(" › ").join([*map(gray, crumbs[:-1]), title(crumbs[-1])])
+            left = gray(" › ").join([*map(gray, crumbs[:-1]), title(crumbs[-1])])
         left = cut(left, room)
         return left + " " * max(1, columns - width(left) - width(side)) + side
 
@@ -338,10 +371,12 @@ def head(*crumbs, right=""):
 
 
 def keys(text):
-    """The help at the bottom: «[Esc] volver» with the key standing out."""
-    return (
-        re.sub(r"\[([^]]+)\]", lambda m: cyan(m.group(1)), text) if _enabled else text.replace("[", "").replace("]", "")
-    )
+    """The help at the bottom, that has to be there without calling for attention: «[Esc] back», with the key a bit
+    lighter than what it does."""
+    if not _enabled:
+        return text.replace("[", "").replace("]", "")
+    parts = [part for part in re.split(r"(\[[^]]+\])", text) if part]
+    return "".join(color("key", part[1:-1]) if part.startswith("[") else gray(part) for part in parts)
 
 
 def key_rows(text, columns):
@@ -371,6 +406,11 @@ def box(label, active):
     if _enabled:
         return f"{cyan('[')} {label} {cyan(']')}"
     return f"[ {label} ]" if active else f"  {label}  "
+
+
+def chip(text):
+    """The name of a key, drawn like one."""
+    return f"{BOX} {text} {RESET}" if _enabled and BOX else f"[{text}]"
 
 
 def mark(text, columns):

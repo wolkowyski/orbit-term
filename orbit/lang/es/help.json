@@ -1,14 +1,147 @@
 {
   "title": "Ayuda",
-  "keys": [
-    "[↑↓] moverse · [Enter] elegir · [Esc] volver o borrar lo escrito",
-    "[1 2 3…] y [Enter]: elegir por número",
-    "Escribir una palabra: la lista muestra solo lo que la tiene",
-    "[Ctrl+K] buscar cualquier cosa: una acción, un ajuste, un proyecto",
-    "[Ctrl+F] en la lista: marcar un proyecto como favorito",
-    "[Shift+↑↓] recorrer lo que se ve al lado de una lista",
-    "Ratón: clic para elegir, rueda para subir y bajar",
-    "En un texto: arrastrar selecciona, doble clic elige una palabra, [Ctrl+C] copia",
-    "Al escribir: [Ctrl+V] pega y [Ctrl+A] selecciona todo"
+  "groups": [
+    {
+      "title": "Moverse",
+      "keys": [
+        [
+          "↑ ↓",
+          "por la lista"
+        ],
+        [
+          "← →",
+          "a la otra columna"
+        ],
+        [
+          "Enter",
+          "elegir"
+        ],
+        [
+          "Esc",
+          "volver, o borrar lo escrito"
+        ],
+        [
+          "Inicio Fin",
+          "al principio, al final"
+        ]
+      ]
+    },
+    {
+      "title": "Encontrar",
+      "keys": [
+        [
+          "1 2 3",
+          "la opción con ese número"
+        ],
+        [
+          "a b c",
+          "lo que tenga esa palabra"
+        ],
+        [
+          "Ctrl+K",
+          "buscar en todo"
+        ],
+        [
+          "Espacio",
+          "ver más del proyecto"
+        ],
+        [
+          "F1",
+          "esta ayuda"
+        ]
+      ]
+    },
+    {
+      "title": "Tus proyectos",
+      "keys": [
+        [
+          "Ctrl+N",
+          "agregar uno"
+        ],
+        [
+          "Ctrl+F",
+          "ponerlo primero, como favorito"
+        ],
+        [
+          "Supr",
+          "quitarlo de la lista"
+        ],
+        [
+          "F5",
+          "volver a leer cómo están"
+        ]
+      ]
+    },
+    {
+      "title": "Mouse",
+      "keys": [
+        [
+          "Clic",
+          "elegir"
+        ],
+        [
+          "Rueda",
+          "subir y bajar"
+        ],
+        [
+          "Arrastrar",
+          "seleccionar texto"
+        ],
+        [
+          "Doble clic",
+          "seleccionar una palabra"
+        ]
+      ]
+    },
+    {
+      "title": "Al escribir",
+      "keys": [
+        [
+          "Ctrl+← →",
+          "de a una palabra"
+        ],
+        [
+          "Shift+← →",
+          "seleccionar"
+        ],
+        [
+          "Ctrl+A",
+          "seleccionar todo"
+        ],
+        [
+          "Ctrl+C X V",
+          "copiar, cortar y pegar"
+        ],
+        [
+          "Ctrl+Z Y",
+          "deshacer y rehacer"
+        ],
+        [
+          "Ctrl+Retroceso",
+          "borrar una palabra"
+        ]
+      ]
+    },
+    {
+      "title": "Listas con detalle",
+      "keys": [
+        [
+          "Shift+↑ ↓",
+          "recorrer lo de al lado"
+        ],
+        [
+          "Espacio",
+          "marcar"
+        ],
+        [
+          "Ctrl+A",
+          "marcar todos"
+        ],
+        [
+          "Ctrl+C",
+          "copiar lo seleccionado, o salir"
+        ]
+      ]
+    }
   ]
 }

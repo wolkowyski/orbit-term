@@ -1,4 +1,5 @@
 {
+  "name": "Light",
   "base": {
     "fg": "#2A2C33",
     "bg": "#F7F5F0"

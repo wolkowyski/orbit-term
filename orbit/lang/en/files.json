@@ -1,5 +1,5 @@
 {
-  "type": "type part of the name to find any file",
+  "type": "Type part of the name of a file",
   "none": "The folder has no files.",
   "gone": "That file is no longer there.",
   "lines": "{n} {n:line|lines}",

@@ -7,7 +7,7 @@ from importlib import import_module
 from orbit import ui
 from orbit.core import project as P
 from orbit.core import recents
-from orbit.i18n import has, t
+from orbit.i18n import about, t
 from orbit.ui import style
 
 
@@ -36,8 +36,8 @@ class Action:
         return t(self.label)
 
     def about(self):
-        """What it is for, in a few words."""
-        return t(f"about.{self.id}") if has(f"about.{self.id}") else ""
+        """What it is for, in a few words, if its name does not say it."""
+        return about(self.id)
 
     def where(self):
         return t("common.breadcrumb_separator").join(t(p) for p in self.path)

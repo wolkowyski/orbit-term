@@ -6,7 +6,7 @@ from orbit.i18n import t
 from orbit.project.live_run import FAILED
 from orbit.ui import buttons, cards, programs, style
 from orbit.ui.console import LINES_PER_FRAME, take
-from orbit.ui.menu_screen import block_of
+from orbit.ui.menu_look import block_of
 from orbit.ui.screen import Frame, Screen, hit
 from orbit.ui.text import cut, pad, width
 
@@ -114,6 +114,8 @@ class LiveTestsScreen(Screen):
             self.focus = (self._focused(labels) + (1 if key.name == "right" else -1)) % len(labels)
         elif key.name in ("up", "down") and self.run.failures:
             self.shown = (self.shown + (1 if key.name == "down" else -1)) % len(self.run.failures)
+        elif (number := buttons.pressed(key, labels)) is not None:
+            self.press(labels[number][0])
         elif key.name == "enter":
             self.press(labels[self._focused(labels)][0])
         elif key.name == "esc":
@@ -162,7 +164,7 @@ class LiveTestsScreen(Screen):
         lines += self._result_card(wide)
         labels = self.labels()
         lit = self.hover if self.mouse_mode else self._focused(labels)
-        boxes, places = buttons.draw([label for _, label in labels], lit, wide)
+        boxes, places = buttons.draw(buttons.numbered([label for _, label in labels]), lit, wide)
         for i, (row, start, end) in enumerate(places):
             zones[("button", i)] = (len(lines) + row, left + start, left + end)
         lines += [*boxes, *style.key_rows(t("live.help_bar"), wide)]

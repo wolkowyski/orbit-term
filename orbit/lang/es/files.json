@@ -1,5 +1,5 @@
 {
-  "type": "escribe parte del nombre para encontrar cualquier archivo",
+  "type": "Escribe parte del nombre de un archivo",
   "none": "La carpeta no tiene archivos.",
   "gone": "Ese archivo ya no está.",
   "lines": "{n} {n:línea|líneas}",
