@@ -234,6 +234,8 @@ class NothingIsLostTests(ProgramTestCase):
         with mock.patch.object(tools_menu.ui, "menu", return_value="1") as asked:
             self.assertEqual(tools_menu.choose_group(), ["test_branches"])
         self.assertGreater(len(asked.call_args[0][0]), 20)
+        files = {path.stem.removeprefix("test_") for path in tools_menu.TESTS.glob("test_*.py")}
+        self.assertEqual({name for name in files if not i18n.has(f"tests.{name}")}, set())
 
 
 if __name__ == "__main__":

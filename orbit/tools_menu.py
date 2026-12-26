@@ -11,7 +11,7 @@ from orbit import __version__, ui
 from orbit import constants as C
 from orbit.core import project as P
 from orbit.core import store, test_results
-from orbit.i18n import t
+from orbit.i18n import has, t
 from orbit.ui import style
 from orbit.ui.menu_screen import back, item, section
 
@@ -65,16 +65,13 @@ def tools_menu():
 def choose_group():
     """One of the files of tests, as the list of names that the runner takes. "0" to go back."""
     files = sorted(path.stem for path in TESTS.glob("test_*.py"))
-    described = [(name.removeprefix("test_").capitalize(), _first_line(TESTS / f"{name}.py")) for name in files]
-    rows = [item(str(n), name, about=about) for n, (name, about) in enumerate(described, 1)]
+    names = [file.removeprefix("test_") for file in files]
+    rows = [
+        item(str(n), t(f"tests.{name}") if has(f"tests.{name}") else name, keywords=name)
+        for n, name in enumerate(names, 1)
+    ]
     choice = ui.menu([*rows, back()], header=[style.head(t("list.tools"), t("tools.groups_title"))])
     return choice if choice == "0" else [files[int(choice) - 1]]
-
-
-def _first_line(path):
-    """What the file says of itself: the start of its description."""
-    found = re.match(r'"""([^.\n"]+)', path.read_text(encoding="utf-8"))
-    return found.group(1) if found else ""
 
 
 def run_tests(names):

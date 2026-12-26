@@ -113,7 +113,7 @@ class MenuLook:
             full, self.zones, self.cuts = len(body), {}, {}
             found = groups_of(menu.visible_entries(), self.digits)
             body = self._draw(found, (1, 1, way[2])) if found else [""]
-            body += [""] * (full - len(body))
+            body += [""] * (min(full, room - len(board)) - len(body))
         self._down(len(head) + len(board))
         lines = [*head, *board, *body]
         for entry in back:
@@ -124,8 +124,10 @@ class MenuLook:
             lines.append("")
         lines += [*said, *[""] * (said_rows - len(said))]
         typed_at = len(lines)
-        lines += self._typed(typed_at) if menu.editing is None else [style.keys(t("settings.edit_hint"))]
-        lines += foot[1:]
+        if menu.editing is None:
+            lines += [*self._typed(typed_at), *foot[1:]]
+        else:  # as many rows as before, so nothing moves
+            lines += [style.keys(t("settings.edit_hint")), *[""] * (len(foot) - 1)]
         return self._placed(lines, len(head), len(lines) - first_footer, typed_at)
 
     def _placed(self, lines, header, footer, typed_at):

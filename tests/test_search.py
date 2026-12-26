@@ -43,6 +43,14 @@ class SearchTests(UITestCase):
         self.assertNotIn("Ramas", seen[0])
         self.assertIn("Volver al menú principal", seen[0])
 
+    def test_few_results_of_a_long_menu_do_not_say_that_there_are_more(self):
+        """Old: the blank rows under the results counted as options out of sight."""
+        entries = [item(str(i), f"Opción {i}") for i in range(1, 60)] + [item("0", "Volver", keep=True)]
+        seen = []
+        ui = self.session(assert_on_screen("▼"), *text("opción 37"), lambda t: seen.append(t.screen.text()), enter())
+        self.assertEqual(ui.menu(entries), "37")
+        self.assertNotIn("▼", seen[0])
+
     def test_no_results_shows_a_message_and_esc_clears(self):
         ui = self.session(
             *text("zzz"),
