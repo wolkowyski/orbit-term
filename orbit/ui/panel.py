@@ -1,13 +1,14 @@
-"""The project's state at the top of its menu, drawn as a board: unsaved changes, the last tests runs, the last commit
-and GitHub on the left, and a map of the commits of the last weeks on the right (like GitHub's). In a short window
-(or as plain text) it folds into a few rows."""
+"""How a project is: its unsaved changes, the last runs of its tests, the last commit, GitHub, and a map of the commits
+of the last weeks (like GitHub's). The first screen and the menu of the project say it with the same rows, folded into
+one or two until everything is asked for."""
 
 import datetime
 
+from orbit.core import preferences
 from orbit.i18n import t
 from orbit.project.status import ACTIVITY_WEEKS, ago, first_day
 from orbit.ui import cards, style
-from orbit.ui.text import cut, pad, width
+from orbit.ui.text import cut, pad, tail, width
 
 MAP = 2 + 3 * ACTIVITY_WEEKS - 1  # width of the map: the initial of the day and a square per week
 SMALL_MAP = 2 + 2 * ACTIVITY_WEEKS - 1  # and with less air
@@ -61,7 +62,7 @@ def _tests(status, with_history=True):
     return (style.green("✓ " + text) if passed else style.red("✘ " + text)) + dots
 
 
-def _changes(status):
+def changes(status):
     if status.changes:
         return style.yellow("● " + t("panel.changes", n=status.changes))
     return style.green("✓ " + t("panel.no_changes"))
@@ -76,12 +77,31 @@ def last_commit(status, room):
     return f"{style.yellow(status.commit)} {subject}{style.gray(when)}"
 
 
+def to_sync(status):
+    """What is left to upload and to bring, or ""."""
+    parts = [style.cyan(t("panel.github_ahead", n=status.ahead))] if status.ahead else []
+    parts += [style.yellow(t("panel.github_behind", n=status.behind))] if status.behind else []
+    return "  ".join(parts)
+
+
 def _github(status):
     if not status.upstream:
         return style.gray(t("panel.github_none"))
-    parts = [style.cyan(t("panel.github_ahead", n=status.ahead))] if status.ahead else []
-    parts += [style.yellow(t("panel.github_behind", n=status.behind))] if status.behind else []
-    return "  ".join(parts) or style.green("✓ " + t("panel.github_synced", name=status.upstream))
+    return to_sync(status) or style.green("✓ " + t("panel.github_synced", name=status.upstream))
+
+
+def made_with(status):
+    """Its technology and its branch, for the second row of a project in the list."""
+    parts = [style.color(status.stack.color, status.stack.name)] if status.stack else []
+    parts += [style.gray(status.branch)] if status.has_git else []
+    return style.gray(" · ").join(parts) or style.gray(t("list.unknown_technology"))
+
+
+def how(status, room):
+    """What is left to save, to upload and to bring, and if its tests failed; in signs if the words do not fit."""
+    failed = style.red("✘ " + t("panel.tests")) if status.tests and not status.tests[0] else ""
+    said = "   ".join(part for part in (changes(status), to_sync(status), failed) if part)
+    return said if width(said) <= room else cut(brief(status), room)
 
 
 def brief(status):
@@ -93,7 +113,7 @@ def brief(status):
     parts += [style.cyan(f"↑{status.ahead}")] if status.ahead else []
     parts += [style.red(f"↓{status.behind}")] if status.behind else []
     if status.tests and not status.tests[0]:
-        parts.append(style.red("✘ tests"))
+        parts.append(style.red("✘ " + t("panel.tests")))
     return "  ".join(parts) or style.green("✓")
 
 
@@ -101,9 +121,9 @@ def facts(status, room):
     """How a project is, in one row: its changes, GitHub and its tests, with as much of them as fits."""
     name = style.gray(t("panel.tests") + " ")
     for parts in (
-        [_changes(status), _github(status), name + _tests(status)],
-        [_changes(status), _github(status), name + _tests(status, with_history=False)],
-        [_changes(status), _github(status)],
+        [changes(status), _github(status), name + _tests(status)],
+        [changes(status), _github(status), name + _tests(status, with_history=False)],
+        [changes(status), _github(status)],
     ):
         if width("   ".join(parts)) <= room:
             break
@@ -112,68 +132,109 @@ def facts(status, room):
     return cut("   ".join(parts), room)
 
 
-def how_it_starts(status):
-    return style.gray(t("panel.starts_with") + " ") + status.start if status.start else ""
+def named(name, value):
+    """«Tests  passed yesterday»: the name in gray and what is known in its color."""
+    return f"{style.gray(_capital(t(name)))}  {value}"
+
+
+def _capital(text):
+    return text[:1].upper() + text[1:]
+
+
+def usual(status, folder, room, rows=1):
+    """What the row of a project does not say: how its tests went, how it starts and where it is. In one row or, if
+    there is place for them, in `rows`."""
+    if not status.exists:
+        return [cut(style.red(t("list.missing_folder")), room)]
+    parts = [("panel.tests", _tests(status))]
+    parts += [("panel.starts_with", status.start)] if status.start else []
+    parts += [("panel.folder", str(folder))]
+    if rows >= len(parts):
+        return _in_rows(parts, room)
+    parts = [named(name, value) for name, value in parts]
+    while len(parts) > 1 and width("     ".join(parts)) > room:
+        parts.pop()
+    return [cut("     ".join(parts), room)]
+
+
+def _in_rows(facts, room):
+    """[(name, what is known)] as rows, with the names in a column. A folder that does not fit loses its beginning."""
+    names = max(width(t(name)) for name, _ in facts) + 3
+    values = (tail(value, room - names) if name == "panel.folder" else value for name, value in facts)
+    return [
+        style.gray(pad(_capital(t(name)), names)) + cut(value, room - names)
+        for (name, _), value in zip(facts, values, strict=True)
+    ]
+
+
+def map_room(columns):
+    """The width of the map of activity in a card of this width: with air if there is room, 0 if it does not fit."""
+    size = MAP if columns >= 112 else SMALL_MAP
+    return size if columns - size >= 56 else 0
+
+
+def everything(status, folder, room, today=None):
+    """All that is known, in seven rows: a fact in each one and, beside them, the map of activity."""
+    side = map_room(room) if status.has_git else 0
+    rows = _facts(status, folder, room - side - 3 if side else room)
+    if not side:
+        return rows
+    drawing = map_rows(status.activity, today, gap="  " if side == MAP else " ")
+    return [pad(row, room - side) + line for row, line in zip([*rows, *[""] * (7 - len(rows))], drawing, strict=True)]
+
+
+def _facts(status, folder, room):
+    rows = [("panel.tests", _tests(status))]
+    rows += [("panel.starts_with", status.start)] if status.start else []
+    rows.append(("panel.folder", str(folder)))
+    if status.has_git:
+        rows = [
+            ("panel.changes_title", changes(status)),
+            rows[0],
+            ("panel.last_commit", None),
+            ("panel.github", _github(status)),
+            ("panel.branch", style.cyan(status.branch)),
+            *rows[1:],
+        ]
+    else:
+        rows.append(("panel.git", style.gray(t("panel.no_git"))))
+    names = max(width(t(name)) for name, _ in rows) + 3
+    return _in_rows([(n, last_commit(status, room - names) if value is None else value) for n, value in rows], room)
+
+
+def toggle(opened):
+    """What unfolds the properties, for the edge of their card."""
+    return style.color("key", t("menu.less" if opened else "menu.more"))
 
 
 class Board:
-    """The state of a project, for the top of its menu. `variants` gives it from the tallest to the shortest, and the
-    menu uses the first one that leaves room for the options."""
+    """How the project is, for the top of its menu. `variants` gives it from the tallest to the shortest, and the menu
+    uses the first one that leaves room for the options."""
 
-    def __init__(self, status, folder, today=None):
-        self.status, self.folder, self.today = status, folder, today
+    def __init__(self, status, folder):
+        self.status, self.folder = status, folder
+        self.opened = preferences.get("properties")
+
+    def unfold(self):
+        self.opened = preferences.flip("properties")
 
     def __call__(self, columns):
         """For the menu as plain text."""
-        return [*self._lines(columns), ""]
+        return [*self._few(columns), ""]
 
     def variants(self, columns):
-        lines = self._lines(columns - cards.EDGES)
-        found = [cards.card(lines, columns, t("panel.state")), self._lines(columns), []]
-        if self._map_room(columns) or not self.status.has_git:
-            found.insert(0, self.whole(columns, t("panel.state")))
+        room = columns - cards.EDGES
+        found = [self._card(self._few(room), columns), self._few(columns), []]
+        if self.opened:
+            found.insert(0, self._card(everything(self.status, self.folder, room), columns))
         return found
 
-    def _map_room(self, columns):
-        """The width of the card with the map of activity: with air if there is room, 0 if it does not fit."""
-        side = (MAP if columns >= 100 else SMALL_MAP) + cards.EDGES
-        return side if self.status.has_git and columns - side - cards.GAP >= 44 else 0
+    def _card(self, lines, columns):
+        return cards.card(lines, columns, t("panel.properties"), toggle(self.opened))
 
-    def _lines(self, room):
+    def _few(self, room):
         status = self.status
         if not status.has_git:
-            return [cut(f"{style.gray(t('panel.no_git'))}   {how_it_starts(status)}", room)]
+            start = f"   {named('panel.starts_with', status.start)}" if status.start else ""
+            return [cut(style.gray(t("panel.no_git")) + start, room)]
         return [facts(status, room), last_commit(status, room)]
-
-    def _facts(self, room):
-        """[(name, what is known)] as rows, with the names in a column."""
-        status = self.status
-        rows = [("panel.folder", str(self.folder))]
-        if status.has_git:
-            rows = [
-                ("panel.changes_title", _changes(status)),
-                ("panel.tests", _tests(status)),
-                ("panel.last_commit", None),
-                ("panel.github", _github(status)),
-                ("panel.branch", style.cyan(status.branch)),
-                *rows,
-            ]
-        else:
-            rows += [("panel.tests", _tests(status)), ("panel.git", style.gray(t("panel.no_git")))]
-        if status.start:
-            rows.append(("panel.starts_with", status.start))
-        names = max(width(t(name)) for name, _ in rows) + 2
-        said = ((t(name), last_commit(status, room - names) if text is None else text) for name, text in rows)
-        return [style.gray(pad(name[:1].upper() + name[1:], names)) + cut(text, room - names) for name, text in said]
-
-    def whole(self, columns, title, height=0):
-        """Everything: a row for each fact and, beside them, the map of activity."""
-        side = self._map_room(columns)
-        if not side:
-            return cards.card(self._facts(columns - cards.EDGES), columns, title, height=height)
-        room = columns - side - cards.GAP
-        gap = "  " if side > SMALL_MAP + cards.EDGES else " "
-        name = t("panel.activity_title", n=ACTIVITY_WEEKS)
-        left = cards.card(self._facts(room - cards.EDGES), room, title, height=9)
-        right = cards.card(map_rows(self.status.activity, self.today, gap=gap), side, name, height=len(left))
-        return cards.beside((left, room), (right, side))

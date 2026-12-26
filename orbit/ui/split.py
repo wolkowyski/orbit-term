@@ -24,6 +24,7 @@ class SplitScreen(Screen):
 
     crumbs, right, help_bar, list_title = (), "", "", ""
     keys = {}
+    caret = None  # the column of the cursor, in a screen with a box to type in its last fixed line
     list_part = 0.5  # how much of the width the list takes
 
     def __init__(self, selected=0):
@@ -84,6 +85,8 @@ class SplitScreen(Screen):
             self.detail_top += -3 if spec == "shift+up" else 3
         elif spec in self.keys or spec.lower() in self.keys:
             self.act(self.keys.get(spec, self.keys.get(spec.lower())))
+        elif (number := buttons.pressed(key, self.options())) is not None:
+            self.act(self.options()[number][0])
         elif spec == "esc":
             self.finish(None)
 
@@ -135,7 +138,8 @@ class SplitScreen(Screen):
             key: (row + len(lines) if key[0] == "button" else row, a + left, b + left)
             for key, (row, a, b) in zones.items()
         }
-        return Frame([" " * left + line for line in lines + footer], zones)
+        cursor = (len(header) - 1, left + self.caret) if self.caret is not None else None
+        return Frame([" " * left + line for line in lines + footer], zones, cursor=cursor)
 
     def _list(self, body, height, room, zones, first):
         """The part of the list in view, always with the marked row in it."""
@@ -181,7 +185,7 @@ class SplitScreen(Screen):
         if options:
             names = [name for _, name in options]
             lit = next((i for i, (action, _) in enumerate(options) if self.hover == ("button", action)), -1)
-            boxes, places = buttons.draw(names, lit, wide)
+            boxes, places = buttons.draw(buttons.numbered(names), lit, wide)
             for (action, _), (row, start, end) in zip(options, places, strict=True):
                 zones[("button", action)] = (len(lines) + row, start, end)
             lines += boxes

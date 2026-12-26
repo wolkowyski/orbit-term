@@ -18,8 +18,8 @@ from orbit.core import store
 class CommandLineTests(TempDataMixin, unittest.TestCase):
     def setUp(self):
         self.use_temp_data()
-        self.folder = Path(tempfile.mkdtemp(prefix="mi proyecto "))
-        (self.folder / "main.py").write_text("import sys; print('¡hola ñandú!'); sys.exit(4)", encoding="utf-8")
+        self.folder = Path(tempfile.mkdtemp(prefix="my project "))
+        (self.folder / "main.py").write_text("import sys; print('¡hello ñandú!'); sys.exit(4)", encoding="utf-8")
         (self.folder / "package.json").write_text('{"scripts": {"lint": "x"}}', encoding="utf-8")
         P.projects = [store.new_project("Demo", self.folder), store.new_project("Mudado", self.folder / "no")]
         store.save(P.projects)
@@ -38,45 +38,45 @@ class CommandLineTests(TempDataMixin, unittest.TestCase):
 
     def test_version_and_help(self):
         self.assertEqual(self.orbit("--version")[1].strip(), f"orbit {__version__}")
-        self.assertIn("agrega una carpeta a la lista", self.orbit("--help")[1])
+        self.assertIn("add a folder to the list", self.orbit("--help")[1])
 
     def test_the_list_says_the_state_of_each_one(self):
         code, out, _ = self.orbit("--list")
         self.assertEqual(code, 0)
         self.assertIn("Demo", out)
-        self.assertIn("no encuentro su carpeta", out)
+        self.assertIn("I can't find its folder", out)
 
     def test_running_gives_back_the_code_of_the_program(self):
         code, out, _ = self.orbit("demo", "--run")
-        self.assertEqual((code, out.strip()), (4, "¡hola ñandú!"))
+        self.assertEqual((code, out.strip()), (4, "¡hello ñandú!"))
         self.assertEqual(self.orbit("--run", "main.py", cwd=self.folder)[0], 4)  # the project of this folder
 
     def test_tasks_and_what_cannot_be_done(self):
         self.assertIn("npm run lint", self.orbit("demo", "--tasks")[1])
-        for arguments in (("no-esta",), ("demo", "--run", "nada"), ("mudado", "--tasks"), ("--add", "no/existe")):
+        for arguments in (("not-here",), ("demo", "--run", "nothing"), ("moved", "--tasks"), ("--add", "not/there")):
             code, _, error = self.orbit(*arguments)
             self.assertEqual(code, 2, arguments)
             self.assertTrue(error.strip(), arguments)
 
     def test_adding_this_folder(self):
-        other = Path(tempfile.mkdtemp(prefix="nuevo "))
+        other = Path(tempfile.mkdtemp(prefix="new "))
         (other / "go.mod").write_text("module x", encoding="utf-8")
         code, out, _ = self.orbit("--add", cwd=other)
         self.assertEqual(code, 0)
-        self.assertIn("Está hecho con Go", out)
-        self.assertEqual(len(json.loads((self.data / "proyectos.json").read_text(encoding="utf-8"))["proyectos"]), 3)
+        self.assertIn("It is made with Go", out)
+        self.assertEqual(len(json.loads((self.data / "projects.json").read_text(encoding="utf-8"))["projects"]), 3)
 
     def test_without_a_console_it_works_with_typed_answers(self):
         """Old: in Git Bash or through a pipe, the bars of the board closed the program on Windows."""
         code, out, _ = self.orbit(given="1\n0\nq\n")
         self.assertEqual(code, 0)
-        self.assertIn("Hasta luego", out)
+        self.assertIn("See you later", out)
 
     def test_a_project_by_its_name_its_beginning_or_its_folder(self):
         (self.folder / "src").mkdir()
-        self.assertEqual(cli.find("DEMO")["nombre"], "Demo")
-        self.assertEqual(cli.find("mud")["nombre"], "Mudado")
-        self.assertEqual(cli.find(str(self.folder / "src"))["nombre"], "Demo")
+        self.assertEqual(cli.find("DEMO")["name"], "Demo")
+        self.assertEqual(cli.find("mud")["name"], "Mudado")
+        self.assertEqual(cli.find(str(self.folder / "src"))["name"], "Demo")
         self.assertIsNone(cli.find("x"))
 
 

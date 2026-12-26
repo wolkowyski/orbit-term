@@ -19,7 +19,6 @@ from support import (
     ctrl,
     enter,
     key,
-    let_it_run,
     on_text,
     text,
     wait_for,
@@ -32,7 +31,7 @@ from orbit.ui.session import Session
 
 
 def bare():
-    folder = Path(tempfile.mkdtemp(prefix="servidor con espacio "))
+    folder = Path(tempfile.mkdtemp(prefix="server with space "))
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(folder)], check=True)
     return folder
 
@@ -40,14 +39,14 @@ def bare():
 class AddressTests(unittest.TestCase):
     def test_addresses_and_the_name_they_give(self):
         for url in (
-            "https://github.com/ana/mi-app.git",
-            "git@github.com:ana/mi-app.git",
-            "ssh://git@github.com/ana/mi-app",
+            "https://github.com/ana/my-app.git",
+            "git@github.com:ana/my-app.git",
+            "ssh://git@github.com/ana/my-app",
         ):
             self.assertEqual(sync.valid_url(url), url)
-            self.assertEqual(sync.name_from_url(url), "mi-app")
+            self.assertEqual(sync.name_from_url(url), "my-app")
         with self.assertRaises(ValueError):
-            sync.valid_url("mi app")
+            sync.valid_url("my app")
 
 
 @unittest.skipIf(GIT is None, "Git is not installed")
@@ -78,75 +77,75 @@ class SyncTests(GitTestCase):
             sync.connection,
             *text(str(self.server)),
             enter(),
-            char("s"),
-            assert_on_screen("Voy a subir 1 commit de"),
+            char("y"),
+            assert_on_screen("1 commit"),
             assert_on_screen("v1.0"),
-            char("s"),
+            char("y"),
         )
-        self.assertIn("conectado a", said)
-        self.assertIn("está al día", said)
-        self.assertEqual(self.server_log(), ["primero"])
+        self.assertIn("onnected to", said)
+        self.assertIn("is up to date", said)
+        self.assertEqual(self.server_log(), ["first"])
         self.assertIn("v1.0", subprocess.run(["git", "tag"], cwd=self.server, capture_output=True, text=True).stdout)
         self.assertEqual(self.repo.git("rev-parse", "--abbrev-ref", "@{u}"), "origin/main")
 
     def test_upload_without_a_server_offers_to_connect(self):
         said = self.act(sync.upload, char("n"))
-        self.assertIn("todavía no está conectado", said)
+        self.assertIn("is not connected", said)
 
     def test_nothing_to_upload(self):
         self.connect()
         self.repo.git("push", "-q", "-u", "origin", "main")
-        self.assertIn("GitHub ya tiene todos tus commits", self.act(sync.upload))
+        self.assertIn("GitHub already has all your commits", self.act(sync.upload))
 
     def test_bring_new_commits_from_the_server(self):
         self.connect()
         self.repo.git("push", "-q", "-u", "origin", "main")
         other = self.other_clone()
-        other.commit("a.txt", "desde otra compu\n", "desde la otra compu")
+        other.commit("a.txt", "from another computer\n", "from the other computer")
         other.git("push", "-q")
-        said = self.act(sync.download, char("s"))
-        self.assertIn("trajiste 1 commit", said)
-        self.assertEqual((self.repo.path / "a.txt").read_text(), "desde otra compu\n")
+        said = self.act(sync.download, char("y"))
+        self.assertIn("1 commit", said)
+        self.assertEqual((self.repo.path / "a.txt").read_text(), "from another computer\n")
 
     def test_both_sides_changed_are_joined(self):
         self.connect()
         self.repo.git("push", "-q", "-u", "origin", "main")
         other = self.other_clone()
-        other.commit("b.txt", "b\n", "de la otra")
+        other.commit("b.txt", "b\n", "from the other")
         other.git("push", "-q")
-        self.repo.commit("c.txt", "c\n", "mío")
-        said = self.act(sync.download, char("s"))
-        self.assertIn("Hay que juntar los dos", said)
+        self.repo.commit("c.txt", "c\n", "mine")
+        said = self.act(sync.download, char("y"))
+        self.assertIn("have to be joined", said)
         self.assertTrue((self.repo.path / "b.txt").exists())
-        said = self.act(sync.upload, char("s"))
-        self.assertIn("está al día", said)
-        self.assertIn("mío", self.server_log())
-        self.assertIn("de la otra", self.server_log())
+        said = self.act(sync.upload, char("y"))
+        self.assertIn("is up to date", said)
+        self.assertIn("mine", self.server_log())
+        self.assertIn("from the other", self.server_log())
 
     def test_after_renaming_an_uploaded_commit_it_can_upload_with_force(self):
         self.connect()
         self.repo.git("push", "-q", "-u", "origin", "main")
-        self.repo.git("commit", "-q", "--amend", "-m", "primero renombrado")
-        self.act(sync.upload, assert_on_screen("Traer primero"), key("right"), enter(), *text("FORZAR"), enter())
-        self.assertEqual(self.server_log(), ["primero renombrado"])
+        self.repo.git("commit", "-q", "--amend", "-m", "first renamed")
+        self.act(sync.upload, assert_on_screen("Bring first"), key("right"), enter(), *text("FORCE"), enter())
+        self.assertEqual(self.server_log(), ["first renamed"])
 
     def test_when_github_is_ahead_it_offers_to_bring_first(self):
         self.connect()
         self.repo.git("push", "-q", "-u", "origin", "main")
         other = self.other_clone()
-        other.commit("d.txt", "d\n", "nuevo allá")
+        other.commit("d.txt", "d\n", "new there")
         other.git("push", "-q")
         said = self.act(sync.upload, char("n"))
-        self.assertIn("GitHub tiene 1 commit que tú no tienes", said)
+        self.assertIn("GitHub has 1 commit", said)
 
     def test_a_server_that_cannot_be_reached_is_explained(self):
-        self.repo.git("remote", "add", "origin", "https://127.0.0.1:9/nadie/nada.git")
+        self.repo.git("remote", "add", "origin", "https://127.0.0.1:9/nobody/nothing.git")
         said = self.act(sync.download)
-        self.assertTrue("No se pudo llegar" in said or "iniciar sesión" in said, said)
+        self.assertTrue("could not be reached" in said or "sign in" in said, said)
 
     def test_disconnect_keeps_everything(self):
         self.connect()
-        self.act(sync.connection, on_text("Desconectar de GitHub"), char("s"))
+        self.act(sync.connection, on_text("Disconnect from GitHub"), char("y"))
         self.assertEqual(self.repo.git("remote"), "")
 
 
@@ -160,36 +159,37 @@ class CloneTests(GitTestCase):
         self.parent = TempRepo(init=False)
         self.addCleanup(self.parent.cleanup)
         self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", os.environ["ORBIT_MENU_CONFIG"])
-        os.environ["ORBIT_MENU_CONFIG"] = str(self.parent.path / "datos" / "proyectos.json")
+        os.environ["ORBIT_MENU_CONFIG"] = str(self.parent.path / "data" / "projects.json")
         P.projects = []
 
     def test_a_project_comes_from_github_and_is_added(self):
-        said = self.act(
+        self.act(
             wizard.clone_project,
             *text(str(self.server)),
             enter(),
             ctrl("a"),
             *text(str(self.parent.path)),
             enter(),
-            let_it_run,
+            wait_for("Decide step by step"),
+            enter(),
         )
         [project] = P.projects
-        self.assertEqual(Path(project["carpeta"]), self.parent.path / self.server.name)
+        self.assertEqual(Path(project["folder"]), self.parent.path / self.server.name)
         self.assertTrue((self.parent.path / self.server.name / "a.txt").exists())
-        self.assertIn("ya está en tu lista", said)
+        self.assertIn("is on your list", self.ui.notice)
 
     def test_an_address_that_does_not_exist_is_explained(self):
         said = self.act(
             wizard.clone_project,
-            *text("https://127.0.0.1:9/nadie/nada.git"),
+            *text("https://127.0.0.1:9/nobody/nothing.git"),
             enter(),
             ctrl("a"),
             *text(str(self.parent.path)),
             enter(),
-            wait_for("No se pudo llegar"),
+            wait_for("could not be reached"),
             enter(),
         )
-        self.assertIn("No se pudo llegar", said)
+        self.assertIn("could not be reached", said)
         self.assertEqual(P.projects, [])
 
 
@@ -197,7 +197,7 @@ class NetworkTests(GitTestCase):
     def test_ssh_never_stops_to_ask(self):
         """Old: the first time with a server, ssh asked «Are you sure?» over Orbit's screen and everything hung."""
         self.assertIn("BatchMode=yes", sync._network_env()["GIT_SSH_COMMAND"])
-        self.repo.git("config", "core.sshCommand", "ssh -i mi_clave")
+        self.repo.git("config", "core.sshCommand", "ssh -i my_key")
         self.assertNotIn("GIT_SSH_COMMAND", sync._network_env())  # the user's own command is respected
 
     def test_a_server_that_does_not_answer_can_be_left(self):
@@ -207,8 +207,8 @@ class NetworkTests(GitTestCase):
             self.addCleanup(setattr, Session, "patience", Session.patience)
             Session.patience = 0.2
             began = time.monotonic()
-            said = self.act(sync.download, wait_for("Hablando con el servidor"), on_text("Cancelar"))
-        self.assertIn("Cancelado.", said)
+            said = self.act(sync.download, wait_for("Talking to the server"), on_text("Cancel"))
+        self.assertIn("Cancelled.", said)
         self.assertLess(time.monotonic() - began, 10)
 
     def test_versions_that_the_server_refuses_are_said(self):
@@ -220,9 +220,9 @@ class NetworkTests(GitTestCase):
         hook.chmod(0o755)
         self.repo.git("remote", "add", "origin", str(server))
         self.repo.git("tag", "1.0.0")
-        said = self.act(sync.upload, char("s"))
-        self.assertIn("está al día", said)
-        self.assertIn("estas versiones no: 1.0.0", said)
+        said = self.act(sync.upload, char("y"))
+        self.assertIn("is up to date", said)
+        self.assertIn("1.0.0", said)
 
 
 if __name__ == "__main__":

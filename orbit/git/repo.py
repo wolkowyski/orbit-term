@@ -21,7 +21,7 @@ OLD_MARKER = "# Entornos virtuales (Pykito Menu)"  # written by the menu before 
 def excluded_names(data=None):
     """What does not count as the project's: the files the user left out and the virtual environments."""
     data = data or (P.current.data if P.current else None)
-    return [*data["excluidos"], *environment_folders(data["entornos"], data["carpeta"])] if data else []
+    return [*data["excluded"], *environment_folders(data["environments"], data["folder"])] if data else []
 
 
 def environment_folders(environments, base):
@@ -29,7 +29,7 @@ def environment_folders(environments, base):
     not part of the project: it does not go to Git, to zips, and is not removed when undoing changes."""
     base, folders = Path(base), []
     for environment in environments:
-        path = Path(environment["carpeta"])
+        path = Path(environment["folder"])
         if path.is_absolute():
             try:
                 path = path.resolve().relative_to(base.resolve())
@@ -44,7 +44,7 @@ def pathspec(data=None):
     project changes and they are never touched when undoing or going back. Names Git already ignores are left
     out of the list (excluding them changes nothing, and «git add» would warn about them in English)."""
     names = excluded_names(data)
-    already = ignored(names, cwd=data and data["carpeta"])
+    already = ignored(names, cwd=data and data["folder"])
     return ["--", ".", *[f":(exclude,literal){name}" for name in names if name not in already]]
 
 
@@ -201,9 +201,9 @@ def branch_ages():
             name, stamp = found.group(1), int(found.group(2))
             first[name] = min(stamp, first.get(name, stamp))
     ages.update((name, stamp) for name, stamp in first.items() if name in ages)
-    for line in run("config", "--get-regexp", r"^branch\..*\.creado$").lines:
+    for line in run("config", "--get-regexp", r"^branch\..*\.(created|creado)$").lines:  # its name before 2.3
         key, _, stamp = line.rpartition(" ")
-        name = key[len("branch.") : -len(".creado")]
+        name = key[len("branch.") :].rpartition(".")[0]
         if name in ages and stamp.isdigit():
             ages[name] = int(stamp)
     return ages
@@ -223,7 +223,7 @@ def branch_own_commits():
     older = [
         f"refs/heads/{name}"
         for name, age in ages.items()
-        if name != current and not name.startswith(C.BACKUP_BRANCH_PREFIX) and age < ages.get(current, 0)
+        if name != current and not name.startswith(C.BACKUP_BRANCHES) and age < ages.get(current, 0)
     ]
     return set(run("rev-list", "--first-parent", "HEAD", "--not", *older).words)
 

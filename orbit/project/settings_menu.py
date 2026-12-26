@@ -6,6 +6,7 @@ from orbit.core import project as P
 from orbit.core import validators as V
 from orbit.i18n import t
 from orbit.project import open_with, runner, venvs, version
+from orbit.project.commands import pick_command
 from orbit.stacks import START, TEST
 from orbit.ui import style
 from orbit.ui.dialogs import Button
@@ -38,7 +39,7 @@ def label(field):
 
 
 def help_of(field):
-    return t(f"settings.{field}_help") + (f" {t('settings.dash')}" if field in OPTIONAL else "")
+    return t(f"settings.{field}_help") + (t("settings.dash") if field in OPTIONAL else "")
 
 
 def shown(field):
@@ -52,7 +53,7 @@ def shown(field):
         task = runner.start_task() if field == "start" else runner.tests_task()
         return style.gray(runner.shown(task) or t("settings.nothing_found"))
     if field == "environments":
-        return ", ".join(e["nombre"] for e in value or venvs.environments()) or style.gray(t("settings.none"))
+        return ", ".join(e["name"] for e in value or venvs.environments()) or style.gray(t("settings.none"))
     if field == "excluded":
         return ", ".join(value) or style.gray(t("settings.none"))
     return style.cyan(value) if value else style.gray(t("settings.automatic"))
@@ -76,15 +77,15 @@ def checked(field, typed):
 
 class SettingsScreen(MenuScreen):
     """The settings of a topic: choosing a text value opens it for typing in its own row (Enter saves, Esc cancels);
-    yes/no values switch; the others return their field to open their own screen. The help of the highlighted one is
-    shown below."""
+    yes/no values switch; the others return their field to open their own screen."""
 
     def __init__(self, fields, header=(), focus=None):
         self.fields = fields
         super().__init__(self._rows(), header=header, search=False, focus=focus)
 
     def _rows(self):
-        return [*numbered((label(field), shown(field)) for field in self.fields), back(t("settings.back"))]
+        rows = [item(str(n), label(f), shown(f), about=help_of(f)) for n, f in enumerate(self.fields, 1)]
+        return [*rows, back()]
 
     def choose(self, key):
         if key == "0":
@@ -112,12 +113,6 @@ class SettingsScreen(MenuScreen):
         self.entries = self._rows()
         return True, message
 
-    def _message_line(self):
-        said, focused = super()._message_line(), self.lit()
-        if said or self.editing or not focused or focused == "0":
-            return said
-        return style.gray(help_of(self.fields[int(focused) - 1]))
-
 
 def settings_menu():
     """The settings by topic. Each one opens its own screen."""
@@ -134,7 +129,7 @@ def settings_menu():
                 item(str(n), t(title), about=actions.get(f"settings:group:{title}").about())
                 for n, (title, _) in enumerate(groups, 1)
             ),
-            back(t("main.back_to_project")),
+            back(),
         ]
         choice = ui.menu(rows, header=[style.head(P.current.name, t("settings.title"))], focus=focus)
         if choice == "0":
@@ -186,32 +181,14 @@ def edit_one(field):
 
 
 def choose_command(field, kind):
-    """What «Iniciar» or «Tests» run: what Orbit found, another of the project's commands or one typed by hand."""
-    tasks = sorted(runner.all_tasks(), key=lambda task: task.kind != kind)
-    rows = [
-        item("1", t("settings.automatic_command"), t("settings.automatic")),
-        *(item(str(n), task.name, runner.shown(task)) for n, task in enumerate(tasks, 2)),
-        item("+", t("settings.type_command")),
-        back(t("common.cancel")),
-    ]
-    choice = ui.menu(rows, header=[style.head(P.current.name, label(field))])
-    if choice == "0":
+    """What «Start» or «Tests» run."""
+    header = [style.head(P.current.name, label(field))]
+    command = pick_command(runner.all_tasks(), kind, header, getattr(P.current, field))
+    if command is None:
         return
-    if choice == "+":
-        command = ui.ask_text(label(field), t("commands.field"), value=getattr(P.current, field))
-        if command is None:
-            return
-    else:
-        command = "" if choice == "1" else _written(tasks[int(choice) - 2])
     message = save(field, command)
     if message:
         ui.say(style.red(message))
-
-
-def _written(task):
-    """A task as one line for the shell, that also goes to the folder it runs in."""
-    command = runner.shown(task._replace(folder=""))
-    return f'cd "{task.folder}" && {command}' if task.folder else command
 
 
 def edit_excluded():

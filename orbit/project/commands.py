@@ -36,7 +36,7 @@ def commands_menu():
         rows += [section(t("commands.yours")), item("+", t("commands.add"))]
         if P.current.commands:
             rows.append(item("-", t("commands.edit")))
-        rows.append(back(t("main.back_to_project")))
+        rows.append(back())
         choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_commands"))], focus=focus)
         if choice == "0":
             return
@@ -51,8 +51,33 @@ def commands_menu():
         ui.pause_if_unseen()
 
 
+def pick_command(tasks, kind, header, now=""):
+    """What Orbit finds, another of the commands of the project or one typed by hand. Returns it as it is saved ("" is
+    what Orbit finds), or None. `kind`: the ones that go first."""
+    tasks = sorted(tasks, key=lambda task: task.kind != kind)
+    found = next((runner.shown(task) for task in tasks if task.kind == kind), "")
+    rows = [
+        item("1", t("settings.automatic_command"), found or t("settings.nothing_found")),
+        *(item(str(n), task.name, runner.shown(task)) for n, task in enumerate(tasks, 2)),
+        item("type", t("settings.type_command")),
+        back(),
+    ]
+    choice = ui.menu(rows, header=header)
+    if choice == "0":
+        return None
+    if choice == "type":
+        return ui.ask_text(t("settings.type_command"), t("commands.field"), value=now)
+    return "" if choice == "1" else _written(tasks[int(choice) - 2])
+
+
+def _written(task):
+    """A task as one line for the shell, that also goes to the folder it runs in."""
+    command = runner.shown(task._replace(folder=""))
+    return f'cd "{task.folder}" && {command}' if task.folder else command
+
+
 def _ask(title, value=""):
-    """A command and its name. Returns {"nombre", "comando", "carpeta"} or None."""
+    """A command and its name. Returns {"name", "command", "folder"} or None."""
     key, command = ui.dialog(
         title,
         [t("commands.question"), (t("commands.question_hint"), "gray")],
@@ -73,7 +98,7 @@ def _ask(title, value=""):
         validate=_not_empty,
         esc="no",
     )
-    return {"nombre": name, "comando": command, "carpeta": ""} if key == "ok" else None
+    return {"name": name, "command": command, "folder": ""} if key == "ok" else None
 
 
 def _not_empty(text):
@@ -98,19 +123,19 @@ def add_command():
 def edit_commands():
     """Changing or deleting one of the user's own commands."""
     saved = list(P.current.commands)
-    rows = [item(str(n), c["nombre"], c["comando"]) for n, c in enumerate(saved, 1)]
+    rows = [item(str(n), c["name"], c["command"]) for n, c in enumerate(saved, 1)]
     choice = ui.menu([*rows, back()], header=[style.head(P.current.name, t("commands.edit"))])
     if choice == "0":
         return
     position = int(choice) - 1
     ui.clear()
     what = ui.choose(
-        f"{saved[position]['nombre']}  ({saved[position]['comando']})",
+        f"{saved[position]['name']}  ({saved[position]['command']})",
         [t("commands.change"), t("commands.delete"), t("common.back")],
         initial=2,
     )
     if what == 0:
-        new = _ask(t("commands.change"), saved[position]["comando"])
+        new = _ask(t("commands.change"), saved[position]["command"])
         if new:
             saved[position] = new
             _save(saved)

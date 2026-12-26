@@ -1,17 +1,21 @@
 """The one-line text box used everywhere: questions, settings, the search bar of the menus."""
 
+import re
+
 from orbit.i18n import t
 from orbit.ui import clip, style
 from orbit.ui.selection import ClickTracker
 from orbit.ui.text import char_width, clean_paste, columns_to_index, width, word_at
 
 MAX_LENGTH = 260  # characters that fit in a text box
+UNDO = 100  # changes that can be undone
 
 
 class TextField:
-    """Text, cursor and selection of a box, with every editing key: typing, Backspace, Delete, arrows,
-    Home/End (with Shift they select), Ctrl+A, Ctrl+C (copies), Ctrl+V or Shift+Insert (pastes). With the
-    mouse a click places the cursor, dragging selects and a double click selects a word.
+    """Text, cursor and selection of a box, with the keys of any other: the arrows, Home and End move (with Ctrl or Alt,
+    by words; with Shift, selecting), Backspace and Delete erase (with Ctrl, a word), Ctrl+A selects everything, Ctrl+C,
+    Ctrl+X and Ctrl+V copy, cut and paste, and Ctrl+Z undoes. Ctrl+W, Ctrl+U and Ctrl+E are the ones of a shell. With
+    the mouse a click places the cursor, dragging selects and a double click selects a word.
 
     It does not know where it is drawn: `render` returns its text and the screen gives back the mouse column
     relative to where the text starts."""
@@ -26,11 +30,13 @@ class TextField:
         self.message = ""  # result of copying or pasting, shown by the screen
         self.dragging = False
         self.clicks = ClickTracker()
+        self._before, self._after = [], []  # what it said, to undo and to do it again: (text, cursor)
 
     # --- state ---
 
     def set(self, value):
         self.text, self.cursor, self.anchor, self.start = value, len(value), None, 0
+        self._before, self._after = [], []
 
     def selection(self):
         if self.anchor is None or self.anchor == self.cursor:
@@ -42,8 +48,28 @@ class TextField:
         text = self.text[: span[0]] + new + self.text[span[1] :]
         if len(text) > self.max_length:
             return False
+        if text != self.text:
+            self._before = [*self._before[-UNDO:], (self.text, self.cursor)]
+            self._after = []
         self.text, self.cursor, self.anchor = text, span[0] + len(new), None
         return True
+
+    def _erase(self, target):
+        """What is selected or, if nothing is, from the cursor to `target`."""
+        if not self.selection():
+            self.anchor = target
+        self._replace_selection()
+
+    def _go_back(self, come_from, go_to):
+        if come_from:
+            go_to.append((self.text, self.cursor))
+            (self.text, self.cursor), self.anchor = come_from.pop(), None
+
+    def _word(self, step):
+        """Where the word before the cursor starts, or where the next one ends."""
+        if step < 0:
+            return len(re.sub(r"(\w+|[^\w\s]+)\s*$", "", self.text[: self.cursor], count=1))
+        return self.cursor + len(re.match(r"\s*(\w+|[^\w\s]+)?", self.text[self.cursor :]).group())
 
     # --- keyboard ---
 
@@ -55,52 +81,79 @@ class TextField:
         if not self._replace_selection(pasted):
             self.message = style.red(t("common.paste_too_long"))
 
+    def wants(self, key):
+        """Whether a key is for the box, in a screen where the keyboard also moves a list. The arrows, Home and End are
+        for the text only when there is some."""
+        if key.is_char():
+            return True
+        if key.name in ("left", "right", "home", "end", "delete"):
+            return bool(self.text)
+        return key.name == "backspace" or (key.ctrl and key.name in "avwuexzy")
+
     def key(self, key):
         """Handles a key. Returns "enter", "esc", "copy" or None (still editing)."""
         self.message = ""
-        if key.name == "enter":
-            return "enter"
-        if key.name == "esc":
-            return "esc"
+        if key.name in ("enter", "esc"):
+            return key.name
         if key.is_ctrl("c"):
-            span = self.selection()
-            self.message = clip.copy(self.text[span[0] : span[1]] if span else self.text)
+            self._copy()
             return "copy"
-        if key.is_ctrl("a"):
-            self.anchor, self.cursor = 0, len(self.text)
-            return None
-        if key.is_ctrl("v") or (key.shift and key.name == "insert"):
-            self.paste(clip.paste())
-            return None
-        span = self.selection()
         if key.name in ("left", "right", "home", "end"):
-            target = {
-                "left": max(0, self.cursor - 1),
-                "right": min(len(self.text), self.cursor + 1),
-                "home": 0,
-                "end": len(self.text),
-            }[key.name]
-            if key.shift:
-                if self.anchor is None:
-                    self.anchor = self.cursor
-                self.cursor = target
-            elif span and key.name in ("left", "right"):
-                self.cursor, self.anchor = (span[0] if key.name == "left" else span[1]), None
+            self._move(key)
+        elif key.name in ("backspace", "delete"):
+            step = -1 if key.name == "backspace" else 1
+            by_letter = max(0, min(len(self.text), self.cursor + step))
+            self._erase(self._word(step) if key.ctrl or key.alt else by_letter)
+        elif key.name == "insert" and key.shift:
+            self.paste(clip.paste())
+        elif key.ctrl and key.name != "char":
+            self._control(key)
+        elif key.is_char() and key.alt and key.char in "bfd":  # the ones of a shell
+            if key.char == "d":
+                self._erase(self._word(1))
             else:
-                self.cursor, self.anchor = target, None
-            return None
-        if key.name in ("backspace", "delete"):
-            if span:
-                self._replace_selection()
-            elif key.name == "backspace" and self.cursor > 0:
-                self.text = self.text[: self.cursor - 1] + self.text[self.cursor :]
-                self.cursor -= 1
-            elif key.name == "delete":
-                self.text = self.text[: self.cursor] + self.text[self.cursor + 1 :]
-            return None
-        if key.is_char() and not key.ctrl and key.char >= " " and key.char != "\x7f":
+                self.cursor, self.anchor = self._word(-1 if key.char == "b" else 1), None
+        elif key.is_char() and key.char >= " " and key.char != "\x7f":
             self._replace_selection(key.char)
         return None
+
+    def _copy(self):
+        span = self.selection()
+        self.message = clip.copy(self.text[span[0] : span[1]] if span else self.text)
+
+    def _control(self, key):
+        if key.name == "a":
+            self.anchor, self.cursor = 0, len(self.text)
+        elif key.name == "e":
+            self.cursor, self.anchor = len(self.text), None
+        elif key.name == "v":
+            self.paste(clip.paste())
+        elif key.name == "x" and self.selection():
+            self._copy()
+            self._replace_selection()
+        elif key.name == "w":
+            self._erase(self._word(-1))
+        elif key.name == "u":
+            self._erase(0)
+        elif key.name == "z" and not key.shift:
+            self._go_back(self._before, self._after)
+        elif key.name in ("y", "z"):
+            self._go_back(self._after, self._before)
+
+    def _move(self, key):
+        step, by_word = -1 if key.name in ("left", "home") else 1, key.ctrl or key.alt
+        if key.name in ("home", "end"):
+            target = 0 if step < 0 else len(self.text)
+        else:
+            target = self._word(step) if by_word else max(0, min(len(self.text), self.cursor + step))
+        span = self.selection()
+        if key.shift:
+            self.anchor = self.cursor if self.anchor is None else self.anchor
+        else:
+            if span and not by_word and key.name in ("left", "right"):  # it goes to that end of what was selected
+                target = span[0] if step < 0 else span[1]
+            self.anchor = None
+        self.cursor = target
 
     # --- mouse ---
 

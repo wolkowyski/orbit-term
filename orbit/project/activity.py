@@ -11,7 +11,7 @@ from orbit.core import project as P
 from orbit.git.runner import run
 from orbit.i18n import t
 from orbit.ui import cards, panel, style
-from orbit.ui.menu_screen import block_of
+from orbit.ui.menu_look import block_of
 from orbit.ui.screen import Frame, Screen, hit
 from orbit.ui.text import cut, pad, width
 
@@ -74,10 +74,10 @@ class ActivityScreen(Screen):
             except queue.Empty:
                 return
             found = []
-            if (Path(project["carpeta"]) / ".git").exists():
+            if (Path(project["folder"]) / ".git").exists():
                 found = [
-                    (day, (time, project["nombre"], subject, short))
-                    for day, time, subject, short in mine(project["carpeta"], self.since)
+                    (day, (time, project["name"], subject, short))
+                    for day, time, subject, short in mine(project["folder"], self.since)
                 ]
             self.ready.put(found)
 
@@ -191,5 +191,5 @@ def show():
         ui.current().run(screen)
         return
     for project in P.projects:
-        for day, time, subject, _ in mine(project["carpeta"], datetime.date.today() - datetime.timedelta(days=7)):
-            ui.say(f"{day.strftime('%d/%m')} {time}  {project['nombre']}  {subject}")
+        for day, time, subject, _ in mine(project["folder"], datetime.date.today() - datetime.timedelta(days=7)):
+            ui.say(f"{day.strftime('%d/%m')} {time}  {project['name']}  {subject}")

@@ -2,7 +2,7 @@
 
 from orbit.i18n import t
 from orbit.ui import style
-from orbit.ui.menu_screen import Entry, MenuScreen, back, item
+from orbit.ui.menu_screen import Entry, MenuScreen, back
 
 GO = "@go"
 
@@ -18,21 +18,20 @@ class Checklist(MenuScreen):
         super().__init__(self._rows(), header=header, help_bar=t("menu.help_bar_checklist"), focus="#0", **options)
 
     def _rows(self):
-        rows = [item(GO, self.go(len(self.marked)), keep=True)]
-        rows[0].number = "+"
+        rows = []
         for position, (label, extra) in enumerate(self.things):
             on = position in self.marked
-            rows.append(Entry(key=f"#{position}", number="■" if on else "□", label=label, extra=extra, gray=not on))
-        return [*rows, back(t("common.cancel"))]
+            rows.append(Entry(key=f"#{position}", sign="■" if on else "□", label=label, extra=extra, gray=not on))
+        return [*rows, Entry(key=GO, label=self.go(len(self.marked)), foot=True), back(t("common.cancel"))]
 
     def on_key(self, key):
         if key.is_char() and key.char == " " and (self.focused() or "").startswith("#"):
             self.choose(self.focused())
-        elif key.is_ctrl("a"):
+        elif key.is_ctrl("a") and not self.field.text:
             everything = set(range(len(self.things)))
             self.marked = set() if self.marked == everything else everything
             self.entries = self._rows()
-        elif key.name == "enter" and self.focused() != "0" and not self.query():
+        elif key.name == "enter" and self.focused() != "0" and not self.field.text:
             self.choose(GO)
         else:
             super().on_key(key)

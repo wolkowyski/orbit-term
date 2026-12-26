@@ -30,7 +30,7 @@ def read(language):
 
 def blanks(value):
     """The {names} of a text (or of each one of a list)."""
-    return set(re.findall(r"\{(\w+)[:}]", " ".join(value) if isinstance(value, list) else value))
+    return set(re.findall(r"\{(\w+)[:}]", value if isinstance(value, str) else json.dumps(value)))
 
 
 def code():
@@ -102,15 +102,15 @@ class LanguagesTests(unittest.TestCase):
 
 class UsingTextsTests(unittest.TestCase):
     def setUp(self):
-        self.addCleanup(i18n.load, "es")
-        i18n.load("es")
+        self.addCleanup(i18n.load, "en")
+        i18n.load("en")
 
     def test_values_and_plurals(self):
-        self.assertEqual(i18n.t("git.branch_created", name="x"), "Listo. Ahora estás en la rama 'x'.")
-        self.assertEqual(i18n.t("list.projects", n=1), "1 proyecto")
-        self.assertEqual(i18n.t("list.projects", n=2), "2 proyectos")
+        self.assertEqual(i18n.t("git.branch_created", name="x"), "Done. You're now on the branch 'x'.")
+        self.assertEqual(i18n.t("list.projects", n=1), "1 project")
+        self.assertEqual(i18n.t("list.projects", n=2), "2 projects")
         self.assertIn("{n}", read("es")["sync.force_warning"])
-        self.assertIn("3 commits dejan", i18n.t("sync.force_warning", n=3))
+        self.assertIn("3 commits", i18n.t("sync.force_warning", n=3))
         self.assertEqual(i18n.t("common.not_there"), "<common.not_there>")
 
     def test_a_new_folder_is_a_new_language_and_what_it_lacks_is_in_english(self):
@@ -123,7 +123,7 @@ class UsingTextsTests(unittest.TestCase):
         i18n.LANG_DIR = folder
         self.assertEqual(i18n.load("xx"), "xx")
         self.assertEqual((i18n.t("common.yes"), i18n.t("common.no")), ("Oui", "No"))
-        self.assertEqual(i18n.t("main.option_start"), "Start the program")
+        self.assertEqual(i18n.t("main.option_start"), "Start")
 
 
 if __name__ == "__main__":

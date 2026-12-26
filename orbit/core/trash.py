@@ -1,6 +1,6 @@
 """Orbit's trash: what undoing changes and deleting commits remove is kept here for a while, so it can come back.
-It lives in the data folder (papelera/), never inside a project. Each entry is a folder with a papelera.json that
-says what it holds; files keep their place inside the project under archivos/."""
+It lives in the data folder (trash/), never inside a project. Each entry is a folder with a trash.json that
+says what it holds; files keep their place inside the project under files/."""
 
 import re
 import time
@@ -9,15 +9,15 @@ from pathlib import Path
 from orbit.core import files, store
 
 KEEP_DAYS = 14
-MANIFEST = "papelera.json"
-FILES_FOLDER = "archivos"
-FILES, COMMITS = "archivos", "commits"
+MANIFEST = "trash.json"
+FILES_FOLDER = "files"
+FILES, COMMITS = "files", "commits"
 
 
 class Entry:
     def __init__(self, folder, project, kind, when, files=(), branch="", ref="", commits=()):
         self.folder = folder
-        self.project = project  # the project's folder, as text (the same key proyectos.json uses)
+        self.project = project  # the project's folder, as text (the same key projects.json uses)
         self.kind, self.when = kind, when  # FILES or COMMITS
         self.files = list(files)  # relative paths, with /
         self.branch = branch  # COMMITS: the branch the commits were removed from
@@ -33,11 +33,11 @@ class Entry:
 
 
 def folder():
-    return store.data_folder() / "papelera"
+    return store.data_folder() / "trash"
 
 
 def _new_folder(project_name, now):
-    slug = re.sub(r"[^A-Za-z0-9]+", "-", project_name).strip("-").lower() or "proyecto"
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", project_name).strip("-").lower() or "project"
     base = folder() / f"{time.strftime('%Y%m%d-%H%M%S', time.localtime(now))}-{slug}"
     target, n = base, 2
     while target.exists():
@@ -47,11 +47,11 @@ def _new_folder(project_name, now):
 
 def _write(entry):
     data = {
-        "proyecto": entry.project,
-        "tipo": entry.kind,
-        "cuando": entry.when,
-        "archivos": entry.files,
-        "rama": entry.branch,
+        "project": entry.project,
+        "kind": entry.kind,
+        "when": entry.when,
+        "files": entry.files,
+        "branch": entry.branch,
         "ref": entry.ref,
         "commits": entry.commits,
     }
@@ -63,11 +63,11 @@ def _read(path):
     try:
         return Entry(
             path,
-            str(data["proyecto"]),
-            str(data["tipo"]),
-            float(data["cuando"]),
-            list(data.get("archivos") or []),
-            str(data.get("rama") or ""),
+            str(data["project"]),
+            str(data["kind"]),
+            float(data["when"]),
+            list(data.get("files") or []),
+            str(data.get("branch") or ""),
             str(data.get("ref") or ""),
             list(data.get("commits") or []),
         )
@@ -132,7 +132,7 @@ def entries(project_key=None, now=None):
 
 
 def expired(now=None):
-    """Entries older than KEEP_DAYS. A folder without a readable papelera.json counts from its own date: it may
+    """Entries older than KEEP_DAYS. A folder without a readable trash.json counts from its own date: it may
     be one that another window of Orbit is still writing, and what it keeps is somebody's work."""
     now = time.time() if now is None else now
     old = []

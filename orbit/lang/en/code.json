@@ -17,5 +17,6 @@
   "stats_days": "Commits per day",
   "stats_hours": "Commits per hour",
   "stats_files": "What changes the most",
-  "stats_summary": "{lines} lines of code in {files} files · {commits} commits"
+  "stats_summary": "{lines} {lines:line|lines} of code in {files} {files:file|files} · {commits} {commits:commit|commits}",
+  "line": "line {n}"
 }

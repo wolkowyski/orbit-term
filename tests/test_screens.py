@@ -32,9 +32,9 @@ class DialogTests(UITestCase):
         ui = self.session(*text("abc"), enter())
         result = ui.dialog(
             "T",
-            ["hola"],
-            [Button("Aceptar", "ok", True), Button("Cancelar", "no")],
-            field="Nombre",
+            ["hello"],
+            [Button("OK", "ok", True), Button("Cancel", "no")],
+            field="Name",
             validate=lambda v: v.upper(),
             esc="no",
         )
@@ -42,26 +42,26 @@ class DialogTests(UITestCase):
 
     def test_validation_message_stays_until_next_key(self):
         def check(terminal):
-            self.assertIn("Tiene que ser", terminal.screen.text())
+            self.assertIn("It has to be", terminal.screen.text())
             return []
 
         ui = self.session(char("1"), enter(), check, key("backspace"), *text("ok"), enter())
 
         def validate(value):
             if value[0].isdigit():
-                raise ValueError("Tiene que ser un nombre.")
+                raise ValueError("It has to be a name.")
             return value
 
         self.assertEqual(ui.dialog("T", [], [Button("Ok", "ok", True)], field="x", validate=validate), ("ok", "ok"))
 
     def test_click_button(self):
         ui = self.session(on_text("No"))
-        self.assertFalse(ui.yes_no("Pregunta", ["¿Seguro?"]))
-        ui = self.session(on_text("Sí"))
-        self.assertTrue(ui.yes_no("Pregunta", ["¿Seguro?"]))
+        self.assertFalse(ui.yes_no("Pregunta", ["Sure?"]))
+        ui = self.session(on_text("Yes"))
+        self.assertTrue(ui.yes_no("Pregunta", ["Sure?"]))
 
     def test_yes_no_letters_and_escape(self):
-        self.assertTrue(self.session(char("s")).yes_no("T", ["?"]))
+        self.assertTrue(self.session(char("y")).yes_no("T", ["?"]))
         self.assertFalse(self.session(esc()).yes_no("T", ["?"]))
         self.assertFalse(self.session(enter()).yes_no("T", ["?"]))  # starts on No
 
@@ -71,25 +71,27 @@ class DialogTests(UITestCase):
         self.assertEqual(result, ("b", None))
 
     def test_confirm_typing(self):
-        ui = self.session(*text("borrar"), enter(), assert_on_screen("tal cual"), ctrl("a"), *text("BORRAR"), enter())
-        self.assertTrue(ui.confirm_typing("Borrar", ["peligro"], "BORRAR"))
+        ui = self.session(
+            *text("delete"), enter(), assert_on_screen("exactly as shown"), ctrl("a"), *text("DELETE"), enter()
+        )
+        self.assertTrue(ui.confirm_typing("Delete", ["danger"], "DELETE"))
 
     def test_paste_into_box(self):
-        ui = self.session(paste("C:\\Mis cosas\\x"), enter())
-        self.assertEqual(ui.ask_text("Carpeta", "Ruta"), "C:\\Mis cosas\\x")
+        ui = self.session(paste("C:\\My things\\x"), enter())
+        self.assertEqual(ui.ask_text("Folder", "Path"), "C:\\My things\\x")
 
     def test_buttons_in_rows(self):
-        ui = self.session(on_text("Atrás"))
+        ui = self.session(on_text("Back"))
         key_, _ = ui.dialog(
             "Orbit",
-            ["¿Qué?"],
+            ["What?"],
             [
-                ("Ambas", "ambas"),
+                ("Both", "both"),
                 ("PySide6", "pyside6"),
                 ("PySide2", "pyside2"),
-                ("Crear venv sin PySide", "ninguna"),
-                ("No crear venv", "no"),
-                ("Atrás", "atras"),
+                ("Create a venv without PySide", "none"),
+                ("Do not create it", "no"),
+                ("Back", "atras"),
             ],
             rows=(3, 1, 2),
             esc="atras",
@@ -104,49 +106,47 @@ class DialogTests(UITestCase):
 
 class ConsolePromptTests(UITestCase):
     def test_confirm_shows_what_was_said_above(self):
-        ui = self.session(assert_on_screen("Commits que van a entrar"), char("s"))
-        ui.say("Commits que van a entrar en 'main':")
-        self.assertTrue(ui.confirm("¿Fusionar?"))
+        ui = self.session(assert_on_screen("Commits that come in"), char("y"))
+        ui.say("Commits that come in to 'main':")
+        self.assertTrue(ui.confirm("Merge?"))
 
     def test_confirm_with_mouse_and_arrows(self):
-        self.assertTrue(self.session(on_text("Sí", "click")).confirm("¿Seguro?"))
-        self.assertTrue(self.session(key("left"), enter()).confirm("¿Seguro?"))
-        self.assertFalse(self.session(esc()).confirm("¿Seguro?"))
+        self.assertTrue(self.session(on_text("Yes", "click")).confirm("Sure?"))
+        self.assertTrue(self.session(key("left"), enter()).confirm("Sure?"))
+        self.assertFalse(self.session(esc()).confirm("Sure?"))
 
     def test_ask_validates_and_repeats(self):
         def validate(value):
             if value not in ("1", "2"):
-                raise ValueError("Escribe 1 o 2 (o Enter para cancelar la fusión).")
+                raise ValueError("Type 1 or 2 (or Enter to cancel the merge).")
             return value
 
-        ui = self.session(char("3"), enter(), assert_on_screen("Escribe 1 o 2"), char("2"), enter())
-        self.assertEqual(ui.ask("¿qué versión? (1/2): ", validate), "2")
+        ui = self.session(char("3"), enter(), assert_on_screen("Type 1 or 2"), char("2"), enter())
+        self.assertEqual(ui.ask("which version? (1/2): ", validate), "2")
 
     def test_ask_empty_cancels(self):
-        self.assertIsNone(self.session(enter()).ask("Nombre (vacío para cancelar): "))
-        self.assertIsNone(self.session(esc()).ask("Nombre (vacío para cancelar): "))
+        self.assertIsNone(self.session(enter()).ask("Name (empty to cancel): "))
+        self.assertIsNone(self.session(esc()).ask("Name (empty to cancel): "))
 
     def test_ask_click_places_cursor_inside_text(self):
         ui = self.session(*text("abcd"), on_text("abcd", "press", offset=1), release(0, 0), char("X"), enter())
-        self.assertEqual(ui.ask("Nombre: "), "aXbcd")
+        self.assertEqual(ui.ask("Name: "), "aXbcd")
 
     def test_choose_with_actions_keeps_boxes_open(self):
         calls = []
 
         def copy():
             calls.append(1)
-            return "Copiado al portapapeles."
+            return "Copied to the clipboard."
 
-        ui = self.session(on_text("Copiar"), assert_on_screen("Copiado al portapapeles."), on_text("Salir"))
-        index = ui.choose(
-            "", ["Copiar la ruta de la carpeta", "Abrir la carpeta", "Salir"], initial=2, actions={0: copy}
-        )
+        ui = self.session(on_text("Copy"), assert_on_screen("Copied to the clipboard."), on_text("Exit"))
+        index = ui.choose("", ["Copy the folder's path", "Open the folder", "Exit"], initial=2, actions={0: copy})
         self.assertEqual((index, calls), (2, [1]))
 
     def test_pause_by_enter_and_by_click(self):
         self.session(enter()).pause()
-        ui = self.session(on_text("Presiona Enter"))
-        ui.say("Listo.")
+        ui = self.session(on_text("Press Enter"))
+        ui.say("Done.")
         ui.pause()
         self.assertFalse(ui.transcript.unseen())
 
@@ -154,19 +154,19 @@ class ConsolePromptTests(UITestCase):
         ui = self.session()
         ui.pause_if_unseen()  # nothing said: no pause, no events needed
         ui = self.session(enter())
-        ui.say("Rama borrada.")
+        ui.say("Branch deleted.")
         ui.pause_if_unseen()
         self.assertFalse(ui.transcript.unseen())
 
     def test_view_and_back(self):
-        ui = self.session(assert_on_screen("Estás en la rama"), on_text("Volver al menú"))
-        ui.view(["* main  abc123 uno"], header=["Estás en la rama: main", ""])
+        ui = self.session(assert_on_screen("You're on the branch"), on_text("Back to the menu"))
+        ui.view(["* main  abc123 one"], header=["You're on the branch: main", ""])
         self.assertFalse(ui.transcript.unseen())
-        self.assertIn("* main  abc123 uno", [strip_ansi(line.text) for line in ui.transcript.lines])
+        self.assertIn("* main  abc123 one", [strip_ansi(line.text) for line in ui.transcript.lines])
 
     def test_select_text_and_copy(self):
-        ui = self.session(on_text("rama", "press"), move(0, 0), lambda t: [], enter())
-        ui.say("En la rama main")
+        ui = self.session(on_text("branch", "press"), move(0, 0), lambda t: [], enter())
+        ui.say("On branch main")
         # a press without drag selects nothing; then Enter continues
         ui.pause()
 
@@ -177,8 +177,8 @@ class ConsolePromptTests(UITestCase):
 
             return [press(x, y), Mouse(x + 2, y, "drag"), Mouse(x + 4, y, "drag"), release(x + 4, y)]
 
-        ui = self.session(drag, ctrl("c"), assert_on_screen("Copiado"), enter())
-        ui.say("En la rama main.")
+        ui = self.session(drag, ctrl("c"), assert_on_screen("Copied"), enter())
+        ui.say("On branch main.")
         ui.pause()
         self.assertEqual(self.clipboard.content, "main")
 
@@ -186,53 +186,53 @@ class ConsolePromptTests(UITestCase):
 class LayoutTests(UITestCase):
     def test_lists_in_questions_share_their_left_edge(self):
         self.install(enter())
-        ui.dialog("Lista", ["   - a.txt", "   - una/carpeta/mucho/mas/larga/archivo.txt"], [("Ok", "ok")])
+        ui.dialog("List", ["   - a.txt", "   - a/folder/that/is/much/longer/file.txt"], [("Ok", "ok")])
         lines = self.terminal.screen.lines()
         short = next(line for line in lines if "- a.txt" in line)
-        long = next(line for line in lines if "archivo.txt" in line)
+        long = next(line for line in lines if "file.txt" in line)
         self.assertEqual(short.index("- "), long.index("- "))
 
     def test_the_box_and_the_buttons_stay_in_view_under_a_long_list(self):
-        self.install(assert_on_screen("Guardar"), assert_on_screen("Mensaje"), *text("hola"), enter())
+        self.install(assert_on_screen("Save"), assert_on_screen("Message"), *text("hello"), enter())
         answer = ui.dialog(
-            "Commit", [f"   archivo {n}" for n in range(200)], [Button("Guardar", "ok", True)], field="Mensaje"
+            "Commit", [f"   file {n}" for n in range(200)], [Button("Save", "ok", True)], field="Message"
         )
-        self.assertEqual(answer, ("ok", "hola"))
+        self.assertEqual(answer, ("ok", "hello"))
 
     def test_menu_numbers_line_up_from_9_to_10(self):
         self.install(enter())
-        ui.menu([item(str(n), f"opción {n}") for n in range(8, 12)])
+        ui.menu([item(str(n), f"option {n}") for n in range(8, 12)])
         lines = self.terminal.screen.lines()
-        nine = next(line for line in lines if "opción 9" in line)
-        ten = next(line for line in lines if "opción 10" in line)
-        self.assertEqual(nine.index("opción"), ten.index("opción"))
+        nine = next(line for line in lines if "option 9" in line)
+        ten = next(line for line in lines if "option 10" in line)
+        self.assertEqual(nine.index("option"), ten.index("option"))
 
     def test_long_messages_break_between_words(self):
-        rows = [strip_ansi(r) for r in split_rows_by_words("para que no se mezclen con lo que hiciste después", 30)]
+        rows = [strip_ansi(r) for r in split_rows_by_words("so they do not mix with what you did afterwards", 30)]
         self.assertTrue(all(len(r) <= 30 for r in rows))
-        self.assertEqual("".join(rows), "para que no se mezclen con lo que hiciste después")
+        self.assertEqual("".join(rows), "so they do not mix with what you did afterwards")
         self.assertTrue(all(r.endswith(" ") for r in rows[:-1]))
 
     def test_a_long_text_is_as_fast_as_a_short_one(self):
         """Old: every key and every move of the mouse measured again all the lines of the text."""
-        self.install(*[wheel(-1)] * 50, on_text("Volver al menú"))
+        self.install(*[wheel(-1)] * 50, on_text("Back to the menu"))
         with mock.patch("orbit.ui.console.fit", side_effect=fit) as measured:
-            ui.view([f"línea {n} con texto" for n in range(20_000)])
+            ui.view([f"line {n} with text" for n in range(20_000)])
         self.assertLess(measured.call_count, 24 * 60)
 
 
 class ChecklistTests(UITestCase):
-    THINGS = [("uno", ""), ("dos", ""), ("tres", "")]
+    THINGS = [("one", ""), ("two", ""), ("three", "")]
 
     def check(self, *script, **options):
         self.install(*script)
-        return ui.check(self.THINGS, lambda n: f"Seguir con {n}", **options)
+        return ui.check(self.THINGS, lambda n: f"Go on with {n}", **options)
 
     def test_marking_with_space_click_and_ctrl_a(self):
-        self.assertEqual(self.check(char(" "), assert_on_screen("Seguir con 2"), enter()), [1, 2])
-        self.assertEqual(self.check(on_text("dos"), on_text("Seguir con 1"), marked=()), [1])
+        self.assertEqual(self.check(char(" "), assert_on_screen("Go on with 2"), enter()), [1, 2])
+        self.assertEqual(self.check(on_text("two"), on_text("Go on with 1"), marked=()), [1])
         self.assertEqual(
-            self.check(ctrl("a"), enter(), assert_on_screen("No hay nada marcado"), ctrl("a"), enter()), [0, 1, 2]
+            self.check(ctrl("a"), enter(), assert_on_screen("Nothing is marked"), ctrl("a"), enter()), [0, 1, 2]
         )
 
     def test_leaving_without_choosing(self):

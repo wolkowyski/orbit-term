@@ -18,7 +18,7 @@ from orbit.git.runner import environment as runner_environment
 from orbit.git.runner import run
 from orbit.i18n import t
 from orbit.ui import style
-from orbit.ui.menu_screen import item
+from orbit.ui.menu_screen import back, item
 
 EDITOR = Path(__file__).resolve().parent / "rename_editor.py"
 
@@ -63,7 +63,7 @@ def rename_commit():
         [
             item("1", t("git.rename_one")),
             item("2", t("git.rename_undo"), danger=True),
-            item("0", t("common.cancel"), keep=True),
+            back(t("common.cancel")),
         ],
         header=[style.head(P.current.name, t("git.option_rename"))],
     )
@@ -107,7 +107,7 @@ def _study(target):
     own, tips = repo.current_branch(), branch_tips()
 
     def other(branch):
-        return branch != own and not branch.startswith(C.BACKUP_BRANCH_PREFIX)
+        return branch != own and not branch.startswith(C.BACKUP_BRANCHES)
 
     movable = [b for b, h in tips.items() if other(b) and h in affected]
     containing = run("branch", "--contains", target, "--format=%(refname:short)").words
@@ -160,13 +160,13 @@ def _confirm(plan, new_message):
 def _back_up(plan, to_move):
     """A branch with the commits as they were and, in its description, where each name pointed. Returns its name,
     or None if it could not be made."""
-    name = f"{C.BACKUP_BRANCH_PREFIX}{datetime.now():%Y%m%d-%H%M%S}"
+    name = f"{C.BACKUP_BRANCH}{datetime.now():%Y%m%d-%H%M%S}"
     if not run("branch", name, "HEAD").ok:
         ui.say(style.red(t("git.rename_backup_failed")))
         return None
-    note = ["origen|" + plan.branch]
+    note = ["origin|" + plan.branch]
     note += [f"tag|{n}|{h}" for n, h in plan.tags]
-    note += [f"rama|{n}|{plan.tips[n]}" for n in to_move]
+    note += [f"branch|{n}|{plan.tips[n]}" for n in to_move]
     run("config", f"branch.{name}.description", "\n".join(note))
     return name
 
@@ -288,17 +288,17 @@ def restore_backup():
     """Puts the current branch back as it was in a backup made when renaming commits."""
     if not repo.require_clean():
         return
-    if not [b for b in repo.list_branches() if b.startswith(C.BACKUP_BRANCH_PREFIX)]:
+    if not [b for b in repo.list_branches() if b.startswith(C.BACKUP_BRANCHES)]:
         ui.say(t("git.backup_none_yet"))
         return
     name = choose_branch(
-        t("git.pick_backup"), keep=lambda b: b.startswith(C.BACKUP_BRANCH_PREFIX), empty_message=t("git.backup_none")
+        t("git.pick_backup"), keep=lambda b: b.startswith(C.BACKUP_BRANCHES), empty_message=t("git.backup_none")
     )
     if not name:
         return
     note = run("config", "--get", f"branch.{name}.description").out
     data = [line.split("|") for line in note.splitlines() if "|" in line]
-    origin = next((d[1] for d in data if d[0] == "origen"), None)
+    origin = next((d[1] for d in data if d[0] in ("origin", "origen")), None)
     if origin and origin != repo.current_branch():
         ui.say(style.red(t("git.backup_other_branch", name=origin)))
         return
@@ -319,7 +319,7 @@ def restore_backup():
         if len(d) >= 3 and d[0] == "tag":
             run("tag", "-f", d[1], d[2])
             returned.append(d[1])
-        elif len(d) >= 3 and d[0] == "rama" and d[1] != repo.current_branch():
+        elif len(d) >= 3 and d[0] in ("branch", "rama") and d[1] != repo.current_branch():
             run("branch", "-f", d[1], d[2])
             returned.append(d[1])
     ui.say("")

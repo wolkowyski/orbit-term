@@ -77,13 +77,15 @@ def its_own_python(orbit, folder):
 
     git("init", "-q")
     for name in ("one", "two", "three"):
-        git("commit", "-q", "--allow-empty", "-m", name)
+        (folder / name).write_text(name, encoding="utf-8")
+        git("add", name)
+        git("commit", "-q", "-m", name)
     message = folder.parent / "message.txt"
     message.write_text("renamed\n", encoding="utf-8")
     script = Path(orbit.path).parent / "_internal/orbit/git/rename_editor.py"
     editor = f'"{Path(orbit.path).as_posix()}" --python "{script.as_posix()}"'
     data = {"ORBIT_RENAME_HASH": git("rev-parse", "HEAD~1"), "ORBIT_RENAME_MSG": str(message)}
-    git("rebase", "-i", "--root", "--empty=keep", GIT_EDITOR=editor, GIT_SEQUENCE_EDITOR=editor, **data)
+    git("rebase", "-i", "--root", GIT_EDITOR=editor, GIT_SEQUENCE_EDITOR=editor, **data)
     assert git("log", "--format=%s").split() == ["three", "renamed", "one"], git("log", "--format=%s")
 
 

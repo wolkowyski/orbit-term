@@ -165,7 +165,7 @@ def ask_releases_folder(warning="", initial=""):
 
 
 def offer_location(archive):
-    """Shows where the zip is. «Copiar» and «Abrir» keep the options open; «Salir» closes them."""
+    """Shows where the zip is. Copying it and opening its folder keep the options open."""
     ui.say(t("git.zip_file", path=archive))
     ui.say(t("git.zip_folder", path=archive.parent))
 

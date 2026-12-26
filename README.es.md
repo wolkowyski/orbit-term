@@ -152,19 +152,19 @@ La primera vez, elige **Buscar en una carpeta** y Orbit agrega todos los proyect
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/es/home-phone.webp">
-  <img src="docs/img/es/home.webp" alt="La primera pantalla: el logo, siete proyectos con su tecnología y sus cambios sin guardar, las opciones numeradas y el estado del proyecto marcado" width="100%">
+  <img src="docs/img/es/home.webp" alt="La primera pantalla: el logo, siete proyectos con cómo está cada uno y lo último que se hizo, las propiedades del marcado, y las opciones numeradas" width="100%">
 </picture>
 
-La primera pantalla tiene una fila por proyecto: con qué está hecho, su rama, los cambios sin guardar, los commits que no subiste y si fallaron los últimos tests. Debajo de la lista está el que tienes marcado, con su último commit y cómo arranca. En una ventana más grande aparece también un mapa de las últimas doce semanas. Los que abriste último van primero. Escribe parte de un nombre o un lenguaje para filtrar, y `Ctrl+K` encuentra cualquier proyecto, acción o ajuste.
+La primera pantalla dice cómo está cada proyecto: con qué está hecho, su rama, los cambios sin guardar, los commits que no subiste, si fallaron los últimos tests y lo último que hiciste. Los que abriste último van primero. Debajo de la lista están las propiedades del marcado, y la barra espaciadora despliega el resto, con un mapa de sus últimas doce semanas. Escribe parte de un nombre o un lenguaje para filtrar, y `Ctrl+K` encuentra cualquier proyecto, acción o ajuste.
 
 ### ¿Qué puedo hacer con este?
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/es/project-phone.webp">
-  <img src="docs/img/es/project.webp" alt="El menú de un proyecto: arriba su estado y su actividad, y diez opciones con lo que hace cada una" width="100%">
+  <img src="docs/img/es/project.webp" alt="El menú de un proyecto: arriba sus propiedades, y diez opciones con el comando que corre cada una" width="100%">
 </picture>
 
-Todos los proyectos abren con el mismo menú, y cada opción dice para qué sirve y qué comando corre. Los números no cambian, así que a los pocos días `1` y `Enter` inician cualquiera. En una ventana chica el menú se acomoda en lugar de cortarse.
+Todos los proyectos abren con el mismo menú, y cada opción dice qué comando corre. Los números no cambian, así que a los pocos días `1` y `Enter` inician cualquiera. En una ventana chica el menú se acomoda en lugar de cortarse.
 
 ### ¿Qué test falló, y dónde?
 
@@ -181,10 +181,10 @@ Entiende unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha y `node 
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/es/git-phone.webp">
-  <img src="docs/img/es/git.webp" alt="El menú de Git con sus 26 opciones en seis grupos: cambios, historial, versiones, ramas, GitHub y mantenimiento" width="100%">
+  <img src="docs/img/es/git.webp" alt="El menú de Git con lo de todos los días en cuatro grupos: cambios, historial, ramas y GitHub" width="100%">
 </picture>
 
-No hay que acordarse de ninguno. Las opciones están escritas como lo que quieres hacer, en grupos, y las que pueden hacer perder trabajo están en rojo.
+No hay que acordarse de ninguno. Las opciones están escritas como lo que quieres hacer, y las que pueden hacer perder trabajo están en rojo. Lo de todos los días está a la vista, y *Ver más* muestra las otras doce: versiones, renombrar o recuperar commits, y mantenimiento.
 
 ### ¿Qué entra en este commit?
 
@@ -240,7 +240,8 @@ Todo se puede hacer también con el mouse.
 | Tecla | Qué hace |
 |---|---|
 | Flechas y `Enter`, o un número y `Enter` | elegir; izquierda y derecha pasan de una columna a otra |
-| Cualquier palabra | filtrar la lista |
+| Cualquier palabra | filtrar la lista; el cuadro tiene las teclas de cualquier otro: `Ctrl` con las flechas, `Ctrl+A`, `Ctrl+Z`… |
+| `Espacio` | ver más del proyecto marcado |
 | `Ctrl+K` | encontrar cualquier acción, ajuste o proyecto |
 | `Ctrl+F` en la lista | marcar un favorito |
 | `Shift` y las flechas | mover lo que está al lado de una lista |
@@ -262,9 +263,9 @@ orbit --add              # agregar esta carpeta
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/themes-dark.svg"><img src="docs/img/icons/themes-light.svg" alt="" width="26" align="absmiddle"></picture> Temas
 
-<img src="docs/img/themes.webp" alt="La primera pantalla en seis temas: Nocturno, Claro, Brasa, Bosque, Sakura y Ámbar" width="100%">
+<img src="docs/img/themes.webp" alt="La primera pantalla en seis temas: Night, Light, Ember, Forest, Sakura y Amber" width="100%">
 
-Hay doce, y la pantalla cambia a medida que recorres la lista. El Clásico usa los colores y el fondo de tu propia terminal, y corrige los que no se podrían leer. Todos tienen un contraste de 4,5 o más, y se respeta `NO_COLOR`. Un tema es un archivo de colores, así que puedes escribir el tuyo.
+Hay doce. Al elegir uno se ve en toda la pantalla, y *Aplicar* lo deja puesto. Se ven igual en cualquier terminal, porque Orbit pinta sus propios colores y su propio fondo; si prefieres ver el tuyo atrás, se apaga en los ajustes, y el tema Terminal usa los colores de tu terminal. Todos tienen un contraste de 4,5 o más, y se respeta `NO_COLOR`. Si la tuya muestra colores raros, `ORBIT_COLORS=256` usa menos. Un tema es un archivo de colores, así que puedes escribir el tuyo.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26" align="absmiddle"></picture> Cómo está hecho
 

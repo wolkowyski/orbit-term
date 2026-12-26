@@ -172,7 +172,7 @@ def repository(folder, files, messages, older, commits, last, seed):
 
 
 def build(folder, language="en"):
-    """Makes the projects and the data folder of Orbit. Returns the path of its proyectos.json."""
+    """Makes the projects and the data folder of Orbit. Returns the path of its projects.json."""
     from orbit.core import store
 
     code, data, saved = folder / "code", folder / "data", []
@@ -187,7 +187,7 @@ def build(folder, language="en"):
                 files[f"tests/test_{group.lower()}.py"] = TEST.format(name=group, count=count, expected=expected)
         commits, last = amounts.get(name, (14, 20 + 9 * seed))
         repository(code / name, files, messages[spanish], older, commits, last, seed)
-        saved.append(store.new_project(name, code / name, favorito=name == "solar-dashboard"))
+        saved.append(store.new_project(name, code / name, favorite=name == "solar-dashboard"))
     git(code / "recipe-box", "tag", "v1.4.0", "main~3")
     solar, server = code / "solar-dashboard", folder / "server.git"
     git(folder, "clone", "-q", "--bare", str(solar), str(server))  # two commits that are not uploaded yet
@@ -203,17 +203,17 @@ def build(folder, language="en"):
     data.mkdir()
     now = time.time()
     contents = {
-        "proyectos.json": {"version": 1, "proyectos": saved},
-        "ajustes.json": {"tema": "nocturno", "idioma": language, "inicio_animado": True, "transiciones": True},
-        "abiertos.json": {str(code / name): now - n * 3600 for n, name in enumerate(PROJECTS)},
-        "pruebas.json": {
-            str(solar): {"ok": True, "cuando": now - 7200, "historial": [True, True, False, True, True, True]},
-            str(code / "tide-api"): {"ok": False, "cuando": now - 3 * DAY, "historial": [True, False]},
+        "projects.json": {"version": 1, "projects": saved},
+        "settings.json": {"theme": "night", "language": language, "opening_animation": True, "transitions": True},
+        "opened.json": {str(code / name): now - n * 3600 for n, name in enumerate(PROJECTS)},
+        "test_results.json": {
+            str(solar): {"ok": True, "when": now - 7200, "history": [True, True, False, True, True, True]},
+            str(code / "tide-api"): {"ok": False, "when": now - 3 * DAY, "history": [True, False]},
         },
     }
     for name, content in contents.items():
         (data / name).write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8")
-    return data / "proyectos.json"
+    return data / "projects.json"
 
 
 def main():

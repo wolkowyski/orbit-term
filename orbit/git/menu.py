@@ -30,20 +30,19 @@ def git_menu():
     focus = None
     while (P.folder() / ".git").exists():
         ui.clear()
-        rows, chosen = [], {}
-        for title, options in catalog.GIT_SECTIONS:
-            rows.append(section(t(title)))
-            for action_id, label, _, danger in options:
-                action = actions.get(action_id)
-                if action.when is None or action.when():
-                    number = str(len(chosen) + 1)
-                    chosen[number] = action_id
-                    rows.append(item(number, t(label), danger=danger, about=action.about()))
-        rows.append(back(t("main.back_to_project")))
+        rows = []
+        for more, sections in ((False, catalog.GIT_SECTIONS), (True, catalog.GIT_MORE)):
+            for title, options in sections:
+                rows.append(section(t(title), more=more))
+                for action_id, label, _, danger in options:
+                    action = actions.get(action_id)
+                    if action.when is None or action.when():
+                        rows.append(item(action_id, t(label), danger=danger, about=action.about(), more=more))
+        rows.append(back())
         header = [style.head(P.current.name, t("git.menu_name"), right=style.green(repo.current_branch()))]
         if repo.merging():
             header += [style.yellow(t("git.merge_half_done")), ""]
-        choice = ui.menu(rows, header=header, shortcuts={"ctrl+k": "@search"}, focus=focus, help_bar=t("git.help_bar"))
+        choice = ui.menu(rows, header=header, shortcuts={"ctrl+k": "@search"}, focus=focus)
         if choice == "0":
             return
         focus = choice
@@ -53,6 +52,6 @@ def git_menu():
 
             search_everything()
         else:
-            actions.run(chosen[choice])
+            actions.run(choice)
     ui.say(style.gray(t("git.repository_gone")))
     ui.pause()

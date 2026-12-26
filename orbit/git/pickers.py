@@ -7,7 +7,7 @@ from orbit.git import repo
 from orbit.git.runner import run
 from orbit.i18n import t
 from orbit.ui import style
-from orbit.ui.menu_screen import Entry, item
+from orbit.ui.menu_screen import Entry, back, item
 
 SUBJECT_ROOM = 48  # longest subject shown whole, so the label does not cover the date
 
@@ -52,7 +52,7 @@ def choose_commit(title, branch_only=False, note=None):
             )
         else:
             entries.append(item(number, label, style.gray(date) + repo.color_refs(refs, current), full=whole))
-    entries.append(item("0", t("common.cancel"), keep=True))
+    entries.append(back(t("common.cancel")))
     header = [style.head(P.current.name, title)]
     if note:
         header += [style.gray(note), ""]
@@ -70,7 +70,7 @@ def choose_branch(title, exclude_current=False, keep=None, empty_message=None):
         item(str(i), name, style.green(t("git.you_are_here")) if name == current else "")
         for i, name in enumerate(branches, 1)
     ]
-    entries.append(item("0", t("common.cancel"), keep=True))
+    entries.append(back(t("common.cancel")))
     choice = ui.menu(entries, header=[style.head(P.current.name, title)])
     return None if choice == "0" else branches[int(choice) - 1]
 

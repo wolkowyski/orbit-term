@@ -62,8 +62,9 @@ def _modifiers(number):
 class InputParser:
     """Turns what the terminal sends into events. Keeps an unfinished escape code until the rest arrives."""
 
-    def __init__(self):
+    def __init__(self, erase="\x7f"):
         self.buffer = ""
+        self.erase = erase  # what the Backspace key sends; the other of the two signs is Ctrl+Backspace
         self.answers = Answers()
 
     def feed(self, text):
@@ -120,16 +121,15 @@ class InputParser:
         inner = self._plain(data[1])
         if isinstance(inner, Key) and inner.name == "char":
             return Key("char", inner.char, alt=True), 2
-        return inner, 2
+        return inner._replace(alt=True) if isinstance(inner, Key) else inner, 2
 
-    @staticmethod
-    def _plain(char):
+    def _plain(self, char):
         if char in ("\r", "\n"):
             return Key("enter")
         if char == "\t":
             return Key("tab")
         if char in ("\x7f", "\x08"):
-            return Key("backspace")
+            return Key("backspace", ctrl=char != self.erase)
         if char < " ":
             return Key(chr(ord(char) + 96), ctrl=True)
         return Key("char", char)
@@ -182,7 +182,8 @@ class PosixTerminal(Terminal):
             raise TerminalUnavailable(str(error)) from None
         if os.environ.get("TERM") == "linux":
             self.signs = signs.table(corners=False)
-        self.parser = InputParser()
+        erase = self._saved[6][termios.VERASE]
+        self.parser = InputParser("\x08" if erase == b"\x08" else "\x7f")
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.pending = []
         self._resized = False

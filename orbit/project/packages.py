@@ -6,7 +6,7 @@ from collections import namedtuple
 
 from orbit import stacks, ui
 from orbit.core import project as P
-from orbit.i18n import t
+from orbit.i18n import about, t
 from orbit.project import runner
 from orbit.stacks import INSTALL, OTHER, Task
 from orbit.ui import style
@@ -167,12 +167,12 @@ def packages_menu():
                 if function:
                     number = str(len(chosen) + 1)
                     chosen[number] = function
-                    rows.append(item(number, t(name), about=t(f"about.{name.replace('.', ':')}")))
+                    rows.append(item(number, t(name), about=about(name.replace(".", ":"))))
         if not chosen:
             ui.say(t("deps.none"))
             return
         choice = ui.menu(
-            [*rows, back(t("main.back_to_project"))],
+            [*rows, back()],
             focus=focus,
             header=[style.head(P.current.name, t("main.option_deps"))],
         )

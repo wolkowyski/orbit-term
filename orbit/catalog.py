@@ -18,14 +18,14 @@ def has_gh():
     return shutil.which("gh") is not None
 
 
-# The Git menu: (id, text key of the name, function, dangerous), under the text key of each section.
+# The Git menu: (id, text key of the name, function, dangerous), under the text key of each section. First what is used
+# every day; the rest is seen with «see more».
 GIT_SECTIONS = [
     (
         "git.section_changes",
         [
             ("git:commit", "git.option_commit", "git.versions:make_commit", False),
             ("git:changes", "git.option_changes", "git.changes_screen:show", False),
-            ("git:summary", "git.option_summary", "git.changes:show_summary", False),
             ("git:stash", "git.option_stash", "git.stash:stash_menu", False),
             ("git:discard", "git.option_discard", "git.changes:discard_changes", True),
         ],
@@ -34,20 +34,8 @@ GIT_SECTIONS = [
         "git.section_history",
         [
             ("git:history", "git.option_history", "git.history:show_history", False),
-            ("git:show_commit", "git.option_show_commit", "git.history:choose_and_show", False),
             ("git:search", "git.option_search", "git.history:search_commits", False),
             ("git:revert", "git.option_revert", "git.history:revert_to_commit", False),
-            ("git:rename", "git.option_rename", "git.rename:rename_commit", False),
-            ("git:recover", "git.option_recover", "git.history:recover_commits", False),
-            ("git:delete_last", "git.option_delete_last", "git.history:delete_last_commits", True),
-        ],
-    ),
-    (
-        "git.section_versions",
-        [
-            ("git:release", "git.option_release", "git.release:publish", False),
-            ("git:tag", "git.option_tag", "git.versions:tag_version", False),
-            ("git:zip", "git.option_zip", "git.versions:create_zip", False),
         ],
     ),
     (
@@ -57,7 +45,6 @@ GIT_SECTIONS = [
             ("git:new_branch", "git.option_new_branch", "git.branches:create_branch", False),
             ("git:switch_branch", "git.option_switch_branch", "git.branches:switch_branch", False),
             ("git:merge", "git.option_merge", "git.branches:merge_branch", False),
-            ("git:delete_branch", "git.option_delete_branch", "git.branches:delete_branch", True),
         ],
     ),
     (
@@ -66,13 +53,34 @@ GIT_SECTIONS = [
             ("git:upload", "git.option_upload", "git.sync:upload", False),
             ("git:download", "git.option_download", "git.sync:download", False),
             ("git:github", "git.option_github", "git.github:github_menu", False),
-            ("git:connection", "git.option_connection", "git.sync:connection", False),
+        ],
+    ),
+]
+GIT_MORE = [
+    (
+        "git.section_versions",
+        [
+            ("git:release", "git.option_release", "git.release:publish", False),
+            ("git:tag", "git.option_tag", "git.versions:tag_version", False),
+            ("git:zip", "git.option_zip", "git.versions:create_zip", False),
+        ],
+    ),
+    (
+        "git.section_more_history",
+        [
+            ("git:summary", "git.option_summary", "git.changes:show_summary", False),
+            ("git:show_commit", "git.option_show_commit", "git.history:choose_and_show", False),
+            ("git:rename", "git.option_rename", "git.rename:rename_commit", False),
+            ("git:recover", "git.option_recover", "git.history:recover_commits", False),
         ],
     ),
     (
         "git.section_maintenance",
         [
+            ("git:connection", "git.option_connection", "git.sync:connection", False),
             ("git:trash", "git.option_trash", "git.trash_menu:trash_menu", False),
+            ("git:delete_last", "git.option_delete_last", "git.history:delete_last_commits", True),
+            ("git:delete_branch", "git.option_delete_branch", "git.branches:delete_branch", True),
             ("git:delete_repo", "git.option_delete_repo", "git.branches:delete_repository", True),
         ],
     ),
@@ -110,7 +118,7 @@ def load():
     for action_id, label, function in CODE_OPTIONS:
         register(action_id, label, function, path=(PROJECT, CODE))
     register("git:menu", "main.option_git", "git.menu:git_menu", path=(PROJECT,), remember=False)
-    for title, options in GIT_SECTIONS:
+    for title, options in [*GIT_SECTIONS, *GIT_MORE]:
         for action_id, label, function, danger in options:
             register(
                 action_id,

@@ -1,15 +1,23 @@
-"""The menu's own settings (not a project's): theme, language and what moves on the screen. They live in ajustes.json,
-beside proyectos.json. A missing or broken file just means the defaults."""
+"""The menu's own settings (not a project's): theme, language and what moves on the screen. They live in settings.json,
+beside projects.json. A missing or broken file just means the defaults."""
 
 from orbit.core import files, store
 
-DEFAULTS = {"tema": "", "idioma": "", "inicio_animado": True, "transiciones": True, "logo_animado": True}
+DEFAULTS = {
+    "theme": "",
+    "own_background": True,  # the background of the theme, and not the one of the terminal
+    "language": "",
+    "opening_animation": True,
+    "transitions": True,
+    "moving_logo": True,
+    "properties": False,  # everything about a project is in view, and not only the usual
+}
 
 _values = None
 
 
 def path():
-    return store.data_folder() / "ajustes.json"
+    return store.data_folder() / "settings.json"
 
 
 def load():
@@ -35,3 +43,13 @@ def set(key, value):
         load()
     files.write_json(path(), {**_values, key: value})
     _values[key] = value
+
+
+def flip(key):
+    """Changes a yes / no that is seen at once. If it cannot be written it is only for now. Returns the new value."""
+    value = not get(key)
+    try:
+        set(key, value)
+    except OSError:
+        _values[key] = value
+    return value

@@ -103,6 +103,22 @@ class PosixParsingTests(unittest.TestCase):
         )
         self.assertEqual(self.parser.feed("\x03\x0b"), [Key("c", ctrl=True), Key("k", ctrl=True)])
 
+    def test_the_keys_that_move_and_erase_by_words(self):
+        self.assertEqual(
+            self.parser.feed("\033[1;5D\033[1;6C\033[3;5~\x08\x17\033\x7f\033b"),
+            [
+                Key("left", ctrl=True),
+                Key("right", ctrl=True, shift=True),
+                Key("delete", ctrl=True),
+                Key("backspace", ctrl=True),
+                Key("w", ctrl=True),
+                Key("backspace", alt=True),
+                Key("char", "b", alt=True),
+            ],
+        )
+        other = InputParser(erase="\x08")  # a terminal whose Backspace is the other sign
+        self.assertEqual(other.feed("\x08\x7f"), [Key("backspace"), Key("backspace", ctrl=True)])
+
     def test_mouse_sgr(self):
         events = self.parser.feed("\033[<0;10;5M\033[<32;12;5M\033[<0;12;5m\033[<35;1;1M\033[<64;1;1M\033[<65;1;1M")
         self.assertEqual(
@@ -124,7 +140,7 @@ class PosixParsingTests(unittest.TestCase):
         self.assertEqual(self.parser.feed("B"), [Key("down")])
 
     def test_bracketed_paste(self):
-        self.assertEqual(self.parser.feed("\033[200~C:\\Mis cosas\033[201~"), [Paste("C:\\Mis cosas")])
+        self.assertEqual(self.parser.feed("\x1b[200~C:\\My things\x1b[201~"), [Paste("C:\\My things")])
 
 
 @unittest.skipIf(os.name == "nt", "needs a Unix pseudo-terminal")

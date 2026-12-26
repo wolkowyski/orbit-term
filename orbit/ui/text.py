@@ -93,6 +93,19 @@ def cut(text, columns, ellipsis="…"):
     return "".join(out) + dots + RESET
 
 
+def tail(text, columns):
+    """The end of a path that does not fit, because that is the part that tells it from the others."""
+    if width(text) <= columns:
+        return text
+    kept, used = "", 1
+    for char in reversed(text):
+        used += char_width(char)
+        if used > columns:
+            break
+        kept = char + kept
+    return "…" + kept if columns > 0 else ""
+
+
 def clip(text, columns):
     """Like `cut` but without dots: a hard limit so a row can never wrap."""
     return cut(text, columns, ellipsis="")

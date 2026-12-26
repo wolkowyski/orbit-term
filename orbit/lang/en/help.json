@@ -1,14 +1,147 @@
 {
   "title": "Help",
-  "keys": [
-    "[↑↓] move · [Enter] choose · [Esc] back, or clear what you typed",
-    "[1 2 3…] and [Enter]: choose by number",
-    "Typing a word: the list shows only what has it",
-    "[Ctrl+K] find anything: an action, a setting, a project",
-    "[Ctrl+F] on the list: mark a project as a favorite",
-    "[Shift+↑↓] scroll what is shown beside a list",
-    "Mouse: click to choose, wheel to go up and down",
-    "In a text: dragging selects, double click picks a word, [Ctrl+C] copies",
-    "When typing: [Ctrl+V] pastes and [Ctrl+A] selects everything"
+  "groups": [
+    {
+      "title": "Moving",
+      "keys": [
+        [
+          "↑ ↓",
+          "along the list"
+        ],
+        [
+          "← →",
+          "to the other column"
+        ],
+        [
+          "Enter",
+          "choose"
+        ],
+        [
+          "Esc",
+          "back, or clear what you typed"
+        ],
+        [
+          "Home End",
+          "to the start, to the end"
+        ]
+      ]
+    },
+    {
+      "title": "Finding",
+      "keys": [
+        [
+          "1 2 3",
+          "the option with that number"
+        ],
+        [
+          "a b c",
+          "what has that word"
+        ],
+        [
+          "Ctrl+K",
+          "search everything"
+        ],
+        [
+          "Space",
+          "see more of the project"
+        ],
+        [
+          "F1",
+          "this help"
+        ]
+      ]
+    },
+    {
+      "title": "Your projects",
+      "keys": [
+        [
+          "Ctrl+N",
+          "add one"
+        ],
+        [
+          "Ctrl+F",
+          "put it first, as a favorite"
+        ],
+        [
+          "Del",
+          "take it out of the list"
+        ],
+        [
+          "F5",
+          "read again how they are"
+        ]
+      ]
+    },
+    {
+      "title": "Mouse",
+      "keys": [
+        [
+          "Click",
+          "choose"
+        ],
+        [
+          "Wheel",
+          "go up and down"
+        ],
+        [
+          "Drag",
+          "select text"
+        ],
+        [
+          "Double click",
+          "select a word"
+        ]
+      ]
+    },
+    {
+      "title": "Typing",
+      "keys": [
+        [
+          "Ctrl+← →",
+          "word by word"
+        ],
+        [
+          "Shift+← →",
+          "select"
+        ],
+        [
+          "Ctrl+A",
+          "select everything"
+        ],
+        [
+          "Ctrl+C X V",
+          "copy, cut and paste"
+        ],
+        [
+          "Ctrl+Z Y",
+          "undo and redo"
+        ],
+        [
+          "Ctrl+Backspace",
+          "erase a word"
+        ]
+      ]
+    },
+    {
+      "title": "Lists with details",
+      "keys": [
+        [
+          "Shift+↑ ↓",
+          "scroll what is beside it"
+        ],
+        [
+          "Space",
+          "mark"
+        ],
+        [
+          "Ctrl+A",
+          "mark all"
+        ],
+        [
+          "Ctrl+C",
+          "copy what is selected, or leave"
+        ]
+      ]
+    }
   ]
 }

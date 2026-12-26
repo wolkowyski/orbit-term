@@ -40,7 +40,7 @@ def create_branch():
         return
     if run("switch", "-c", name).ok:
         # The creation time is saved to order the branches (it does not depend on Git's log of changes).
-        run("config", f"branch.{name}.creado", str(int(time.time())))
+        run("config", f"branch.{name}.created", str(int(time.time())))
         ui.say(style.green(t("git.branch_created", name=name)))
         ui.say(t("git.branch_created_note"))
     else:

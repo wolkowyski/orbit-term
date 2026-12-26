@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 # Orbit starts these with the Python of the project or by their path, so they go as files.
 SCRIPTS = ("orbit/git/rename_editor.py", "orbit/project/unittest_live.py", "orbit/project/pytest_live/orbit_live.py")
-FOLDERS = ("orbit/assets", "orbit/lang", "orbit/themes")
+FOLDERS = ("orbit/lang", "orbit/themes")
 # Orbit never opens a secure connection by itself: without OpenSSL the download is 40 % smaller.
 LEFT_OUT = ("_ssl", "_hashlib")
 

@@ -19,7 +19,7 @@ def project_name(value, except_for=None):
         raise ValueError(t("validate.name_empty"))
     if any(c in value for c in '\\/:*?"<>|'):
         raise ValueError(t("validate.name_symbols"))
-    if any(p is not except_for and p["nombre"].casefold() == value.casefold() for p in P.projects):
+    if any(p is not except_for and p["name"].casefold() == value.casefold() for p in P.projects):
         raise ValueError(t("validate.name_taken"))
     return value
 
@@ -63,10 +63,8 @@ def project_folder(value, except_for=None):
     """The project folder: it must exist and cannot belong to another project."""
     absolute = existing_folder(value, t("validate.project_folder_empty"), t("validate.folder_missing"))
     for other in P.projects:
-        if other is not except_for and os.path.normcase(os.path.abspath(other["carpeta"])) == os.path.normcase(
-            absolute
-        ):
-            raise ValueError(t("validate.folder_taken", name=other["nombre"]))
+        if other is not except_for and os.path.normcase(os.path.abspath(other["folder"])) == os.path.normcase(absolute):
+            raise ValueError(t("validate.folder_taken", name=other["name"]))
     return absolute
 
 

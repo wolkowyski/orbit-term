@@ -6,32 +6,39 @@ from orbit.core import preferences, recents
 from orbit.core import project as P
 from orbit.home import HomeScreen, plain_home
 from orbit.i18n import t
-from orbit.ui import logo, style
+from orbit.ui import style
 from orbit.ui.menu_screen import Entry, back, item, section
 
 NO_SPLASH, NO_TRANSITIONS = "NO_SPLASH", "NO_TRANSITIONS"  # ORBIT_NO_SPLASH, ORBIT_NO_TRANSITIONS
 
 
 def search_everything():
-    """Ctrl+K: every action of the project in one list. Typing filters it; Enter runs the marked one."""
+    """Ctrl+K: every action of the project. What was used last is in view, and typing looks among all of them."""
     ui.clear()
+    recent = [action.id for action in _recent()]
+    rows = [section(t("main.recent"))] if recent else []
+    rows += [_found(actions.get(action_id)) for action_id in recent]
     groups = {}
     for action in actions.offered():
-        if action.id == "search:menu":
-            continue
-        groups.setdefault(action.where(), []).append(action)
-    rows = []
+        if action.id != "search:menu" and action.id not in recent:
+            groups.setdefault(action.where(), []).append(action)
     for where, group in groups.items():
-        rows.append(section(where))
-        rows += [
-            Entry(key=a.id, label=a.name(), danger=a.danger, keywords=a.search_words(), about=a.about()) for a in group
-        ]
-    rows.append(back())
-    header = [style.head(P.current.name, t("main.search_title")), style.gray(t("main.search_hint")), ""]
-    choice = ui.menu(rows, header=header)
+        more = where != t("main.area")
+        rows += [section(where, more=more), *(_found(action, more) for action in group)]
+    header = [style.head(P.current.name, t("main.search_title"))]
+    choice = ui.menu([*rows, back()], header=header)
     if choice != "0":
         ui.clear()
         actions.run(choice)
+
+
+def _found(action, more=False):
+    about, words = action.about(), action.search_words()
+    return Entry(key=action.id, label=action.name(), danger=action.danger, keywords=words, about=about, more=more)
+
+
+def _recent():
+    return [a for a in map(actions.get, recents.get(P.current.folder_text)) if a is not None][:3]
 
 
 # The project's menu: (action, what to say beside it, a function of the project's state)
@@ -72,19 +79,18 @@ def project_menu(data):
             for n, (action_id, extra) in enumerate(options, 1):
                 action = actions.get(action_id)
                 rows.append(item(str(n), action.name(), extra, about=action.about()))
-            recent = [a for a in map(actions.get, recents.get(project.folder_text)) if a is not None][:3]
-            if recent:
+            if recent := _recent():
                 rows.append(section(t("main.recent")))
                 rows += [
                     Entry(key=f"recent:{a.id}", label=a.name(), extra=a.where(), keywords=a.where()) for a in recent
                 ]
-            rows.append(back(t("main.back_to_list")))
+            rows.append(back())
             board = panel.Board(status, P.folder())
             choice = ui.menu(
                 rows,
                 header=[style.head(project.name, right=panel.about(status)), board],
                 focus=focus,
-                shortcuts={"ctrl+k": "@search", "f5": "@again"},
+                shortcuts={"ctrl+k": "@search", "f5": "@again"},  # they are in the help
                 help_bar=t("main.help_bar"),
                 folds=True,
             )
@@ -124,7 +130,7 @@ def main_loop(first=None):
     while True:
         P.reload_if_changed()
         ui.clear()
-        screen = HomeScreen(P.projects, focus)
+        screen = HomeScreen(P.projects, focus, ui.current().take_notice())
         choice, project = ui.current().run_home(screen) if ui.current().full_screen else plain_home(screen)
         focus = project
         ui.clear()
@@ -133,14 +139,15 @@ def main_loop(first=None):
         if choice == "open":
             open_project(project)
         else:
-            _run_from_home(choice, project)
+            focus = _run_from_home(choice, project) or focus
 
 
 def _run_from_home(choice, project):
+    """Returns the project to mark afterwards, if it is another one."""
     from orbit import app_settings, tools_menu
     from orbit.project import activity, wizard
 
-    {
+    found = {
         "add": wizard.add_project,
         "scan": wizard.scan_folder,
         "clone": wizard.clone_project,
@@ -149,23 +156,22 @@ def _run_from_home(choice, project):
         "settings": app_settings.app_settings,
         "search": search_from_home,
         "remove": lambda: wizard.remove(project),
-        "favorite": lambda: P.Project(project).set("favorite", not project["favorito"]),
+        "favorite": lambda: P.Project(project).set("favorite", not project["favorite"]),
     }[choice]()
     ui.pause_if_unseen()
+    return found
 
 
 def search_from_home():
     """Ctrl+K in the list: any project, and what Orbit itself can do."""
     rows = [section(t("list.your_projects"))]
-    rows += [Entry(key=f"open:{n}", label=p["nombre"], extra=p["carpeta"]) for n, p in enumerate(P.projects)]
+    rows += [Entry(key=f"open:{n}", label=p["name"], extra=p["folder"]) for n, p in enumerate(P.projects)]
     rows.append(section(t("common.menu_name")))
     rows += [
-        Entry(key=key, label=t(f"list.{key}"), about=t(f"about.home:{key}"))
+        Entry(key=key, label=t(f"list.{key}"), about=i18n.about(f"home:{key}"))
         for key in ("add", "scan", "clone", "activity", "tools", "settings")
     ]
-    rows.append(back())
-    header = [style.head(t("main.search_title")), style.gray(t("main.search_hint")), ""]
-    choice = ui.menu(rows, header=header)
+    choice = ui.menu([*rows, back()], header=[style.head(t("main.search_title"))])
     ui.clear()
     if choice.startswith("open:"):
         open_project(P.projects[int(choice.partition(":")[2])])
@@ -193,21 +199,21 @@ def main(terminal_factory=None, first=None):
 
     catalog.load()
     preferences.load()
-    i18n.load(env("LANG") or preferences.get("idioma") or None)
+    i18n.load(env("LANG") or preferences.get("language") or None)
     style.set_depth(style.color_depth())
-    style.use_theme(preferences.get("tema") or style.first_theme())
+    style.set_own_background(preferences.get("own_background"))
+    style.use_theme(preferences.get("theme") or None)
     terminal = (terminal_factory or open_terminal)()
     session = Session(terminal)
-    session.slides = preferences.get("transiciones") and not env(NO_TRANSITIONS)
+    session.slides = preferences.get("transitions") and not env(NO_TRANSITIONS)
     ui.use(session)
     style.set_enabled(session.colors)
     if terminal is not None:
-        logo.plain = terminal.signs is not None
         terminal.start()
         if found := terminal.colors():
             style.learn(*found)
     try:
-        if session.full_screen and preferences.get("inicio_animado") and not env(NO_SPLASH):
+        if session.full_screen and preferences.get("opening_animation") and not env(NO_SPLASH):
             from orbit.ui.splash import Splash
 
             session.run(Splash())

@@ -210,7 +210,7 @@ def delete_last_commits():
     ui.say(style.green(t("git.done")))
 
 
-TRASH_REF_PREFIX = "refs/orbit/papelera/"
+TRASH_REF_PREFIX = "refs/orbit/trash/"
 
 
 def keep_in_trash(branch, *which):
@@ -317,7 +317,7 @@ def recover_commits():
         item(str(i), f"{full[:7]}  {subject}", style.gray(date))
         for i, (full, date, subject) in enumerate(candidates, 1)
     ]
-    entries.append(item("0", t("common.cancel"), keep=True))
+    entries.append(back(t("common.cancel")))
     choice = ui.menu(
         entries, header=[style.head(P.current.name, t("git.option_recover")), style.gray(t("git.recover_header")), ""]
     )
@@ -328,7 +328,7 @@ def recover_commits():
         [
             item("1", t("git.recover_branch")),
             item("2", t("git.recover_delete"), danger=True),
-            item("0", t("common.cancel"), keep=True),
+            back(t("common.cancel")),
         ],
         header=[style.head(P.current.name, f"{commit[:7]}  {subject}")],
     )

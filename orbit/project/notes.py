@@ -29,13 +29,13 @@ def notes_menu():
         notes = N.all_of(P.current.folder_text)
         rows = [item("+", t("notes.add"))]
         for done, title in ((False, "notes.pending"), (True, "notes.done")):
-            some = [(i, n) for i, n in enumerate(notes) if bool(n.get("hecho")) == done]
+            some = [(i, n) for i, n in enumerate(notes) if bool(n.get("done")) == done]
             if some:
                 rows.append(section(t(title)))
-                rows += [Entry(key=f"#{i}", number="■" if done else "□", label=n["texto"], gray=done) for i, n in some]
-        if any(n.get("hecho") for n in notes):
+                rows += [Entry(key=f"#{i}", sign="■" if done else "□", label=n["text"], gray=done) for i, n in some]
+        if any(n.get("done") for n in notes):
             rows.append(item("-", t("notes.clear_done")))
-        rows.append(back(t("main.back_to_project")))
+        rows.append(back())
         choice = ui.menu(
             rows,
             header=[style.head(P.current.name, t("main.option_notes"))],
@@ -51,15 +51,15 @@ def notes_menu():
         if choice == "+":
             text = ui.ask_text(t("notes.add"), t("notes.field"))
             if text:
-                notes.append({"texto": text, "hecho": False, "cuando": time.time()})
+                notes.append({"text": text, "done": False, "when": time.time()})
         elif choice == "-":
-            notes = [n for n in notes if not n.get("hecho")]
+            notes = [n for n in notes if not n.get("done")]
         elif choice.startswith("@delete"):
             del notes[int(choice.partition("#")[2])]
             focus = "+"
         else:
             note = notes[int(choice[1:])]
-            note["hecho"] = not note.get("hecho")
+            note["done"] = not note.get("done")
         try:
             N.save(P.current.folder_text, notes)
         except OSError as error:

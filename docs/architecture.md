@@ -39,8 +39,8 @@ three are built from the same list.
 
 ```mermaid
 flowchart TB
-    home(["Your projects"]) --> project["A project<br/>its state and its menu"]
-    home --> add["Add: a folder, all the ones<br/>inside another, or from GitHub"]
+    home(["Your projects"]) --> project["A project<br/>its properties and its menu"]
+    home --> add["Add: a folder as it is or step by step,<br/>all the ones inside another, or from GitHub"]
     home --> activity["Your activity"]
     home --> tools["Tools: what the computer has<br/>and Orbit's own tests"]
     home --> settings["Settings of Orbit"]
@@ -61,24 +61,45 @@ Orbit is used in windows of 60 columns and of 200, so no screen has fixed positi
 they get:
 
 - `home_look.py`, the first screen. With 84 columns or more the options are beside the projects; with fewer, under them.
-  The logo has two sizes and a one-line version, and gives up its place before a project does. The list scrolls inside
-  its card, so the options are always in view.
+  A project takes two rows while they fit, and one if there are many. The logo has two sizes and a one-line version, and
+  gives up its place before a project does. The list scrolls inside its card, so the options are always in view.
 - `ui/menu_look.py`, every menu. Each section is a card. It tries several ways of placing them, from the most
-  comfortable (one under the other, each option with what it is for) to the most compact (side by side, without frames),
-  and keeps the first one in which everything is in view.
+  comfortable (one under the other) to the most compact (side by side, without frames), and keeps the first one in which
+  everything is in view.
 
 `ui/cards.py` has the frames. A help line that does not fit leaves out its middle keys, and buttons that do not fit are
 shared out between rows; nothing fixed is cut. `tests/test_fits.py` walks through the program in 15 window sizes and
 two languages and fails if a row is wider than the window.
 
-### Colors that can always be read
+### The same language in every screen
 
-A person can paint the 16 colors of a terminal as they like, and two of them can end up being the same beige. So Orbit
-never puts letters of one of those colors over a background of another. Each theme brings its own colors, rounded to
-the 256 fixed ones if the terminal has no more. The classic theme keeps the background of the terminal: it asks the
-terminal for its colors (`term/answers.py`) and moves the ones that would not be read as little as needed. If the
-terminal does not answer, it swaps letters and background, which is always readable. `tests/test_readable.py` checks a
-contrast of 4.5 for every letter of the main screens, in every theme and over three real palettes.
+- **What is needed now is in view, and the rest unfolds.** The properties of a project show the usual until the space bar
+  asks for everything. An option with `more=True` waits behind *See more*, that is the same in every menu, and searching
+  finds it all the same.
+- **Every option has a number,** also the ones that change. Typing it lights the option up before Enter chooses it.
+- **Only what the name does not say is explained,** and only for the marked option, in the row under the menu.
+- **There is one box to type in,** `ui/textfield.py`, with the same keys everywhere.
+- **Color means something.** Yellow is work to save, green is fine, red is a problem or a danger, and the color of the
+  theme says where you are. The keys at the bottom are the quietest thing on the screen.
+
+### The logo
+
+It is pixel art (`ui/logo.py`). Each letter of the terminal holds two square pixels, its upper and its lower half, so
+nothing is stretched and any font can draw it. There are two drawings, each one made for its size. The satellite moves
+whole pixels around the ring, and the part of the ring behind it fades.
+
+### Colors that look the same everywhere
+
+A person can paint the 16 colors of a terminal as they like, and two of them can end up being the same beige. So a theme
+brings its own colors and paints its own background, and looks the same in every terminal. Almost all of them have the
+16 million colors, also many that only say 256, so that is what they get; `color_depth` knows the exceptions, where the
+colors are rounded.
+
+Two things are left to who prefers the terminal's: a setting to keep its background, and the Terminal theme, that takes
+its colors. For both, the terminal is asked which ones it has (`term/answers.py`), and the ones that would not be read
+move as little as needed. If it does not answer, letters and background are swapped, which is always readable.
+`tests/test_readable.py` checks a contrast of 4.5 for every letter of the main screens, in every theme and over three
+real palettes.
 
 The classic console of Windows and the Linux console draw with one font. For them `ui/signs.py` replaces the signs that
 font lacks.
@@ -110,7 +131,8 @@ also cuts every row to the width of the window, counting an emoji as two columns
 color, because file names, commits and the output of programs can hold codes that would move the cursor.
 
 The loop sleeps until there is a key, or until the moment the screen asked for. With nothing to animate it uses no
-processor: the satellite of the logo moves two or three times a second, and stops after two minutes without a key.
+processor. The satellite of the logo moves three or four times a second, which takes less than 1 % of one core, and it
+stops after two minutes without a key. The settings can turn it off.
 
 ## How it knows a project
 
@@ -144,15 +166,15 @@ In `%APPDATA%\Orbit` on Windows and `~/.config/Orbit` on Linux and macOS, or whe
 
 | File | What it has |
 |---|---|
-| `proyectos.json` | the projects and their settings, with the last 30 copies beside it |
-| `ajustes.json` | theme, language, what moves |
-| `recientes.json`, `abiertos.json` | last actions of each project, and when each one was opened |
-| `pruebas.json` | how the last tests ended, and which ones failed |
-| `pendientes.json` | the to-do lists |
-| `papelera/` | the trash |
+| `projects.json` | the projects and their settings, with the last 30 copies in `backups/` |
+| `settings.json` | theme, language, what moves |
+| `recent.json`, `opened.json` | last actions of each project, and when each one was opened |
+| `test_results.json` | how the last tests ended, and which ones failed |
+| `to_do.json` | the to-do lists |
+| `trash/` | the trash |
 
-The names are in Spanish since the first version and stay like that, so that an old list keeps working. Each file is
-written to a temporary one that then takes its place, so a power cut leaves the old or the new, never half. Before
+Before 2.3 these files and their keys had names in Spanish. `core/old_data.py` copies them the first time and leaves the
+old ones where they were; it is the only module that knows those names. Each file is written to a temporary one that then takes its place, so a power cut leaves the old or the new, never half. Before
 writing the list, Orbit reads it again and changes only what it has to: two windows can be open at once.
 
 ## What is undone goes to the trash
@@ -183,7 +205,8 @@ for Orbit, and `core/python.py` keeps the two apart:
 On Linux the packed program looks for libraries in its own folder. `release_libraries()` undoes that for the programs
 Orbit starts, so Git and npm use the ones of the system.
 
-`tools/standalone/check.py` uses the result as a person would. The `Download` workflow runs it on Windows and Linux with
+PyInstaller packs what it sees imported, and the actions are named as text, so the build lists every module of Orbit by
+itself. `tools/standalone/check.py` uses the result as a person would, and loads every action with the Python inside. The `Download` workflow runs it on Windows and Linux with
 every change, and publishes both files when a tag is pushed.
 
 ## How to add something
@@ -191,9 +214,9 @@ every change, and publishes both files when a tag is pushed.
 | To add | Touch | Check |
 |---|---|---|
 | A technology | a line in `STACKS` and a function in `TASKS_OF`, in `orbit/stacks.py` | `tests/run.py stacks` |
-| An action | its function, a line in `orbit/catalog.py`, its name and what it is for (`about.json`) in `orbit/lang/en` and `es` | `tests/run.py home texts readable` |
+| An action | its function, a line in `orbit/catalog.py` and its name in `orbit/lang/en` and `es`, with what it is for (`about.json`) if the name does not say it | `tests/run.py home texts readable` |
 | A language | a copy of `orbit/lang/en` with the values translated | `tests/run.py texts` compares the keys and the gaps of every language |
-| A theme | a file in `orbit/themes/` and its name in `themes.json` of each language | `tests/run.py readable` checks its contrast |
+| A theme | a file in `orbit/themes/`, with its name, and a few words about it in `themes.json` of each language | `tests/run.py readable` checks its contrast |
 
 ```bash
 python tests/run.py

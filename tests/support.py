@@ -23,14 +23,14 @@ os.environ["HOME"] = str(_TEMP_HOME)
 os.environ["USERPROFILE"] = str(_TEMP_HOME)
 os.environ["APPDATA"] = str(_TEMP_HOME / "AppData")
 os.environ["XDG_CONFIG_HOME"] = str(_TEMP_HOME / ".config")
-os.environ["ORBIT_MENU_CONFIG"] = str(_TEMP_HOME / "data" / "proyectos.json")
+os.environ["ORBIT_MENU_CONFIG"] = str(_TEMP_HOME / "data" / "projects.json")
 os.environ["GIT_CONFIG_GLOBAL"] = str(_TEMP_HOME / "gitconfig")
 os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
 for name in ("LANG", "PLAIN", "MENU_CONFIG", "NO_SPLASH", "NO_TRANSITIONS", "SPLASH", "PANEL"):
     os.environ.pop("PYKITO_" + name, None)
 os.environ["ORBIT_NO_SPLASH"] = "1"
 os.environ["ORBIT_NO_TRANSITIONS"] = "1"
-os.environ["ORBIT_LANG"] = "es"
+os.environ["ORBIT_LANG"] = "en"
 os.environ["COLORTERM"] = "truecolor"  # the same colors wherever the tests run
 (_TEMP_HOME / "gitconfig").write_text(
     "[user]\n\tname = Orbit Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n", encoding="utf-8"
@@ -47,7 +47,7 @@ from orbit.ui.session import Session  # noqa: E402
 from orbit.ui.text import char_width, strip_ansi, width  # noqa: E402
 
 GIT = shutil.which("git")
-Session.patience = 60  # the scripts of the tests are for the screens that follow, not for «Conectando...»
+Session.patience = 60  # the scripts of the tests are for the screens that follow, not for «Talking to the server...»
 
 
 WAIT = object()  # a step that is not ready yet: the screen keeps running (for programs that take a moment)
@@ -346,17 +346,17 @@ class UITestCase(unittest.TestCase):
 
 
 class TempDataMixin:
-    """Each test gets its own data folder (proyectos.json, ajustes.json...) and leaves everything as it was."""
+    """Each test gets its own data folder (projects.json, settings.json...) and leaves everything as it was."""
 
     def use_temp_data(self):
-        self.data = Path(tempfile.mkdtemp(prefix="datos orbit "))
+        self.data = Path(tempfile.mkdtemp(prefix="orbit data "))
         self.addCleanup(shutil.rmtree, self.data, True)
         self.addCleanup(os.environ.__setitem__, "ORBIT_MENU_CONFIG", os.environ["ORBIT_MENU_CONFIG"])
-        os.environ["ORBIT_MENU_CONFIG"] = str(self.data / "proyectos.json")
+        os.environ["ORBIT_MENU_CONFIG"] = str(self.data / "projects.json")
         preferences.load()
         self.addCleanup(preferences.load)
         self.addCleanup(style.use_theme, style.theme())
-        self.addCleanup(i18n.load, "es")
+        self.addCleanup(i18n.load, "en")
         P.projects = []
         self.addCleanup(setattr, P, "projects", [])
 
@@ -371,7 +371,7 @@ class ProgramTestCase(TempDataMixin, UITestCase):
         self.use_temp_data()
         home._known.clear()
         home._read_at.clear()
-        self.folder = Path(tempfile.mkdtemp(prefix="mi proyecto "))
+        self.folder = Path(tempfile.mkdtemp(prefix="my project "))
         self.addCleanup(shutil.rmtree, self.folder, True)
 
     def add_project(self, name="Demo", folder=None, **values):
@@ -379,7 +379,7 @@ class ProgramTestCase(TempDataMixin, UITestCase):
         store.save(P.projects)
 
     def saved(self):
-        return json.loads((self.data / "proyectos.json").read_text(encoding="utf-8"))["proyectos"]
+        return json.loads((self.data / "projects.json").read_text(encoding="utf-8"))["projects"]
 
     def run_program(self, *script, **options):
         """Runs Orbit until the script leaves it (or fails if it never does)."""
@@ -422,15 +422,15 @@ class Inspector:
         return "\n".join(strip_ansi(row) for _, rows in self.frames for row in rows)
 
 
-LEAVE = on_text("Salir")  # the button of the list of projects
+LEAVE = on_text("Exit")  # the button of the list of projects
 
 
 class TempRepo:
-    """A temporary folder (with a space in its name, like «Mis Proyectos») that can become a Git repository.
+    """A temporary folder (with a space in its name, like «My Projects») that can become a Git repository.
     It is deleted at the end."""
 
     def __init__(self, init=True, commits=()):
-        self.path = Path(tempfile.mkdtemp(prefix="repo con espacio "))
+        self.path = Path(tempfile.mkdtemp(prefix="repo with space "))
         if init:
             self.git("init", "-q", "-b", "main")
         for name, content, message in commits:
@@ -456,14 +456,14 @@ class TempRepo:
         return self.git("rev-parse", "HEAD")
 
     def half_merge(self, start=True):
-        """main and «otra» change a.txt in different ways; with `start`, the merge of both is left half done."""
-        self.git("switch", "-q", "-c", "otra")
-        self.commit("a.txt", "de otra\n", "otra cambia a")
-        self.commit("solo_otra.txt", "x\n", "otra suma un archivo")
+        """main and «other» change a.txt in different ways; with `start`, the merge of both is left half done."""
+        self.git("switch", "-q", "-c", "other")
+        self.commit("a.txt", "from other\n", "other changes a")
+        self.commit("only_other.txt", "x\n", "other adds a file")
         self.git("switch", "-q", "main")
-        self.commit("a.txt", "de main\n", "main cambia a")
+        self.commit("a.txt", "from main\n", "main changes a")
         if start:
-            subprocess.run(["git", "merge", "-q", "otra"], cwd=self.path, capture_output=True)
+            subprocess.run(["git", "merge", "-q", "other"], cwd=self.path, capture_output=True)
 
     def cleanup(self):
         shutil.rmtree(self.path, ignore_errors=True)
@@ -473,9 +473,9 @@ class TempRepo:
 class GitTestCase(UITestCase):
     def setUp(self):
         super().setUp()
-        self.repo = TempRepo(commits=[("a.txt", "uno\n", "primero")])
+        self.repo = TempRepo(commits=[("a.txt", "one\n", "first")])
         self.addCleanup(self.repo.cleanup)
-        data = store.new_project("Prueba", self.repo.path)
+        data = store.new_project("Trial", self.repo.path)
         P.projects = [data]
         P.activate(data)
         self.addCleanup(P.deactivate)

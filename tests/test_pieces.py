@@ -4,6 +4,7 @@ import unittest
 
 from support import FakeTerminal, UITestCase, char, ctrl, key
 
+from orbit.term.events import Key
 from orbit.ui import buttons, style, text
 from orbit.ui.render import Painter
 from orbit.ui.textfield import TextField
@@ -13,7 +14,7 @@ class TextMeasureTests(unittest.TestCase):
     def test_width_counts_columns(self):
         self.assertEqual(text.width("a\u0301b"), 2)
         self.assertEqual(text.width("日本"), 4)
-        self.assertEqual(text.width("\033[31mhola\033[0m"), 4)
+        self.assertEqual(text.width("\033[31mhello\033[0m"), 5)
 
     def test_cut_keeps_colors_and_adds_dots(self):
         out = text.cut("\033[31mabcdefghij\033[0m", 6)
@@ -36,11 +37,11 @@ class TextMeasureTests(unittest.TestCase):
         self.assertIn("\033[90m", rows[1])
 
     def test_sanitize_removes_dangerous_codes(self):
-        self.assertEqual(text.sanitize("progreso 10%\rprogreso 20%"), "progreso 20%")
+        self.assertEqual(text.sanitize("progress 10%\rprogress 20%"), "progress 20%")
         self.assertEqual(text.sanitize("a\tb"), "a   b")
-        self.assertEqual(text.sanitize("\033[2J\033[Hlimpio\033[31m rojo"), "limpio\033[31m rojo")
-        self.assertEqual(text.sanitize("\033]8;;http://x\033\\enlace"), "enlace")
-        self.assertEqual(text.sanitize("\033[38:5:1mrojo\033[>4;1m x\033[12"), "rojo x")  # odd colors, a code cut short
+        self.assertEqual(text.sanitize("\x1b[2J\x1b[Hclean\x1b[31m red"), "clean\x1b[31m red")
+        self.assertEqual(text.sanitize("\033]8;;http://x\033\\link"), "link")
+        self.assertEqual(text.sanitize("\033[38:5:1mred\033[>4;1m x\033[12"), "red x")  # odd colors, a code cut short
 
     def test_clean_paste(self):
         self.assertEqual(text.clean_paste(" a\tb\n c\u200b "), "a b c")
@@ -79,24 +80,24 @@ class TextFieldTests(UITestCase):
         self.assertEqual(box.text, "hellX")
 
     def test_select_all_copy_and_paste(self):
-        box = TextField("hola")
+        box = TextField("hello")
         box.key(ctrl("a"))
         self.assertEqual(box.key(ctrl("c")), "copy")
-        self.assertEqual(self.clipboard.content, "hola")
-        self.clipboard.content = "mundo\n"
+        self.assertEqual(self.clipboard.content, "hello")
+        self.clipboard.content = "world\n"
         box.key(ctrl("v"))
-        self.assertEqual(box.text, "mundo")
+        self.assertEqual(box.text, "world")
 
     def test_paste_limits(self):
         box = TextField("", max_length=5)
-        box.paste("demasiado largo")
+        box.paste("too long")
         self.assertEqual(box.text, "")
-        self.assertIn("largo", text.strip_ansi(box.message))
+        self.assertIn("long", text.strip_ansi(box.message))
         box.paste("")
-        self.assertIn("pegar", text.strip_ansi(box.message))
+        self.assertIn("to paste", text.strip_ansi(box.message))
 
     def test_long_text_scrolls_to_keep_cursor_visible(self):
-        value = "C:/Users/alguien/Documentos/Proyectos/MiProyectoConNombreLargo/releases/2026"
+        value = "C:/Users/somebody/Documents/Projects/MyProjectWithALongName/releases/2026"
         box = TextField(value)
         drawn, cursor = box.render(30, boxed=True)
         self.assertIn("2026", text.strip_ansi(drawn))
@@ -108,7 +109,7 @@ class TextFieldTests(UITestCase):
         self.assertEqual(cursor, 1)
 
     def test_mouse_click_drag_and_double_click(self):
-        box = TextField("uno dos tres")
+        box = TextField("one two three")
         box.render(40, boxed=False)
         box.mouse("press", 4, now=1.0)
         box.mouse("drag", 7)
@@ -117,13 +118,46 @@ class TextFieldTests(UITestCase):
         box.mouse("press", 9, now=5.0)
         box.mouse("release", 9)
         box.mouse("press", 9, now=5.1)
-        self.assertEqual(box.selection(), (8, 12))
+        self.assertEqual(box.selection(), (8, 13))
+
+    def test_the_keys_of_any_other_box(self):
+        """Old: the search only had the arrows, and on the first screen not even those."""
+        box = TextField("one two-three four")
+        for keys, cursor in (
+            ([key("left", ctrl=True)], 14),
+            ([key("left", alt=True)], 8),
+            ([Key("char", "b", alt=True)], 7),
+            ([key("right", ctrl=True)], 8),
+            ([key("home")], 0),
+            ([ctrl("e")], 18),
+        ):
+            for pressed in keys:
+                box.key(pressed)
+            self.assertEqual(box.cursor, cursor, keys)
+        box.key(key("left", ctrl=True, shift=True))
+        self.assertEqual(box.selection(), (14, 18))
+        box.key(ctrl("x"))
+        self.assertEqual((box.text, self.clipboard.content), ("one two-three ", "four"))
+        box.key(key("backspace", ctrl=True))
+        self.assertEqual(box.text, "one two-")
+        box.key(ctrl("w"))
+        self.assertEqual(box.text, "one two")
+        box.key(key("home"))
+        box.key(key("delete", ctrl=True))
+        self.assertEqual(box.text, " two")
+        for _ in range(4):
+            box.key(ctrl("z"))
+        self.assertEqual(box.text, "one two-three four")
+        box.key(ctrl("y"))
+        self.assertEqual(box.text, "one two-three ")
+        box.key(ctrl("u"))
+        self.assertEqual(box.text, "")
 
     def test_placeholder_when_empty(self):
         style.set_enabled(False)
-        box = TextField("", placeholder="Nombre")
+        box = TextField("", placeholder="Name")
         drawn, _ = box.render(12)
-        self.assertEqual(drawn, "[Nombre    ]")
+        self.assertEqual(drawn, "[Name      ]")
 
 
 class ButtonRowTests(unittest.TestCase):
@@ -134,24 +168,24 @@ class ButtonRowTests(unittest.TestCase):
         style.set_enabled(True)
 
     def test_each_box_is_where_the_layout_says(self):
-        labels = ["Sí", "No"]
+        labels = ["Yes", "No"]
         lines, places = buttons.draw(labels, 1, 80)
-        self.assertEqual(lines, ["  Sí    [ No ]"])
+        self.assertEqual(lines, ["  Yes    [ No ]"])
         row, start, end = places[1]
         self.assertEqual(lines[row][start:end], "[ No ]")
 
     def test_the_ones_that_do_not_fit_are_shared_out_and_none_is_left_alone(self):
         """The first screen had one button under the other five."""
-        labels = ["Agregar", "Buscar en una carpeta", "Traer de GitHub", "Tu actividad", "Ajustes", "Salir"]
+        labels = ["Add", "Search a folder", "Bring from GitHub", "Your activity", "Settings", "Exit"]
         for columns in range(60, 100):
             rows = [row for row, _, _ in buttons.layout(labels, columns)]
             self.assertGreater(rows.count(rows[-1]), 1, columns)
         lines, places = buttons.draw(labels, 5, 70)
         row, start, end = places[5]
-        self.assertEqual((len(lines), lines[row][start:end]), (2, "[ Salir ]"))
+        self.assertEqual((len(lines), lines[row][start:end]), (2, "[ Exit ]"))
 
     def test_one_longer_than_the_screen_gets_shorter(self):
-        lines, _ = buttons.draw(["Copiar la ruta de la carpeta", "Salir"], -1, 20)
+        lines, _ = buttons.draw(["Copy the folder's path", "Exit"], -1, 20)
         self.assertEqual(text.width(lines[0]), 20)
         self.assertIn("…", lines[0])
 
@@ -171,26 +205,26 @@ class PainterTests(unittest.TestCase):
     def test_only_the_rows_that_changed_are_written(self):
         terminal = FakeTerminal(columns=20, rows=5)
         painter, written = Painter(terminal), []
-        painter.paint(["uno", "dos", "tres"])
+        painter.paint(["one", "two", "three"])
         real = terminal.write
         terminal.write = lambda data: (written.append(data), real(data))
-        painter.paint(["uno", "DOS", "tres"])
-        self.assertIn("DOS", written[0])
-        self.assertNotIn("tres", written[0])
-        self.assertEqual(terminal.screen.lines()[:3], ["uno", "DOS", "tres"])
+        painter.paint(["one", "TWO", "three"])
+        self.assertIn("TWO", written[0])
+        self.assertNotIn("three", written[0])
+        self.assertEqual(terminal.screen.lines()[:3], ["one", "TWO", "three"])
         terminal.resize(30, 6)
-        painter.paint(["uno", "DOS", "tres"])  # another window size: everything again
-        self.assertEqual(terminal.screen.lines()[:3], ["uno", "DOS", "tres"])
+        painter.paint(["one", "TWO", "three"])  # another window size: everything again
+        self.assertEqual(terminal.screen.lines()[:3], ["one", "TWO", "three"])
 
     def test_nothing_drawn_can_move_the_cursor(self):
         """What a commit, a file or a program says goes to the screen: it must not be able to clear it, change the
         title of the window or write in the clipboard."""
         terminal, written = FakeTerminal(columns=60, rows=5), []
         terminal.write = written.append
-        Painter(terminal).paint(["malo \033]52;c;SG9sYQ==\007 \033[2J\033[1;1H fin \033[31mrojo\033[0m", "a\tb"])
+        Painter(terminal).paint(["bad \033]52;c;SG9sYQ==\007 \033[2J\033[1;1H end \033[31mred\033[0m", "a\tb"])
         self.assertNotIn("\033]52", written[0])
         self.assertNotIn("\033[2J", written[0])
-        self.assertIn("\033[31mrojo", written[0])
+        self.assertIn("\033[31mred", written[0])
         self.assertIn("a   b", written[0])
 
 

@@ -4,7 +4,7 @@ import json
 import time
 
 from orbit import i18n, ui
-from orbit.core import files, preferences, store, trash
+from orbit.core import files, old_data, preferences, store, trash
 from orbit.core import project as P
 from orbit.i18n import t
 from orbit.system import open_in_explorer
@@ -13,7 +13,7 @@ from orbit.ui.menu_screen import Entry, MenuScreen, back, item, numbered, sectio
 
 
 def theme_name(name):
-    return t(f"themes.{name}") if i18n.has(f"themes.{name}") else name
+    return style.read_theme(name)["name"]
 
 
 def swatch(name):
@@ -26,42 +26,53 @@ def swatch(name):
 
 
 class ThemePicker(MenuScreen):
-    """The list of themes. The screen takes the colors of the highlighted theme, so each one is seen before
-    choosing it; leaving without choosing puts the previous theme back."""
+    """The list of themes. Choosing one shows it on the whole screen, as many as one likes, and «Apply» keeps it. Going
+    back without applying puts the one there was."""
 
-    def __init__(self, *args, **options):
-        super().__init__(*args, **options)
-        self.previous = style.theme()
+    APPLY = "@apply"
 
-    def render(self, columns, rows):
-        focused = self.focused() or "0"
-        style.use_theme(self.previous if focused == "0" else focused)
-        return super().render(columns, rows)
+    def __init__(self, entries, **options):
+        self.names = style.available_themes()
+        self.kept = style.theme()
+        super().__init__(self._rows(), focus=self.kept, **options)
 
-    def finish(self, value=None):
-        style.use_theme(self.previous if value == "0" else value)
-        super().finish(value)
+    def _rows(self):
+        now = style.theme()
+        rows = [
+            item(
+                name,
+                theme_name(name),
+                swatch(name),
+                sign="✓" if name == self.kept else "●" if name == now else " ",
+                about=t(f"themes.{name}"),
+            )
+            for name in self.names
+        ]
+        return [*rows, Entry(key=self.APPLY, label=t("main.theme_apply"), gray=now == self.kept, foot=True), back()]
+
+    def choose(self, key):
+        if key in self.names:
+            style.use_theme(key)
+            self.entries = self._rows()
+        elif key == "0":
+            style.use_theme(self.kept)
+            self.finish("0")
+        elif style.theme() != self.kept:
+            self.finish(style.theme())
+        else:
+            self.message = t("main.theme_first")
 
 
 def choose_theme():
-    names, now = style.available_themes(), style.theme()
-    rows = [
-        Entry(
-            key=name,
-            number=str(n),
-            label=theme_name(name),
-            extra=swatch(name),
-            about=t(f"themes.{name}_about") if i18n.has(f"themes.{name}_about") else "",
-        )
-        for n, name in enumerate(names, 1)
-    ]
-    header = [style.head(t("main.theme")), t("main.theme_intro"), ""]
-    choice = ui.menu([*rows, back()], header=header, focus=now, screen_class=ThemePicker)
-    if choice.isdigit() and choice != "0":  # in plain text the number is what comes back
-        choice = names[int(choice) - 1]
+    header = [style.head(t("list.settings"), t("main.theme")), style.gray(t("main.theme_intro")), ""]
+    if ui.current().full_screen:
+        choice = ui.menu([], header=header, screen_class=ThemePicker)
+    else:
+        rows = [item(name, theme_name(name), t(f"themes.{name}")) for name in style.available_themes()]
+        choice = ui.menu([*rows, back()], header=header[:1])
     if choice != "0":
         style.use_theme(choice)
-        _save("tema", choice)
+        _save("theme", choice)
 
 
 def choose_language():
@@ -69,16 +80,17 @@ def choose_language():
     choice = ui.menu(
         [*numbered(map(i18n.language_name, codes)), back()],
         focus=str(codes.index(i18n.language()) + 1),
-        header=[style.head(t("main.language"))],
+        header=[style.head(t("list.settings"), t("main.language"))],
     )
     if choice != "0":
         i18n.load(codes[int(choice) - 1])
-        _save("idioma", i18n.language())
+        _save("language", i18n.language())
 
 
 def switch(key):
     _save(key, not preferences.get(key))
-    ui.current().slides = preferences.get("transiciones") and ui.current().full_screen
+    ui.current().slides = preferences.get("transitions") and ui.current().full_screen
+    style.set_own_background(preferences.get("own_background"))
 
 
 def _save(key, value):
@@ -91,20 +103,19 @@ def _save(key, value):
 
 def restore_backup():
     """Goes back to an earlier list of projects. The one there is now is kept as another copy."""
-    copies = sorted(store.backups_folder().glob("proyectos_*.json"), reverse=True)
+    copies = sorted(store.backups_folder().glob("projects_*.json"), reverse=True)
     if not copies:
         ui.say(t("main.no_backups"))
         return
     rows = []
     for number, path in enumerate(copies, 1):
         try:
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
-            names = [p["nombre"] for p in (data["proyectos"] if isinstance(data, dict) else data)]
+            names = [p["name"] for p in old_data.projects(json.loads(path.read_text(encoding="utf-8-sig")))]
         except (OSError, ValueError, KeyError, TypeError):
             names = []
         when = time.strftime("%d/%m/%Y %H:%M", time.localtime(path.stat().st_mtime))
         rows.append(item(str(number), f"{when}  ·  {t('list.projects', n=len(names))}", ", ".join(names[:4])))
-    choice = ui.menu([*rows, back()], header=[style.head(t("main.restore_backup"))])
+    choice = ui.menu([*rows, back()], header=[style.head(t("list.settings"), t("main.restore_backup"))])
     if choice == "0":
         return
     ui.clear()
@@ -138,33 +149,35 @@ def app_settings():
 
         rows = [
             section(t("main.group_look")),
-            item("1", t("main.theme"), theme_name(style.theme()), about=t("about.app:theme")),
-            item("2", t("main.language"), i18n.language_name(i18n.language()), about=t("about.app:language")),
-            item("3", t("main.opening_animation"), yes_no("inicio_animado"), about=t("about.app:opening")),
-            item("4", t("main.transitions"), yes_no("transiciones"), about=t("about.app:transitions")),
-            item("5", t("main.moving_logo"), yes_no("logo_animado"), about=t("about.app:logo")),
-            section(t("main.group_data")),
-            item("6", t("main.restore_backup"), about=t("about.app:restore")),
-            item("7", t("main.open_data_folder"), about=str(store.data_folder())),
-            item("8", t("main.open_backups_folder"), about=str(store.backups_folder())),
-            item("9", t("main.open_trash_folder"), about=str(trash.folder())),
-            back(t("main.back_to_list")),
+            item("1", t("main.theme"), theme_name(style.theme())),
+            item("2", t("main.own_background"), yes_no("own_background"), about=i18n.about("app:background")),
+            item("3", t("main.language"), i18n.language_name(i18n.language())),
+            section(t("main.group_moves")),
+            item("4", t("main.moving_logo"), yes_no("moving_logo")),
+            item("5", t("main.opening_animation"), yes_no("opening_animation")),
+            item("6", t("main.transitions"), yes_no("transitions"), about=i18n.about("app:transitions")),
+            section(t("main.group_data"), more=True),
+            item("restore", t("main.restore_backup"), about=i18n.about("app:restore"), more=True),
+            item("data", t("main.open_data_folder"), about=str(store.data_folder()), more=True),
+            item("backups", t("main.open_backups_folder"), about=str(store.backups_folder()), more=True),
+            item("trash", t("main.open_trash_folder"), about=str(trash.folder()), more=True),
+            back(),
         ]
-        header = [style.head(t("list.settings")), style.gray(t("main.app_settings_intro")), ""]
-        choice = ui.menu(rows, header=header, focus=focus)
+        choice = ui.menu(rows, header=[style.head(t("list.settings"))], focus=focus)
         if choice == "0":
             return
         focus = choice
         ui.clear()
         {
             "1": choose_theme,
-            "2": choose_language,
-            "3": lambda: switch("inicio_animado"),
-            "4": lambda: switch("transiciones"),
-            "5": lambda: switch("logo_animado"),
-            "6": restore_backup,
-            "7": lambda: open_folder(store.data_folder()),
-            "8": lambda: open_folder(store.backups_folder()),
-            "9": lambda: open_folder(trash.folder()),
+            "2": lambda: switch("own_background"),
+            "3": choose_language,
+            "4": lambda: switch("moving_logo"),
+            "5": lambda: switch("opening_animation"),
+            "6": lambda: switch("transitions"),
+            "restore": restore_backup,
+            "data": lambda: open_folder(store.data_folder()),
+            "backups": lambda: open_folder(store.backups_folder()),
+            "trash": lambda: open_folder(trash.folder()),
         }[choice]()
         ui.pause_if_unseen()

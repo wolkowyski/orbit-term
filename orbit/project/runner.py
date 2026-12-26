@@ -31,7 +31,7 @@ PYTEST_PLUGIN = Path(__file__).resolve().parent / "pytest_live"
 def own_tasks():
     """The commands the user added to the project."""
     return [
-        Task(c["nombre"], c["comando"], stacks.kind_of(c["nombre"]), c["carpeta"], t("commands.yours"))
+        Task(c["name"], c["command"], stacks.kind_of(c["name"]), c["folder"], t("commands.yours"))
         for c in P.current.commands
     ]
 
@@ -60,7 +60,7 @@ def shown(task):
     if task is None:
         return ""
     command = task.command if isinstance(task.command, str) else subprocess.list2cmdline(task.command)
-    return f"{task.folder}/ {command}" if task.folder else command
+    return f"{command}  ({task.folder}/)" if task.folder else command
 
 
 # --------------------------------------------------------------------------- how it runs

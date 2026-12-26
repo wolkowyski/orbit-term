@@ -1,4 +1,5 @@
 {
+  "name": "Forest",
   "base": {
     "fg": "#D3C6AA",
     "bg": "#272E33"

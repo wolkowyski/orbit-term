@@ -41,7 +41,7 @@ class WindowsTests(ProgramTestCase):
         esc(),
         esc(),
         ctrl("k"),
-        *text("rama"),
+        *text("branch"),
         esc(),
         esc(),
         key("f1"),
@@ -93,31 +93,31 @@ class WindowsTests(ProgramTestCase):
             for name in names:
                 cut = [part for size in range(5, len(name)) if (part := name[:size].rstrip() + "…") in said]
                 self.assertEqual(cut[:1], [], (*where, name))
-            help_bar = [i18n.t(f"{group}.help_bar") for group in ("list", "main", "git", "menu")]
+            help_bar = [i18n.t(f"{group}.help_bar") for group in ("list", "main", "menu")]
             for groups in (re.split(r"\s{2,}", bar.replace("[", "").replace("]", "")) for bar in help_bar):
                 first, last = groups[0], groups[-1]
                 bars = [
                     row for _, frame in seen.frames for r in frame if (row := strip_ansi(r)).strip().startswith(first)
                 ]
-                ends = {row.split("  ")[-1].strip() for row in bars}
+                ends = {re.sub(r"\s+[▲▼] \d.*", "", row).split("  ")[-1].strip() for row in bars}
                 self.assertTrue(all(any(end == group for group in groups) for end in ends), (*where, ends, last))
 
     def test_every_size_with_a_repository(self):
-        repo = TempRepo(commits=[("package.json", '{"scripts": {"dev": "vite", "test": "vitest"}}', "primero")])
+        repo = TempRepo(commits=[("package.json", '{"scripts": {"dev": "vite", "test": "vitest"}}', "first")])
         self.addCleanup(repo.cleanup)
-        repo.write("b.txt", "cambio")
-        self.add_project("Con Git", repo.path)
-        self.add_project("Sin Git")
+        repo.write("b.txt", "change")
+        self.add_project("With Git", repo.path)
+        self.add_project("Without Git")
         for language in ("es", "en"):
             self.check(language, 2, [(columns, rows) for columns in COLUMNS for rows in ROWS])
 
     def test_every_size_with_none_one_and_forty_projects(self):
         for language in ("es", "en"):
             self.check(language, 0, [(columns, rows) for columns in COLUMNS for rows in ROWS])
-        self.add_project("Uno solo")
+        self.add_project("Only one")
         self.check("es", 1, [(columns, rows) for columns in COLUMNS for rows in ROWS])
         for n in range(39):
-            self.add_project(f"Un proyecto de nombre bastante largo número {n}")
+            self.add_project(f"A project with a rather long name, number {n}")
         self.check("en", 40, [(columns, rows) for columns in COLUMNS for rows in ROWS])
 
     def test_the_options_of_the_first_screen_are_whole(self):
@@ -138,7 +138,7 @@ class WindowsTests(ProgramTestCase):
     def test_the_first_screen_is_centered_and_fills_the_window(self):
         """It was all against the top left corner, with the rest of the window empty."""
         for n in range(3):
-            self.add_project(f"Proyecto {n}")
+            self.add_project(f"Project {n}")
         for columns in COLUMNS:
             for rows in ROWS:
                 frame = home.HomeScreen(P.projects).render(columns, rows)
@@ -156,8 +156,8 @@ class WindowsTests(ProgramTestCase):
             for columns in COLUMNS:
                 for rows in ROWS:
                     lines = [strip_ansi(line) for line in home.HomeScreen(P.projects).render(columns, rows).lines]
-                    drawn = any("▟█▘" in line or "▀▀█▀▀" in line for line in lines)
-                    self.assertTrue(drawn or any("◍ Orbit" in line for line in lines), (projects, columns, rows))
+                    drawn = any("▀▀██▀▀" in line for line in lines)
+                    self.assertTrue(drawn or any("Orbit  v" in line for line in lines), (projects, columns, rows))
                     if columns >= 100 and rows >= 30:
                         self.assertTrue(drawn, (projects, columns, rows))
 
@@ -166,7 +166,7 @@ class RowsOfButtonsTests(UITestCase):
     def test_no_button_is_left_alone_under_the_others(self):
         """«Salir» was alone in a second row."""
         i18n.load("es")
-        labels = ["Hacer commit (12)", "Marcar todos", "Abrir", "Deshacer (12)"]
+        labels = ["Commit (12)", "Mark all", "Open", "Undo (12)"]
         for columns in range(40, 120):
             rows = [row for row, _, _ in buttons.layout(labels, columns)]
             self.assertGreater(rows.count(rows[-1]), 1, columns)

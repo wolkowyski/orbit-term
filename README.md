@@ -152,19 +152,19 @@ The first time, choose **Search a folder** and Orbit adds every project it finds
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/home-phone.webp">
-  <img src="docs/img/en/home.webp" alt="The first screen: the logo, seven projects with their technology and unsaved changes, the numbered options and the state of the marked project" width="100%">
+  <img src="docs/img/en/home.webp" alt="The first screen: the logo, seven projects with how each one is and the last thing that was done, the properties of the marked one, and the numbered options" width="100%">
 </picture>
 
-The first screen has a row per project: what it is made with, its branch, the changes without a commit, the commits you have not uploaded and whether the last tests failed. Under the list is the one that is marked, with its last commit and how it starts. In a larger window there is also a map of the last twelve weeks. The ones you opened last go first. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
+The first screen says how each project is: what it is made with, its branch, the changes without a commit, the commits you have not uploaded, whether the last tests failed and the last thing you did. The ones you opened last go first. Under the list are the properties of the marked one, and the space bar unfolds the rest, with a map of its last twelve weeks. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
 
 ### What can I do with this one?
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/project-phone.webp">
-  <img src="docs/img/en/project.webp" alt="The menu of a project: its state and its activity on top, and ten options with what each one is for" width="100%">
+  <img src="docs/img/en/project.webp" alt="The menu of a project: its properties on top, and ten options with the command each one runs" width="100%">
 </picture>
 
-Every project opens with the same menu, and each option says what it is for and which command it runs. The numbers do not change, so after a few days `1` and `Enter` start any of them. In a small window the menu rearranges itself instead of being cut.
+Every project opens with the same menu, and each option says which command it runs. The numbers do not change, so after a few days `1` and `Enter` start any of them. In a small window the menu rearranges itself instead of being cut.
 
 ### Which test failed, and where?
 
@@ -181,10 +181,10 @@ It understands unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha an
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/git-phone.webp">
-  <img src="docs/img/en/git.webp" alt="The Git menu with its 26 options in six groups: changes, history, versions, branches, GitHub and maintenance" width="100%">
+  <img src="docs/img/en/git.webp" alt="The Git menu with what is used every day in four groups: changes, history, branches and GitHub" width="100%">
 </picture>
 
-There is none to remember. The options are written as what you want to do, in groups, and the ones that can lose work are in red.
+There is none to remember. The options are written as what you want to do, and the ones that can lose work are in red. What is used every day is in view, and *See more* shows the other twelve: versions, renaming or recovering commits, and maintenance.
 
 ### What goes into this commit?
 
@@ -240,7 +240,8 @@ Everything can be done with the mouse too.
 | Key | What it does |
 |---|---|
 | Arrows and `Enter`, or a number and `Enter` | choose; left and right go from one column to the next |
-| Any word | filter the list |
+| Any word | filter the list; the box has the keys of any other: `Ctrl` with the arrows, `Ctrl+A`, `Ctrl+Z`… |
+| `Space` | see more of the marked project |
 | `Ctrl+K` | find any action, setting or project |
 | `Ctrl+F` on the list | mark a favorite |
 | `Shift` and the arrows | scroll what is beside a list |
@@ -264,7 +265,7 @@ orbit --add              # add this folder
 
 <img src="docs/img/themes.webp" alt="The first screen in six themes: Night, Light, Ember, Forest, Sakura and Amber" width="100%">
 
-There are twelve, and the screen changes as you go through the list. The Classic one keeps the colors and the background of your own terminal, and corrects the ones that could not be read. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. A theme is a file of colors, so you can write your own.
+There are twelve. Choosing one shows it on the whole screen, and *Apply* keeps it. They look the same in every terminal, because Orbit paints its own colors and its own background; if you prefer to see yours behind, that can be turned off in the settings, and the Terminal theme uses the colors of your terminal. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. If yours shows odd colors, `ORBIT_COLORS=256` uses fewer. A theme is a file of colors, so you can write your own.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26" align="absmiddle"></picture> How it is made
 

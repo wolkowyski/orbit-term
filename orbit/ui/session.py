@@ -34,6 +34,7 @@ class Session:
         self.transcript = Transcript()
         self.slides = False  # the sliding transition between menus (switched on by the app, per its settings)
         self._trail = []  # the menus shown on the way here, to know if the next one goes deeper or back
+        self.notice = ""  # how the last action ended, for the first screen
         self.place = ()  # the names of where the user is, for the top of the pages of text
         self._input = input_function
         self._print = output
@@ -74,6 +75,17 @@ class Session:
         self.transcript.add(text, one_row)
         if not self.full_screen:
             self._print(text)
+
+    def tell(self, text):
+        """How something ended, in the screen one goes back to: there is no need of another one only to say it."""
+        if self.full_screen:
+            self.notice = text
+        else:
+            self.say(style.green("✓ " + text))
+
+    def take_notice(self):
+        text, self.notice = self.notice, ""
+        return text
 
     def clear(self):
         """Starts a clean page (the old screen-clearing)."""
@@ -152,7 +164,7 @@ class Session:
                     self._print(message)
 
     def view(self, lines, header=(), last=True):
-        """Shows lines (already colored) from the top, with the wheel to scroll and «Volver al menú» to close.
+        """Shows lines (already colored) from the top, with the wheel to scroll and a button to go back.
         `last`: nothing else follows in the action, so no pause is needed afterwards."""
         lines = [sanitize(line) for line in lines]
         if not lines and not header:
@@ -189,7 +201,7 @@ class Session:
         while True:
             answer = self._input(t("common.choose_option")).strip()
             if answer in valid:
-                return answer
+                return valid[answer]
             if answer:
                 self._print(style.red(t("common.invalid_option")))
 
@@ -250,7 +262,7 @@ class Session:
         return key == "yes"
 
     def confirm_typing(self, title, lines, word):
-        """A dangerous action confirmed by typing `word` (for example BORRAR) on a screen of its own."""
+        """A dangerous action confirmed by typing `word` (for example DELETE) on a screen of its own."""
 
         def validate(text):
             if text != word:
@@ -287,19 +299,16 @@ class Session:
         return text if key == "ok" else None
 
     def help(self):
-        """The keys that work everywhere."""
-        self.dialog(
-            t("help.title"),
-            [style.keys(line) for line in raw("help.keys")],
-            [Button(t("common.back"), "back")],
-            esc="back",
-        )
+        """Every key there is."""
+        from orbit.ui.help_screen import HelpScreen
+
+        self.run(HelpScreen())
 
     # --- running programs ---
 
     def watch_process(self, process, header=(), colorize=None, close_when_done=False):
-        """Shows the output of a running program. The button is «Terminar proceso» (T or Esc), which becomes
-        «Volver al menú» when the program ends. Returns True if the user stopped it, False if it ended by itself.
+        """Shows the output of a running program. Its button stops it (T or Esc), and goes back when
+        the program ends. Returns True if the user stopped it, False if it ended by itself.
         Its output stays in the transcript."""
         from orbit.ui import programs
 

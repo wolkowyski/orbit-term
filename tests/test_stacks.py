@@ -23,7 +23,7 @@ class LookTests(unittest.TestCase):
 
     def test_an_empty_folder_and_one_that_is_not_there(self):
         self.assertEqual((self.look({}).main(), self.look({}).tasks), (None, []))
-        self.assertEqual(stacks.look("/no/existe").tasks, [])
+        self.assertEqual(stacks.look("/not/there").tasks, [])
 
     def test_node_scripts_with_the_package_manager_of_the_project(self):
         package = {"scripts": {"build": "vite build", "test": "vitest", "dev": "vite", "predev": "x", "lint": "eslint"}}
@@ -104,26 +104,26 @@ class LookTests(unittest.TestCase):
 
     def test_broken_files_only_mean_fewer_tasks(self):
         for name, content in (
-            ("package.json", "{ roto"),
+            ("package.json", "{ broken"),
             ("package.json", "[]"),
             ("package.json", '{"scripts": 3}'),
             ("Cargo.toml", "[[["),
             ("pyproject.toml", "tool = 3"),
-            ("deno.json", "nada"),
+            ("deno.json", "nothing"),
             ("package.json", b"\xff\xfe".decode("latin-1")),
         ):
             self.assertTrue(self.look({name: content}).stacks, (name, content))
 
     def test_without_any_manifest_the_language_of_most_files(self):
-        look = self.look({"a/uno.hs": "", "a/b/dos.hs": "", "tres.pl": "", "README.md": ""})
+        look = self.look({"a/one.hs": "", "a/b/two.hs": "", "three.pl": "", "README.md": ""})
         self.assertEqual((look.main().name, look.tasks), ("Haskell", []))
 
     def test_what_counts_as_a_project_when_looking_for_them(self):
         for files, expected in (
             ({"Cargo.toml": ""}, True),
             ({".git/HEAD": ""}, True),
-            ({"foto.png": ""}, False),
-            ({"suelto.py": ""}, False),
+            ({"photo.png": ""}, False),
+            ({"loose.py": ""}, False),
             ({"index.html": ""}, False),
         ):
             folder = TempRepo(init=False)

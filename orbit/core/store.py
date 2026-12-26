@@ -1,7 +1,5 @@
-"""Where the projects are kept: proyectos.json in the user's settings folder (on Windows %APPDATA%\\Orbit),
-never inside a project, so Orbit does not touch the projects' Git.
-
-The file format (and its Spanish keys) is the same as always, so existing files keep working."""
+"""Where the projects are kept: projects.json in the user's settings folder (on Windows %APPDATA%\\Orbit),
+never inside a project, so Orbit does not touch the projects' Git."""
 
 import copy
 import json
@@ -11,21 +9,29 @@ import time
 from pathlib import Path
 
 from orbit import constants as C
-from orbit.core import files
+from orbit.core import files, old_data
 from orbit.i18n import t
+
+_up_to_date = set()  # data folders already seen
 
 
 def config_path():
-    """Where proyectos.json is. The ORBIT_MENU_CONFIG variable can point somewhere else."""
+    """Where projects.json is. The ORBIT_MENU_CONFIG variable can point somewhere else."""
     custom = C.env("MENU_CONFIG")
-    if custom:
-        return Path(custom)
+    path = Path(custom) if custom else _usual_path()
+    if path.parent not in _up_to_date:
+        _up_to_date.add(path.parent)
+        old_data.bring_up_to_date(path.parent)
+    return path
+
+
+def _usual_path():
     if os.name == "nt":
         root = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
     else:
         root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     bring_old_data(root / C.OLD_DATA_FOLDER, root / C.DATA_FOLDER)
-    return root / C.DATA_FOLDER / "proyectos.json"
+    return root / C.DATA_FOLDER / "projects.json"
 
 
 def bring_old_data(old, new):
@@ -65,25 +71,25 @@ def default_excluded(folder):
 
 
 def new_project(name, folder, **values):
-    """A project as proyectos.json keeps it. An empty value means that Orbit finds it out by itself."""
+    """A project as projects.json keeps it. An empty value means that Orbit finds it out by itself."""
     return {
-        "nombre": name,
-        "carpeta": str(folder),
-        "favorito": False,
-        "inicio": "",  # the command that starts it
-        "comando_tests": "",  # the command that runs its tests
-        "comandos": [],  # the ones the user added: nombre, comando, carpeta
+        "name": name,
+        "folder": str(folder),
+        "favorite": False,
+        "start": "",  # the command that starts it
+        "tests_command": "",  # the command that runs its tests
+        "commands": [],  # the ones the user added: name, command, folder
         "tests": "",  # folder of the tests (Python)
-        "entornos": [],  # virtual environments (Python)
-        "version_archivo": "",
+        "environments": [],  # virtual environments (Python)
+        "version_file": "",
         "version_variable": "",
-        "notas_archivo": "",
+        "notes_file": "",
         "releases": "",
-        "excluidos": default_excluded(folder),
+        "excluded": default_excluded(folder),
         "editor": "code",
-        "colores": True,
-        "terminal_aparte": False,
-        "variable_qt": qt_variable_for(name),
+        "use_colors": True,
+        "separate_terminal": False,
+        "qt_variable": qt_variable_for(name),
         **values,
     }
 
@@ -91,46 +97,46 @@ def new_project(name, folder, **values):
 def normalize_environment(data):
     if not isinstance(data, dict):
         return None
-    name, folder = data.get("nombre"), data.get("carpeta")
+    name, folder = data.get("name"), data.get("folder")
     if not (isinstance(name, str) and name.strip() and isinstance(folder, str) and folder.strip()):
         return None
     binding = data.get("binding")
-    return {"nombre": name.strip(), "carpeta": folder.strip(), "binding": binding if binding in C.QT_BINDINGS else ""}
+    return {"name": name.strip(), "folder": folder.strip(), "binding": binding if binding in C.QT_BINDINGS else ""}
 
 
 def normalize_command(data):
     if not isinstance(data, dict):
         return None
-    name, command, folder = (data.get(key) for key in ("nombre", "comando", "carpeta"))
+    name, command, folder = (data.get(key) for key in ("name", "command", "folder"))
     if not (isinstance(name, str) and name.strip() and isinstance(command, str) and command.strip()):
         return None
-    return {"nombre": name.strip(), "comando": command.strip(), "carpeta": folder if isinstance(folder, str) else ""}
+    return {"name": name.strip(), "command": command.strip(), "folder": folder if isinstance(folder, str) else ""}
 
 
 def normalize_project(data):
     """A project read from the file, with all its values. None if it is too broken to use."""
     if not isinstance(data, dict):
         return None
-    name, folder = data.get("nombre"), data.get("carpeta")
+    name, folder = data.get("name"), data.get("folder")
     if not (isinstance(name, str) and name.strip() and isinstance(folder, str) and folder.strip()):
         return None
     project = new_project(name.strip(), folder.strip())
     lists = {
-        "entornos": normalize_environment,
-        "comandos": normalize_command,
-        "excluidos": lambda name: name if isinstance(name, str) and name.strip() else None,
+        "environments": normalize_environment,
+        "commands": normalize_command,
+        "excluded": lambda name: name if isinstance(name, str) and name.strip() else None,
     }
     for key, default in project.items():
         value = data.get(key)
         if key in lists and isinstance(value, list):
             project[key] = [item for item in map(lists[key], value) if item]
-        elif key not in ("nombre", "carpeta", *lists) and isinstance(value, type(default)):
+        elif key not in ("name", "folder", *lists) and isinstance(value, type(default)):
             project[key] = value
     return project
 
 
 def make_backup(path):
-    """Before rewriting proyectos.json, keeps a dated copy in the backups folder (the last MAX_BACKUPS stay).
+    """Before rewriting projects.json, keeps a dated copy in the backups folder (the last MAX_BACKUPS stay).
     If the copy cannot be made nothing happens: it must never stop the saving. Returns the copy or None."""
     try:
         if not path.is_file():
@@ -138,16 +144,16 @@ def make_backup(path):
         folder = backups_folder()
         folder.mkdir(parents=True, exist_ok=True)
         data = path.read_bytes()
-        copies = sorted(folder.glob("proyectos_*.json"))
+        copies = sorted(folder.glob("projects_*.json"))
         if copies and copies[-1].read_bytes() == data:
             return None
         stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
-        target, number = folder / f"proyectos_{stamp}.json", 2
+        target, number = folder / f"projects_{stamp}.json", 2
         while target.exists():
-            target = folder / f"proyectos_{stamp}_{number}.json"
+            target = folder / f"projects_{stamp}_{number}.json"
             number += 1
         target.write_bytes(data)
-        for old in sorted(folder.glob("proyectos_*.json"))[: -C.MAX_BACKUPS]:
+        for old in sorted(folder.glob("projects_*.json"))[: -C.MAX_BACKUPS]:
             old.unlink()
         return target
     except OSError:
@@ -173,14 +179,14 @@ def _remember(projects):
 def _read(path):
     """The projects of the file. Raises OSError, or ValueError if it is damaged."""
     data = json.loads(path.read_text(encoding="utf-8-sig"))  # Notepad and PowerShell add a mark at the start
-    items = data.get("proyectos") if isinstance(data, dict) else data
-    if not isinstance(items, list):
+    items = old_data.projects(data)
+    if items is None:
         raise ValueError(t("projects.no_list"))
     return [p for p in map(normalize_project, items) if p]
 
 
 def load():
-    """Reads proyectos.json. Returns (projects, warning text or "")."""
+    """Reads projects.json. Returns (projects, warning text or "")."""
     path = config_path()
     projects, warning = [], ""
     try:
@@ -193,7 +199,7 @@ def load():
         # The broken file is moved aside (to backups) instead of overwritten, so nothing is lost.
         try:
             backups_folder().mkdir(parents=True, exist_ok=True)
-            aside = backups_folder() / f"danado_{time.strftime('%Y-%m-%d_%H-%M-%S')}.json"
+            aside = backups_folder() / f"damaged_{time.strftime('%Y-%m-%d_%H-%M-%S')}.json"
             os.replace(path, aside)
             warning = t("projects.damaged_moved", error=error, name=aside.name)
         except OSError:
@@ -211,28 +217,28 @@ def _join_other_window(projects):
     """With two windows of Orbit open, saving in one must not undo what the other saved: projects this window did
     not touch are taken as they are in the file, and the new ones are added."""
     try:
-        there = {p["carpeta"]: p for p in _read(config_path())}
+        there = {p["folder"]: p for p in _read(config_path())}
     except (OSError, ValueError):
         return
-    before = {p["carpeta"]: p for p in _last_seen}
+    before = {p["folder"]: p for p in _last_seen}
     kept = []
     for project in projects:
-        key = project["carpeta"]
+        key = project["folder"]
         if project == before.get(key):
             if key not in there:
                 continue  # removed in the other window
             project.update(there[key])
         kept.append(project)
-    here = {p["carpeta"] for p in projects}
+    here = {p["folder"] for p in projects}
     projects[:] = kept + [p for key, p in there.items() if key not in before and key not in here]
 
 
 def save(projects):
-    """Writes proyectos.json, keeping a copy of the previous one in backups."""
+    """Writes projects.json, keeping a copy of the previous one in backups."""
     path = config_path()
     if changed_outside():
         _join_other_window(projects)
     path.parent.mkdir(parents=True, exist_ok=True)
     make_backup(path)
-    files.write_json(path, {"version": 1, "proyectos": projects})
+    files.write_json(path, {"version": 2, "projects": projects})
     _remember(projects)

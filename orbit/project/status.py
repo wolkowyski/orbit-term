@@ -37,15 +37,15 @@ class Status:
 
 
 def read(data, today=None):
-    folder, status = Path(data["carpeta"]), Status()
+    folder, status = Path(data["folder"]), Status()
     status.exists = folder.is_dir()
     if not status.exists:
         return status
     look = stacks.look(folder)
     status.stack, status.tasks = look.main(), look.tasks
-    own = (c["comando"] for c in data["comandos"] if stacks.kind_of(c["nombre"]) == stacks.START)
-    status.start = data["inicio"] or next(own, "") or _written(look.first(stacks.START))
-    status.tests, status.test_history = test_results.last(data["carpeta"]), test_results.history(data["carpeta"])
+    own = (c["command"] for c in data["commands"] if stacks.kind_of(c["name"]) == stacks.START)
+    status.start = data["start"] or next(own, "") or _written(look.first(stacks.START))
+    status.tests, status.test_history = test_results.last(data["folder"]), test_results.history(data["folder"])
     status.version = version.read(data)
     if (folder / ".git").exists() and shutil.which("git"):
         status.has_git = True
@@ -61,14 +61,14 @@ def _written(task):
     if task is None:
         return ""
     command = task.command if isinstance(task.command, str) else " ".join(task.command)
-    return f"{task.folder}/ {command}" if task.folder else command
+    return f"{command}  ({task.folder}/)" if task.folder else command
 
 
 def _read_branch_and_changes(status, data):
     """One question to Git answers the branch, the branch it follows, what is left to upload or bring, and how many
     files changed."""
     status.branch = t("git.no_branch")
-    for line in run("status", "--porcelain=v2", "--branch", *pathspec(data), cwd=data["carpeta"]).lines:
+    for line in run("status", "--porcelain=v2", "--branch", *pathspec(data), cwd=data["folder"]).lines:
         if not line.startswith("# "):
             status.changes += 1
         elif line.startswith("# branch.head ") and line != "# branch.head (detached)":
@@ -105,7 +105,7 @@ def first_day(today=None, weeks=ACTIVITY_WEEKS):
 
 
 def ago(stamp, now=None):
-    """«hace 5 min», «hace 3 h», «ayer», «hace 4 días»... in the user's language."""
+    """«5 min ago», «3 h ago», «yesterday», «4 days ago»... in the user's language."""
     seconds = max(0, (now if now is not None else time.time()) - stamp)
     if seconds < 60:
         return t("panel.just_now")
