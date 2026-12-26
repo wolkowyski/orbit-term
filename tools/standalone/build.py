@@ -25,6 +25,12 @@ def python_license():
     return next(place for place in places if place.is_file())
 
 
+def modules():
+    """All of Orbit: catalog.py names the actions and each one is read when it runs, so PyInstaller misses them."""
+    files = (path.relative_to(ROOT) for path in sorted((ROOT / "orbit").rglob("*.py")) if path.name != "__init__.py")
+    return [".".join(file.with_suffix("").parts) for file in files if file.as_posix() not in SCRIPTS]
+
+
 def main():
     system = "windows" if os.name == "nt" else "linux"
     name = f"orbit-{system}-x64"  # without the version: the buttons of the README always get the last one
@@ -32,6 +38,7 @@ def main():
     options = ["--noconfirm", "--clean", "--console", "--log-level=WARN", "--name=orbit"]
     options += [f"--distpath={work}", f"--workpath={work / 'work'}", f"--specpath={work}", f"--paths={ROOT}"]
     options += [f"--icon={HERE / 'orbit.ico'}", "--hidden-import=http.server"]
+    options += [f"--hidden-import={module}" for module in modules()]
     options += [f"--add-data={ROOT / script}{os.pathsep}{Path(script).parent}" for script in SCRIPTS]
     options += [f"--add-data={ROOT / folder}{os.pathsep}{folder}" for folder in FOLDERS]
     options += [f"--exclude-module={module}" for module in LEFT_OUT]

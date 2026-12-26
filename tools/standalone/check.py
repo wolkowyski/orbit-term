@@ -16,6 +16,17 @@ import urllib.request
 from pathlib import Path
 
 TEST = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_one(self):\n        self.assertEqual(1, {})\n"
+ACTIONS = """from orbit import actions, catalog
+catalog.load()
+missing = set()
+for action in actions._registry.values():
+    for written in filter(None, (action.function, action.before)):
+        try:
+            actions._function(written)
+        except ImportError as error:
+            missing.add(str(error))
+raise SystemExit("\\n".join(sorted(missing)) or None)
+"""
 
 
 class Program:
@@ -29,6 +40,7 @@ class Program:
             env={**self.environment, **more},
             capture_output=True,
             encoding="utf-8",
+            errors="replace",
             stdin=subprocess.DEVNULL,
             timeout=60,
         )
@@ -42,6 +54,12 @@ def project(folder, **files):
     for name, content in files.items():
         (folder / name.replace("__", ".")).write_text(content, encoding="utf-8")
     return folder
+
+
+def every_action(orbit, script):
+    """Menus are read when they are opened: one that did not come in the download is only missed there."""
+    script.write_text(ACTIONS, encoding="utf-8")
+    orbit("--python", script)
 
 
 def its_own_python(orbit, folder):
@@ -128,6 +146,7 @@ def main(path):
         folder = Path(folder)
         orbit = Program(path, folder)
         checks = [("version", lambda: orbit("--version").startswith("orbit ") or sys.exit("no version"))]
+        checks += [("every menu", lambda: every_action(orbit, folder / "every_action.py"))]
         node = project(folder / "node-app", package__json=json.dumps({"scripts": {"dev": "node -v", "bad": "exit 3"}}))
         page = project(folder / "page", index__html="<h1>hello</h1>")
         good = project(folder / "python-app", test_it__py=TEST.format(1), pyproject__toml="")
