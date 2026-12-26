@@ -161,40 +161,37 @@ class Look:
     # --- cards ---
 
     def _options_card(self, columns, across, height=0):
-        rows = [""] * -(-len(home.OPTIONS) // across)
-        cell = (columns - cards.EDGES + 1) // across if across > 1 else columns - cards.EDGES
-        extra = {"search": "Ctrl+K"} if across == 1 else {}
-        lines = [[] for _ in rows]
-        for position, name in enumerate(home.OPTIONS):
-            chosen = self.lit == ("option", position)
-            on = name == "take_out" and self.screen.removing
-            label = t("list.stop_removing" if on else f"list.{name}")
-            number = str(self.count + position + 1).rjust(self.digits)
-            text = f" {style.yellow(number)}  {style.red(label) if on else label}"
-            text += " " * max(1, cell - width(text) - width(extra.get(name, "")) - 1) + style.gray(extra.get(name, ""))
-            lines[position // across].append((text, chosen))
-        body = []
-        for row in lines:
-            if across == 1:
-                text, chosen = row[0]
-                body.append(cards.marked(text, columns, True) if chosen else self._inside(text, columns, "option"))
-                continue
-            room, line = cell - 1, ""
-            for text, chosen in row:
-                line += (" " if line else "") + (
-                    style.mark(clip(text, room - 1), room) if chosen else pad(" " + text, room)
-                )
-            edge = cards.edge("│", self._active("option"))
-            body.append(edge + pad(clip(line, columns - 2), columns - 2) + edge)
+        """The options, `across` in each row."""
         active = self._active("option")
+        texts = [self._option(position, name) for position, name in enumerate(home.OPTIONS)]
+        if across == 1:
+            room = columns - cards.EDGES
+            body = []
+            for position, text in enumerate(texts):
+                if home.OPTIONS[position] == "search":  # its key goes at the end of its row
+                    text += " " * max(1, room - width(text) - 7) + style.gray("Ctrl+K")
+                draw = cards.marked if self.lit == ("option", position) else cards.inside
+                body.append(draw(" " + text, columns, active))
+        else:
+            cell, edge, body = (columns - cards.EDGES + 1) // across, cards.edge("│", active), []
+            for first in range(0, len(texts), across):
+                row = ""
+                for position in range(first, min(first + across, len(texts))):
+                    chosen = self.lit == ("option", position)
+                    row += style.mark(texts[position], cell - 1) if chosen else pad(" " + texts[position], cell - 1)
+                    row += " "
+                body.append(edge + pad(row, columns - 2) + edge)
         body += [cards.inside("", columns, active)] * (height - 2 - len(body))
         return [cards.top(columns, t("list.options"), active=active), *body, cards.bottom(columns, active=active)]
 
+    def _option(self, position, name):
+        """Its number, that goes on after the ones of the projects, and what it does."""
+        on = name == "take_out" and self.screen.removing
+        label = style.red(t("list.stop_removing")) if on else t(f"list.{name}")
+        return f"{style.yellow(str(self.count + position + 1).rjust(self.digits))}  {label}"
+
     def _active(self, kind):
         return self.lit[0] == kind
-
-    def _inside(self, text, columns, kind, thumb=False):
-        return cards.inside(text, columns, self._active(kind), self.screen.removing and kind == "project", thumb)
 
     def _facts(self, project, status, room):
         """What is known of a project in four rows: where it is, what it is made with, and how it is."""

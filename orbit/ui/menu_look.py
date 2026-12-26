@@ -123,18 +123,19 @@ class MenuLook:
         if len(lines) + said_rows + len(foot) < self.rows - 1:
             lines.append("")
         lines += [*said, *[""] * (said_rows - len(said))]
-        lines += self._typed(len(lines)) if menu.editing is None else [style.keys(t("settings.edit_hint"))]
+        typed_at = len(lines)
+        lines += self._typed(typed_at) if menu.editing is None else [style.keys(t("settings.edit_hint"))]
         lines += foot[1:]
-        return self._placed(lines, len(head), len(lines) - first_footer, first_footer)
+        return self._placed(lines, len(head), len(lines) - first_footer, typed_at)
 
-    def _placed(self, lines, header, footer, said_at):
+    def _placed(self, lines, header, footer, typed_at):
         """The rows in the middle of the window, or with a scroll if they do not fit."""
         menu, left = self.menu, self.left
         if self.rows - len(lines) >= LOGO_FROM and self.wide > logo.columns("small"):
             brand = [*(cards.centered(row, self.wide) for row in logo.rows("small")), ""]
             lines = brand + lines
             self._down(len(brand))
-            said_at += len(brand)
+            typed_at += len(brand)
         top = max(0, (self.rows - len(lines)) // 2)
         margin = " " * left
         moved = {key: (row + top, a + left, b + left) for key, (row, a, b) in self.zones.items()}
@@ -149,7 +150,7 @@ class MenuLook:
             header=0 if top else min(header, max(0, self.rows - footer - 3)),
             footer=footer,
         )
-        frame.more = said_at + top, left + self.wide
+        frame.more = typed_at + top, left + self.wide
         return frame
 
     def _down(self, rows):

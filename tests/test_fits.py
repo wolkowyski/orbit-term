@@ -120,6 +120,21 @@ class WindowsTests(ProgramTestCase):
             self.add_project(f"Un proyecto de nombre bastante largo número {n}")
         self.check("en", 40, [(columns, rows) for columns in COLUMNS for rows in ROWS])
 
+    def test_the_options_of_the_first_screen_are_whole(self):
+        """Also with the mark on each one, in windows between the usual sizes, and with numbers of two digits."""
+        for language in ("es", "en"):
+            i18n.load(language)
+            names = [i18n.t(f"list.{name}") for name in home.OPTIONS]
+            for projects in (0, 1, 9, 40):
+                P.projects = [store.new_project(f"P{n}", self.folder) for n in range(projects)]
+                screen = home.HomeScreen(P.projects)
+                for columns in (46, 50, 52, 57, *COLUMNS):
+                    for option in range(len(names)):
+                        screen.option = option
+                        said = "\n".join(strip_ansi(line) for line in screen.render(columns, 30).lines)
+                        missing = [name for name in names if not re.search(rf"\d  {re.escape(name)}(\s|│)", said)]
+                        self.assertEqual(missing, [], (language, projects, columns, option))
+
     def test_the_first_screen_is_centered_and_fills_the_window(self):
         """It was all against the top left corner, with the rest of the window empty."""
         for n in range(3):
