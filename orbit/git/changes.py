@@ -4,7 +4,7 @@ from orbit import ui
 from orbit.core import project as P
 from orbit.core import trash
 from orbit.git import repo
-from orbit.git.runner import file_names, run
+from orbit.git.runner import colored_lines, file_names, run
 from orbit.i18n import t
 from orbit.ui import style
 
@@ -33,6 +33,21 @@ def read():
     }
     kinds.update((name, "new") for name in new if name not in unmerged)
     return sorted(kinds.items(), key=lambda pair: (pair[1] != "conflict", pair[0].casefold()))
+
+
+def show_summary():
+    """How much each file changed since the last commit, with the new ones apart."""
+    if not repo.has_commits():
+        ui.say(style.yellow(t("git.nothing_to_compare")))
+        return
+    changed = colored_lines("diff", "--stat", "HEAD", *repo.pathspec())
+    new = repo.new_files()
+    if not changed and not new:
+        ui.say(style.green("✓ " + t("git.same_as_last_commit")))
+        return
+    if new:
+        changed += ["", style.yellow(t("git.new_files_not_above")), *(f"  + {name}" for name in new)]
+    ui.view(changed)
 
 
 def discard_changes():

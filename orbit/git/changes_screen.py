@@ -25,7 +25,10 @@ class ChangesScreen(SplitScreen):
         self.files = files
         self.marked = {name for name, _ in files} if marked is None else marked
         self.crumbs, self.help_bar = (P.current.name, t("git.option_changes")), t("changes.help_bar")
-        self.right = t("changes.files", n=len(files))
+        self.list_title = t("changes.files", n=len(files))
+
+    def title_of(self, key):
+        return key
 
     def options(self):
         return [
@@ -81,7 +84,7 @@ def show():
     while True:
         files = changes.read()
         if not files:
-            ui.say(style.green("✔ " + t("git.same_as_last_commit")))
+            ui.say(style.green("✓ " + t("git.same_as_last_commit")))
             return
         if not ui.current().full_screen:
             ui.view([f"  {ChangesScreen.MARKS[kind][0]} {name}" for name, kind in files])

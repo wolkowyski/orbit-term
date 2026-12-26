@@ -8,7 +8,7 @@ from orbit import ui
 from orbit.core import project as P
 from orbit.git.runner import run
 from orbit.i18n import t
-from orbit.project import runner
+from orbit.project import runner, version
 from orbit.system import edit, open_in_explorer
 from orbit.ui import style
 from orbit.ui.menu_screen import back, numbered
@@ -37,6 +37,20 @@ def open_in_editor(path, line=None):
     except OSError as error:
         ui.say(style.red(t("open.failed", name=Path(path).name, error=error)))
         ui.say(style.gray(t("open.no_editor_hint")))
+
+
+def version_and_notes():
+    """The file with the version and the one with the notes, both in the editor."""
+    place = version.find(P.current.data)
+    if place:
+        before = place[0].read_text(encoding="utf-8", errors="replace").partition(place[1])[0]
+        open_in_editor(place[0], before.count("\n") + 1)
+    notes = P.folder() / P.current.notes_file if P.current.notes_file else None
+    if notes and notes.is_file():
+        open_in_editor(notes)
+    elif not place:
+        ui.say(style.yellow(t("open.no_version_nor_notes")))
+        ui.say(style.gray(t("open.no_version_nor_notes_hint")))
 
 
 def open_editor():

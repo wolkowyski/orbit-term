@@ -301,11 +301,12 @@ class SeparateProcess:
 
 
 def _live_command(task, only=None):
-    """The task written so that its results can be read while it runs, or one test of it."""
+    """The task written so that its results can be read while it runs, or one test of it (or several, for unittest)."""
     if task.live == "unittest":
         where = P.current.tests or task.command[-1]
         top = "." if (P.folder() / where / "__init__.py").is_file() else where
-        return task._replace(command=["python", str(UNITTEST_HELPER), where, top, *([only] if only else [])])
+        names = only if isinstance(only, list) else [only] if only else []
+        return task._replace(command=["python", str(UNITTEST_HELPER), where, top, *names])
     if task.live == "pytest":
         return task._replace(command=[*task.command, "-p", "orbit_live", *([only] if only else [])])
     if task.live in ("vitest", "jest"):
@@ -325,8 +326,9 @@ def _live_command(task, only=None):
     return task
 
 
-def run_tests():
-    """The project's tests: seen live when Orbit can read their results, as plain output otherwise."""
+def run_tests(only=None):
+    """The project's tests: seen live when Orbit can read their results, as plain output otherwise. `only`: the names
+    of some of them."""
     task = tests_task()
     if task is None:
         ui.say(style.yellow(t("run.no_tests")))
@@ -337,7 +339,6 @@ def run_tests():
         if code is not None:
             test_results.remember(P.current.folder_text, code == 0)
         return
-    only = None
     while True:
         again, only = _run_live(task, only)
         if not again:
@@ -357,7 +358,7 @@ def _run_live(task, only):
     except OSError as error:
         ui.say(style.red(t("run.could_not_run", error=error)))
         return False, None
-    title = t("live.single") if only else shown(task)
+    title = shown(task) if not only else ", ".join(only) if isinstance(only, list) else t("live.single")
     try:
         (action, value), run = live_tests.watch(
             process, title, LiveRun(task.live, _go_module(folder)), lambda failure: _open_failure(folder, failure)
@@ -369,8 +370,11 @@ def _run_live(task, only):
     if action == "stopped":
         ui.say(style.gray(t("run.stopped_from_menu")))
         return False, None
+    failures = [failure["id"] for failure in run.failures]
     if not only and run.total():
-        test_results.remember(P.current.folder_text, process.returncode == 0)
+        test_results.remember(P.current.folder_text, process.returncode == 0, failures=failures)
+    elif only:
+        test_results.remember_repeated(P.current.folder_text, only if isinstance(only, list) else [only], failures)
     if action == "details":
         ui.clear()
         ui.view([color_test_output(line) for line in run.output])

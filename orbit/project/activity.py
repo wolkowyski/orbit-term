@@ -10,7 +10,7 @@ from orbit import ui
 from orbit.core import project as P
 from orbit.git.runner import run
 from orbit.i18n import t
-from orbit.ui import panel, style
+from orbit.ui import cards, panel, style
 from orbit.ui.menu_screen import block_of
 from orbit.ui.screen import Frame, Screen, hit
 from orbit.ui.text import cut, pad, width
@@ -112,40 +112,63 @@ class ActivityScreen(Screen):
 
     def render(self, columns, rows):
         left, wide = block_of(columns)
-        weeks = min(53, (wide - 2) // 2)
-        gap = " " if weeks * 2 <= wide - 2 else ""
+        room = wide - cards.EDGES
+        weeks = min(53, (room - 2) // 2)
         first = self.today - datetime.timedelta(days=self.today.weekday() + 7 * (weeks - 1))
         total = sum(map(len, self.commits.values()))
         right = style.gray(t("activity.reading", n=self.left) if self.left else t("git.commits", n=total))
-        lines = [*style.head(t("list.activity"), right=right)(wide), self._months(first, weeks, wide)]
+        head = [style.head(t("list.activity"), right=right).line(wide), *([""] if rows > 22 else [])]
+        year = cards.card(self._map(first, weeks, room), wide, t("activity.year"), foot=self._facts(room))
+        today = sorted(self.commits.get(self.day, ()))
+        height = max(3, min(rows - len(head) - len(year) - 1, max(len(today) + 2, 10)))
+        shown = height - 2
+        names = min(26, max((width(project) for _, project, _, _ in today), default=0))
+        list_of_day = [
+            f"{style.gray(time)}  {style.cyan(pad(cut(project, names), names))}  {subject}"
+            for time, project, subject, _ in today[:shown]
+        ] or [style.gray(t("activity.nothing"))]
+        hidden = style.gray(t("menu.more_below", n=len(today) - shown)) if len(today) > shown else ""
+        day = cards.card(
+            [cut(line, room) for line in list_of_day],
+            wide,
+            self._name_of_day(),
+            foot=hidden,
+            height=height,
+            active=True,
+        )
+        lines = [*head, *year, *day, *style.key_rows(t("activity.help_bar"), wide)]
+        top = max(0, (rows - len(lines)) // 2)
         zones = {}
         for weekday in range(7):
-            cells = style.gray(t("panel.day_initials")[weekday]) + " "
+            for week in range(weeks):
+                date = first + datetime.timedelta(days=7 * week + weekday)
+                if date <= self.today:
+                    start = left + 4 + week * 2
+                    zones[date] = (top + len(head) + 2 + weekday, start, start + 2)
+        return Frame([""] * top + [" " * left + line for line in lines], zones, footer=1)
+
+    def _map(self, first, weeks, room):
+        """The months, and a row for each day of the week."""
+        rows = [self._months(first, weeks, room)]
+        for weekday in range(7):
+            cells = []
             for week in range(weeks):
                 day = first + datetime.timedelta(days=7 * week + weekday)
-                if day <= self.today:
-                    start = left + 2 + week * (1 + len(gap))
-                    zones[day] = (len(lines), start, start + 1 + len(gap))
                 square = " " if day > self.today else panel.square(len(self.commits.get(day, ())))
-                cells += (style.yellow("◆") if day == self.day else square) + gap
-            lines.append(cells)
+                cells.append(style.yellow("◆") if day == self.day else square)
+            rows.append(style.gray(t("panel.day_initials")[weekday]) + " " + " ".join(cells))
+        return rows
+
+    def _facts(self, room):
+        """The days in a row, how many had commits and the best one, as many of these as fit."""
         days = set(self.commits)
-        best = max(self.commits, key=lambda day: len(self.commits[day]), default=None)
         facts = [t("activity.streak", n=streak(days, self.today)), t("activity.days", n=len(days))]
-        if best:
+        if days:
+            best = max(self.commits, key=lambda day: len(self.commits[day]))
             facts.append(t("activity.best", day=best.strftime("%d/%m/%Y"), n=len(self.commits[best])))
-        today = sorted(self.commits.get(self.day, ()))
-        lines += ["", style.gray(cut(" · ".join(facts), wide)), "", style.section(self._name_of_day().upper(), wide)]
-        room = max(1, rows - len(lines) - 3)
-        names = min(26, max((width(project) for _, project, _, _ in today), default=0))
-        lines += [
-            cut(f"{style.gray(time)}  {style.cyan(pad(cut(project, names), names))}  {subject}", wide)
-            for time, project, subject, _ in today[:room]
-        ] or [style.gray(t("activity.nothing"))]
-        if len(today) > room:
-            lines[-1] = style.gray(t("menu.more_below", n=len(today) - room + 1))
-        lines += ["", style.keys(t("activity.help_bar"))]
-        return Frame([" " * left + line for line in lines], zones, footer=2)
+        while len(facts) > 1 and width(" · ".join(facts)) > room - 4:
+            facts.pop()
+        return style.gray(" · ".join(facts))
 
     def _months(self, first, weeks, wide):
         names, line, last = t("activity.months").split(), "  ", None

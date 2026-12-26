@@ -64,6 +64,14 @@ def show_commit(commit):
     )
 
 
+def choose_and_show():
+    """What an older commit changed, chosen from a list."""
+    commit = choose_commit(t("git.pick_commit_to_see"))
+    if commit:
+        ui.clear()
+        show_commit(commit)
+
+
 def search_commits():
     """Finds commits by their message, by who made them or by a text that they added or removed."""
     key, text = ui.dialog(

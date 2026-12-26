@@ -167,7 +167,7 @@ def packages_menu():
                 if function:
                     number = str(len(chosen) + 1)
                     chosen[number] = function
-                    rows.append(item(number, t(name)))
+                    rows.append(item(number, t(name), about=t(f"about.{name.replace('.', ':')}")))
         if not chosen:
             ui.say(t("deps.none"))
             return
@@ -232,7 +232,7 @@ def outdated(tool, inside):
         ui.say(written[1].decode("utf-8", "replace").strip())
         return
     if not found:
-        ui.say(style.green("✔ " + t("deps.all_new")))
+        ui.say(style.green("✓ " + t("deps.all_new")))
         return
     marked = ui.check(
         [(name, f"{style.gray(now)} → {style.green(new)}") for name, now, new in found],

@@ -38,7 +38,7 @@ def git_menu():
                 if action.when is None or action.when():
                     number = str(len(chosen) + 1)
                     chosen[number] = action_id
-                    rows.append(item(number, t(label), danger=danger))
+                    rows.append(item(number, t(label), danger=danger, about=action.about()))
         rows.append(back(t("main.back_to_project")))
         header = [style.head(P.current.name, t("git.menu_name"), right=style.green(repo.current_branch()))]
         if repo.merging():

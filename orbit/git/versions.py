@@ -114,7 +114,7 @@ def commit_files(names, everything):
         added = run("add", names=names)
         done = run("commit", *how, "--only", show=True, names=names) if added.ok else added
     if done.ok:
-        ui.say(style.green("✔ " + t("git.commit_done")))
+        ui.say(style.green("✓ " + t("git.commit_done")))
     elif not added.ok:
         ui.say(style.red(added.error))
 

@@ -46,13 +46,17 @@ def github_menu():
     while True:
         ui.clear()
         rows = [
-            item("1", t("github.pulls")),
-            item("2", t("github.issues")),
-            item("3", t("github.checks")),
-            item("4", t("github.new_pull"), repo.current_branch()),
-            item("5", t("open.web"), web_address()),
+            item("1", t("github.pulls"), about=t("about.github:pulls")),
+            item("2", t("github.issues"), about=t("about.github:issues")),
+            item("3", t("github.checks"), about=t("about.github:checks")),
+            item("4", t("github.new_pull"), about=t("about.github:new_pull")),
+            item("5", t("open.web"), about=web_address()),
         ]
-        choice = ui.menu([*rows, back()], header=[style.head(P.current.name, "GitHub")], focus=focus)
+        choice = ui.menu(
+            [*rows, back()],
+            header=[style.head(P.current.name, "GitHub", right=style.green(repo.current_branch()))],
+            focus=focus,
+        )
         if choice == "0":
             return
         focus = choice
@@ -71,7 +75,7 @@ def _when(text):
 def _browse(rows, title):
     """A list whose rows open in the browser. rows: [(text, beside, address)]"""
     if not rows:
-        ui.say(style.green("✔ " + t("github.nothing")))
+        ui.say(style.green("✓ " + t("github.nothing")))
         return
     focus = None
     while True:
@@ -139,7 +143,7 @@ def checks():
     if found is None:
         return
     marks = {
-        "success": style.green("✔"),
+        "success": style.green("✓"),
         "failure": style.red("✘"),
         "cancelled": style.gray("■"),
         "": style.yellow("●"),

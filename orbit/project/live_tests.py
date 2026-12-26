@@ -4,14 +4,14 @@ still to run) and the first failure always in view, with buttons to open it in t
 from orbit import ui
 from orbit.i18n import t
 from orbit.project.live_run import FAILED
-from orbit.ui import buttons, programs, style
+from orbit.ui import buttons, cards, programs, style
 from orbit.ui.console import LINES_PER_FRAME, take
 from orbit.ui.menu_screen import block_of
 from orbit.ui.screen import Frame, Screen, hit
 from orbit.ui.text import cut, pad, width
 
 NAME_ROOM = 34  # widest group name shown
-BAR_ROOM = 24  # width of the progress bar
+RESULT_ROWS = 4  # rows of the card with the failure in view
 CAN_RUN_ONE = ("unittest", "pytest", "cargo", "go", "jest", "vitest")
 
 
@@ -38,13 +38,13 @@ def group_icon(group, running):
     if group.failed():
         return style.red("✘")
     if group.done() >= group.count and group.count:
-        return style.green("✔")
+        return style.green("✓")
     if group.done() and running:
         return style.cyan("◐")
     return style.gray("·")
 
 
-def bar(done, total, room=BAR_ROOM):
+def bar(done, total, room):
     filled = room if not total else round(room * done / total)
     return style.green("█" * filled) + style.gray("░" * (room - filled))
 
@@ -136,60 +136,76 @@ class LiveTestsScreen(Screen):
 
     def render(self, columns, rows):
         left, wide = block_of(columns)
-        run, margin, zones = self.run, " " * left, {}
+        run, zones, room = self.run, {}, wide - cards.EDGES
         total, done = run.total(), run.done()
-        progress = f"{bar(done, total)}  {done}/{total} · {t('live.seconds', n=f'{run.elapsed():.0f}')}"
-        lines = [
-            *style.head(*ui.current().place[:1], t("live.title"))(wide)[:2],
-            pad(style.gray(cut(self.title, max(8, wide - width(progress) - 2))), wide - width(progress)) + progress,
-            "",
-        ]
-        header, groups = len(lines), list(run.groups.values())
-        name_room = min(NAME_ROOM, wide // 3, max((width(g.name) for g in groups), default=8))
+        count = f"{done}/{total} · {t('live.seconds', n=f'{run.elapsed():.0f}')}"
+        groups = list(run.groups.values())
+        name_room = min(NAME_ROOM, room // 3, max((width(g.name) for g in groups), default=8))
+        body = [bar(done, total, room), ""]
+        first_group = len(body)
         for group in groups:
-            count = f"{group.done() - group.failed()}/{group.count}"
-            count = style.red(count) if group.failed() else style.gray(count)
-            zones[("group", group.key)] = (len(lines), left, left + wide)
+            passed = f"{group.done() - group.failed()}/{group.count}"
+            passed = style.red(passed) if group.failed() else style.gray(passed)
             name = pad(cut(group.name, name_room), name_room)
-            lines.append(
-                f"{group_icon(group, not run.finished)} {name}  {dots(group, max(4, wide - name_room - 14))}  {count}"
+            body.append(
+                f"{group_icon(group, not run.finished)} {name}  {dots(group, max(4, room - name_room - 14))}  {passed}"
             )
         if not groups:  # nothing yet, or a tool whose results Orbit cannot read
-            lines += [style.gray(cut(line, wide)) for line in run.output[-8:]] or [style.gray(t("live.waiting"))]
-        first_footer = len(lines)
-        lines += self._footer(wide)
+            body += [style.gray(cut(line, room)) for line in run.output[-8:]] or [style.gray(t("live.waiting"))]
+        crumbs = style.head(*ui.current().place[:1], t("live.title")).line(wide)
+        header = [crumbs, *([""] if rows > 20 else []), cards.top(wide, self.title, count, active=not run.finished)]
+        edge = {"active": not run.finished}
+        lines = [*header, *(cards.inside(row, wide, **edge) for row in body), cards.bottom(wide, **edge)]
+        for n, group in enumerate(groups):
+            zones[("group", group.key)] = (len(header) + first_group + n, left, left + wide)
+        first_footer = len(lines) - 1
+        lines += self._result_card(wide)
         labels = self.labels()
         lit = self.hover if self.mouse_mode else self._focused(labels)
-        names = [label for _, label in labels]
-        boxes, places = buttons.draw(names, lit, wide)
+        boxes, places = buttons.draw([label for _, label in labels], lit, wide)
         for i, (row, start, end) in enumerate(places):
             zones[("button", i)] = (len(lines) + row, left + start, left + end)
-        lines += boxes
-        return Frame([margin + line for line in lines], zones, header=header, footer=len(lines) - first_footer)
+        lines += [*boxes, *style.key_rows(t("live.help_bar"), wide)]
+        top = max(0, (rows - len(lines)) // 2)
+        zones = {key: (row + top, a, b) for key, (row, a, b) in zones.items()}
+        frame = Frame(
+            [""] * top + [" " * left + line for line in lines],
+            zones,
+            header=0 if top else len(header),
+            footer=len(lines) - first_footer,
+        )
+        frame.more = (len(lines) - 1 + top, left + wide)
+        return frame
 
-    def _footer(self, room):
-        run, failure = self.run, self.failure()
-        lines = [""]
+    def _result_card(self, wide):
+        """How it goes: the failure in view, or that there is none. As tall in every case, so nothing jumps."""
+        failure, room = self.failure(), wide - cards.EDGES
+        lines = self._result(room)
+        lines += [""] * (RESULT_ROWS - len(lines))
+        many = len(self.run.failures)
+        count = style.gray(t("live.failure_of", n=self.shown + 1, total=many)) if many > 1 else ""
+        return cards.card(lines, wide, t("live.results"), count, danger=failure is not None)
+
+    def _result(self, room):
+        run, failure, lines = self.run, self.failure(), []
         if failure:
-            many = len(run.failures)
-            count = "  " + style.gray(t("live.failure_of", n=self.shown + 1, total=many)) if many > 1 else ""
-            lines.append(
-                cut(style.red(f"✘ {failure['group']} · {failure['description']}"), room - width(count)) + count
-            )
+            lines.append(cut(style.red(f"✘ {failure['group']} · {failure['description']}"), room))
             if failure["reason"]:
                 lines.append("  " + style.yellow(cut(failure["reason"], room - 2)))
             if failure["file"]:
                 lines.append("  " + style.gray(cut(f"{failure['file']}:{failure['line']}", room - 2)))
-        elif run.finished and not run.cut_short():
+        elif not run.finished:
+            lines.append(style.gray(t("live.going_well")))
+        elif not run.cut_short():
             total = run.total()
             lines.append(
-                style.yellow(t("live.none_ran")) if total == 0 else style.green("✔ " + (t("live.all_passed", n=total)))
+                style.yellow(t("live.none_ran")) if total == 0 else style.green("✓ " + (t("live.all_passed", n=total)))
             )
         if run.cut_short():
-            lines.append(style.red(t("live.cut_short", done=run.done(), total=run.total())))
+            lines.append(cut(style.red(t("live.cut_short", done=run.done(), total=run.total())), room))
         if self.message:
-            lines.append(style.gray(self.message))
-        return [*lines, ""]
+            lines.append(style.gray(cut(self.message, room)))
+        return lines
 
 
 def watch(process, title, run, open_failure=None):
@@ -220,7 +236,7 @@ def _plain(source, run, title):
             if group.key not in reported and group.count and group.done() >= group.count:
                 reported.add(group.key)
                 ui.say(
-                    f"  {'✘' if group.failed() else '✔'} {group.name}  {group.done() - group.failed()}/{group.count}"
+                    f"  {'✘' if group.failed() else '✓'} {group.name}  {group.done() - group.failed()}/{group.count}"
                 )
     run.end()
     if run.cut_short():

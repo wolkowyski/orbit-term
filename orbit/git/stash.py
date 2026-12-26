@@ -55,7 +55,7 @@ def put_aside(pending):
     if name is None:
         return
     result = run("stash", "push", "--include-untracked", "-m", name, *repo.pathspec())
-    ui.say(style.green("✔ " + t("stash.done")) if result.ok else style.red(result.error))
+    ui.say(style.green("✓ " + t("stash.done")) if result.ok else style.red(result.error))
 
 
 def _open(reference, when, name):
@@ -67,7 +67,7 @@ def _open(reference, when, name):
             return
         result = run("stash", "pop", reference)
         if result.ok:
-            ui.say(style.green("✔ " + t("stash.brought_back")))
+            ui.say(style.green("✓ " + t("stash.brought_back")))
         else:  # it does not fit in what the project is now: nothing is lost, Git keeps it
             with repo.keep_excluded():
                 run("reset", "--hard", "HEAD")
