@@ -152,16 +152,16 @@ The first time, choose **Search a folder** and Orbit adds every project it finds
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/home-phone.webp">
-  <img src="docs/img/en/home.webp" alt="The first screen: the logo, seven projects with how each one is and the last thing that was done, the properties of the marked one, and the numbered options" width="100%">
+  <img src="docs/img/en/home.webp" alt="The first screen: the logo, seven projects with how each one is, how the marked one is beside them, and what else can be done under them" width="100%">
 </picture>
 
-The first screen says how each project is: what it is made with, its branch, the changes without a commit, the commits you have not uploaded, whether the last tests failed and the last thing you did. The ones you opened last go first. Under the list are the properties of the marked one, and the space bar unfolds the rest, with a map of its last twelve weeks. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
+The first screen says how each project is: what it is made with, its branch, the changes without a commit, the commits you have not uploaded and whether the last tests failed. The ones you opened last go first. Beside the list is the rest of the marked one: its last commit, a bar for each of its last twelve weeks, how it starts and where it is. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
 
 ### What can I do with this one?
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/project-phone.webp">
-  <img src="docs/img/en/project.webp" alt="The menu of a project: its properties on top, and ten options with the command each one runs" width="100%">
+  <img src="docs/img/en/project.webp" alt="The menu of a project: twelve options in three cards, for working, for Git and for the project, and its properties" width="100%">
 </picture>
 
 Every project opens with the same menu, and each option says which command it runs. The numbers do not change, so after a few days `1` and `Enter` start any of them. In a small window the menu rearranges itself instead of being cut.
@@ -181,10 +181,10 @@ It understands unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha an
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/git-phone.webp">
-  <img src="docs/img/en/git.webp" alt="The Git menu with what is used every day in four groups: changes, history, branches and GitHub" width="100%">
+  <img src="docs/img/en/git.webp" alt="The Git menu, with a tab for each kind of thing: changes, history, branches, GitHub, versions and the repository" width="100%">
 </picture>
 
-There is none to remember. The options are written as what you want to do, and the ones that can lose work are in red. What is used every day is in view, and *See more* shows the other twelve: versions, renaming or recovering commits, and maintenance.
+There is none to remember. The options are written as what you want to do, and the ones that can lose work are in red. Saving, uploading and bringing changes are in the menu of the project, and the other options are here, with a tab for each kind of thing.
 
 ### What goes into this commit?
 
@@ -239,9 +239,9 @@ Everything can be done with the mouse too.
 
 | Key | What it does |
 |---|---|
-| Arrows and `Enter`, or a number and `Enter` | choose; left and right go from one column to the next |
+| Arrows and `Enter`, or a number and `Enter` | choose; left and right go to the next column or tab |
 | Any word | filter the list; the box has the keys of any other: `Ctrl` with the arrows, `Ctrl+A`, `Ctrl+Z`… |
-| `Space` | see more of the marked project |
+| `Tab` | go to the buttons, or to the next tab |
 | `Ctrl+K` | find any action, setting or project |
 | `Ctrl+F` on the list | mark a favorite |
 | `Shift` and the arrows | scroll what is beside a list |
@@ -301,7 +301,7 @@ No. The only connections are the ones Git, `gh` or your package manager make whe
 <details>
 <summary><b>How do I update it, or remove it?</b></summary>
 
-To update, download it again and replace the folder; your list and your settings are kept. With pipx, `pipx upgrade orbit-term`. To remove it, delete its folder and the one of the settings.
+To update, download it again and unpack it in the same place; your list and your settings are kept. With pipx, `pipx upgrade orbit-term`. To remove it, delete its folder and the one of the settings.
 
 </details>
 

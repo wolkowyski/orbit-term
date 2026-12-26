@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-label="package.json, pyproject.toml, Cargo.toml y otros archivos entran en Orbit y salen como Iniciar, Tests, Compilar, Revisar e Instalar">
-<style>.flow { animation: flow 1.6s linear infinite } @keyframes flow { to { stroke-dashoffset: -28 } } .turn { transform-origin: 480px 215px; animation: turn 9s linear infinite } @keyframes turn { to { transform: rotate(360deg) } }@media (prefers-reduced-motion: reduce) { * { animation: none !important } }</style>
+<style>.flow { animation: flow 1.6s linear infinite } @keyframes flow { to { stroke-dashoffset: -28 } } .turn{transform-origin:480px 215px;animation:turn 9s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}@media (prefers-reduced-motion: reduce) { * { animation: none !important } }</style>
 <rect width="960" height="430" rx="14" fill="#0F1117"/>
 <text x="150" y="44" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8B93A7" text-anchor="middle" font-weight="400" >Lo que tu proyecto ya tiene</text>
 <text x="480" y="44" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8B93A7" text-anchor="middle" font-weight="400" >Orbit lo lee</text>
@@ -30,9 +30,53 @@
 <text x="66" y="341" font-family="ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="15.5" fill="#E6E9F2" text-anchor="start" font-weight="400" >compose.yaml</text>
 <text x="150" y="392" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#8B93A7" text-anchor="middle" font-weight="400" >y 13 más</text>
 <circle cx="480" cy="215" r="66" fill="#171A24"/>
-<path d="M433,262 A66,66 0 0 1 527,168" fill="none" stroke="#7DCFFF" stroke-width="9" stroke-linecap="round"/>
-<path d="M527,168 A66,66 0 0 1 433,262" fill="none" stroke="#3D6E8C" stroke-width="9" stroke-linecap="round"/>
-<g class="turn"><circle cx="527" cy="168" r="15" fill="#0F1117"/><circle cx="527" cy="168" r="10" fill="#E0AF68"/></g>
+<mask id="gap" maskUnits="userSpaceOnUse" x="348" y="83" width="264" height="264"><rect x="348" y="83" width="264" height="264" fill="#fff"/><circle cx="526.67" cy="168.33" r="23.8"/></mask>
+<g class="turn">
+<g mask="url(#gap)" fill="none" stroke-width="10">
+<path d="M526.67,168.33 A66,66 0 0 1 499.85,277.95" stroke="#2E4658"/>
+<path d="M500.40,277.77 A66,66 0 0 1 493.07,279.69" stroke="#2F485A"/>
+<path d="M493.64,279.58 A66,66 0 0 1 486.15,280.71" stroke="#314B5E"/>
+<path d="M486.73,280.66 A66,66 0 0 1 479.16,280.99" stroke="#334F62"/>
+<path d="M479.74,281.00 A66,66 0 0 1 472.19,280.54" stroke="#355267"/>
+<path d="M472.76,280.60 A66,66 0 0 1 465.29,279.34" stroke="#37556B"/>
+<path d="M465.86,279.47 A66,66 0 0 1 458.57,277.42" stroke="#39596F"/>
+<path d="M459.11,277.61 A66,66 0 0 1 452.08,274.80" stroke="#3B5C73"/>
+<path d="M452.60,275.05 A66,66 0 0 1 445.91,271.51" stroke="#3D6077"/>
+<path d="M446.40,271.81 A66,66 0 0 1 440.12,267.59" stroke="#3F637B"/>
+<path d="M440.58,267.93 A66,66 0 0 1 434.78,263.07" stroke="#416780"/>
+<path d="M435.20,263.47 A66,66 0 0 1 429.94,258.02" stroke="#436A84"/>
+<path d="M430.32,258.45 A66,66 0 0 1 425.67,252.48" stroke="#456D88"/>
+<path d="M426.00,252.95 A66,66 0 0 1 422.01,246.52" stroke="#47718C"/>
+<path d="M422.29,247.02 A66,66 0 0 1 419.00,240.20" stroke="#497490"/>
+<path d="M419.22,240.74 A66,66 0 0 1 416.68,233.61" stroke="#4B7895"/>
+<path d="M416.84,234.16 A66,66 0 0 1 415.06,226.80" stroke="#4D7B99"/>
+<path d="M415.17,227.37 A66,66 0 0 1 414.18,219.86" stroke="#4F7F9D"/>
+<path d="M414.22,220.44 A66,66 0 0 1 414.03,212.87" stroke="#5182A1"/>
+<path d="M414.02,213.45 A66,66 0 0 1 414.63,205.90" stroke="#5385A5"/>
+<path d="M414.55,206.47 A66,66 0 0 1 415.96,199.03" stroke="#5589A9"/>
+<path d="M415.82,199.59 A66,66 0 0 1 418.01,192.35" stroke="#568CAE"/>
+<path d="M417.81,192.89 A66,66 0 0 1 420.76,185.91" stroke="#5890B2"/>
+<path d="M420.50,186.43 A66,66 0 0 1 424.17,179.81" stroke="#5A93B6"/>
+<path d="M423.86,180.29 A66,66 0 0 1 428.20,174.09" stroke="#5C96BA"/>
+<path d="M427.85,174.55 A66,66 0 0 1 432.82,168.84" stroke="#5E9ABE"/>
+<path d="M432.42,169.26 A66,66 0 0 1 437.97,164.11" stroke="#609DC2"/>
+<path d="M437.53,164.48 A66,66 0 0 1 443.60,159.95" stroke="#62A1C7"/>
+<path d="M443.12,160.27 A66,66 0 0 1 449.63,156.40" stroke="#64A4CB"/>
+<path d="M449.12,156.67 A66,66 0 0 1 456.00,153.52" stroke="#66A8CF"/>
+<path d="M455.46,153.73 A66,66 0 0 1 462.64,151.32" stroke="#68ABD3"/>
+<path d="M462.08,151.48 A66,66 0 0 1 469.48,149.84" stroke="#6AAED7"/>
+<path d="M468.91,149.94 A66,66 0 0 1 476.43,149.10" stroke="#6CB2DC"/>
+<path d="M475.86,149.13 A66,66 0 0 1 483.43,149.09" stroke="#6EB5E0"/>
+<path d="M482.85,149.06 A66,66 0 0 1 490.38,149.82" stroke="#70B9E4"/>
+<path d="M489.81,149.73 A66,66 0 0 1 497.22,151.29" stroke="#72BCE8"/>
+<path d="M496.66,151.14 A66,66 0 0 1 503.87,153.47" stroke="#74C0EC"/>
+<path d="M503.33,153.26 A66,66 0 0 1 510.25,156.34" stroke="#76C3F0"/>
+<path d="M509.73,156.08 A66,66 0 0 1 516.28,159.87" stroke="#78C6F5"/>
+<path d="M515.80,159.55 A66,66 0 0 1 521.91,164.02" stroke="#7ACAF9"/>
+<path d="M521.47,163.65 A66,66 0 0 1 526.67,168.33" stroke="#7CCDFD"/>
+</g>
+<circle cx="526.67" cy="168.33" r="14.8" fill="#E0AF68"/>
+</g>
 <path d="M465,188 L496,215 L465,242" fill="none" stroke="#E6E9F2" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M548,215 C610,215 600,96 664,96" fill="none" stroke="#9ECE6A" stroke-width="2" stroke-dasharray="5 9" class="flow" style="animation-delay:-0.0s" opacity=".8"/>
 <rect x="664" y="74" width="252" height="44" rx="10" fill="#171A24" stroke="#2A3042" />
