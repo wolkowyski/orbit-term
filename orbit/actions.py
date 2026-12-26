@@ -7,7 +7,7 @@ from importlib import import_module
 from orbit import ui
 from orbit.core import project as P
 from orbit.core import recents
-from orbit.i18n import t
+from orbit.i18n import has, t
 from orbit.ui import style
 
 
@@ -35,11 +35,15 @@ class Action:
     def name(self):
         return t(self.label)
 
+    def about(self):
+        """What it is for, in a few words."""
+        return t(f"about.{self.id}") if has(f"about.{self.id}") else ""
+
     def where(self):
         return t("common.breadcrumb_separator").join(t(p) for p in self.path)
 
     def search_words(self):
-        return f"{self.where()} {t(self.keywords) if self.keywords else ''}"
+        return f"{self.where()} {self.about()} {t(self.keywords) if self.keywords else ''}"
 
     def call(self):
         if self.before is None or _function(self.before)():

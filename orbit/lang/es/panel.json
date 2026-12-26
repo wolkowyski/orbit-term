@@ -20,8 +20,13 @@
   "github_ahead": "↑{n} sin subir",
   "github_behind": "↓{n} por traer",
   "github_synced": "al día con {name}",
-  "activity_title": "actividad · {n} semanas",
+  "activity_title": "Actividad · {n} semanas",
   "day_initials": "LMMJVSD",
   "months_ago": "hace {n} meses",
-  "years_ago": "hace más de un año"
+  "years_ago": "hace más de un año",
+  "state": "Estado",
+  "folder": "carpeta",
+  "branch": "rama",
+  "git": "Git",
+  "starts_with": "arranca con"
 }

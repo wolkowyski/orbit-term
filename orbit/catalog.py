@@ -25,6 +25,7 @@ GIT_SECTIONS = [
         [
             ("git:commit", "git.option_commit", "git.versions:make_commit", False),
             ("git:changes", "git.option_changes", "git.changes_screen:show", False),
+            ("git:summary", "git.option_summary", "git.changes:show_summary", False),
             ("git:stash", "git.option_stash", "git.stash:stash_menu", False),
             ("git:discard", "git.option_discard", "git.changes:discard_changes", True),
         ],
@@ -33,11 +34,20 @@ GIT_SECTIONS = [
         "git.section_history",
         [
             ("git:history", "git.option_history", "git.history:show_history", False),
+            ("git:show_commit", "git.option_show_commit", "git.history:choose_and_show", False),
             ("git:search", "git.option_search", "git.history:search_commits", False),
             ("git:revert", "git.option_revert", "git.history:revert_to_commit", False),
             ("git:rename", "git.option_rename", "git.rename:rename_commit", False),
             ("git:recover", "git.option_recover", "git.history:recover_commits", False),
             ("git:delete_last", "git.option_delete_last", "git.history:delete_last_commits", True),
+        ],
+    ),
+    (
+        "git.section_versions",
+        [
+            ("git:release", "git.option_release", "git.release:publish", False),
+            ("git:tag", "git.option_tag", "git.versions:tag_version", False),
+            ("git:zip", "git.option_zip", "git.versions:create_zip", False),
         ],
     ),
     (
@@ -60,14 +70,6 @@ GIT_SECTIONS = [
         ],
     ),
     (
-        "git.section_versions",
-        [
-            ("git:release", "git.option_release", "git.release:publish", False),
-            ("git:tag", "git.option_tag", "git.versions:tag_version", False),
-            ("git:zip", "git.option_zip", "git.versions:create_zip", False),
-        ],
-    ),
-    (
         "git.section_maintenance",
         [
             ("git:trash", "git.option_trash", "git.trash_menu:trash_menu", False),
@@ -84,7 +86,10 @@ CODE_OPTIONS = [
 ]
 SETTINGS_GROUPS = [
     ("settings.group_general", ["name", "folder_text", "start", "tests_command", "separate_terminal"]),
-    ("settings.group_version", ["version_file", "version_variable", "releases", "excluded", "notes_file"]),
+    (
+        "settings.group_version",
+        ["version_file", "version_variable", "releases", "excluded", "notes_file", "version_and_notes"],
+    ),
     ("settings.group_python", ["environments", "tests", "qt_variable"]),
     ("settings.group_editor", ["editor", "use_colors"]),
 ]
@@ -116,7 +121,8 @@ def load():
                 before="git.menu:ensure_repository",
                 when=has_gh if action_id == "git:github" else None,
             )
-    register("settings:menu", SETTINGS, "project.settings_menu:settings_menu", path=(PROJECT,))
+    register("search:menu", "main.search_title", "app:search_everything", path=(PROJECT,), remember=False)
+    register("settings:menu", "main.option_settings", "project.settings_menu:settings_menu", path=(PROJECT,))
     for title, fields in SETTINGS_GROUPS:
         register(
             f"settings:group:{title}",

@@ -21,6 +21,7 @@ from support import (
     on_text,
     text,
     wait_for,
+    wheel,
 )
 
 from orbit import actions, app, catalog, home, ui
@@ -136,7 +137,7 @@ class ListTests(ProgramTestCase):
             assert_on_screen("Ninguna opción tiene «xyz»"),
             enter(),
             esc(),
-            char("9"),
+            *text("99"),
             enter(),
             assert_on_screen("no válida"),
             LEAVE,
@@ -147,10 +148,10 @@ class ListTests(ProgramTestCase):
             key("down"),
             enter(),
             esc(),
-            assert_on_screen("1  Zeta"),
+            assert_on_screen("1    Zeta"),
             key("down"),
             ctrl("f"),
-            assert_on_screen("★  1  Demo"),
+            assert_on_screen("1  ★ Demo"),
             LEAVE,
         )
         self.assertEqual([p["favorito"] for p in self.saved()], [True, False])
@@ -170,9 +171,61 @@ class ListTests(ProgramTestCase):
         self.assertEqual([p["nombre"] for p in self.saved()], ["Zeta"])
         self.assertTrue((self.folder / "archivo.txt").is_file())
 
-    def test_the_buttons_with_the_keyboard(self):
-        self.run_program(key("tab"), key("left"), enter())
+    def test_the_options_with_the_keyboard(self):
+        self.run_program(key("right"), key("up"), assert_on_screen("Cierra Orbit"), enter())
         self.assertEqual(self.terminal.log, ["start", "stop"])
+
+    def test_the_options_go_on_with_the_numbers_of_the_projects(self):
+        self.run_program(assert_on_screen("3  Agregar un proyecto"), *text("11"), enter())
+        self.assertEqual(self.terminal.log, ["start", "stop"])
+
+    def test_with_the_options_under_the_list_the_arrows_go_from_one_to_the_other(self):
+        self.columns, self.rows = 80, 24
+        self.run_program(
+            key("down"),
+            key("down"),
+            assert_on_screen("averigua lo demás"),
+            key("up"),
+            enter(),
+            assert_on_screen("› Zeta"),
+            esc(),
+            key("up"),
+            assert_on_screen("Cierra Orbit"),
+            enter(),
+        )
+
+    def test_the_option_to_take_out_a_project(self):
+        """It was lost when the first screen was drawn again: only the Del key was left, and nothing said it."""
+        self.run_program(
+            on_text("Quitar un proyecto"),
+            assert_on_screen("Sus archivos no se borran"),
+            esc(),
+            on_text("Zeta"),
+            assert_on_screen("Iniciar programa"),
+            esc(),
+            on_text("Quitar un proyecto"),
+            on_text("Zeta"),
+            assert_on_screen("¿Quitar «Zeta» de la lista?"),
+            on_text("Sí"),
+            assert_on_screen("1 proyecto"),
+            LEAVE,
+        )
+        self.assertEqual([p["nombre"] for p in self.saved()], ["Demo"])
+
+    def test_forty_projects_scroll_inside_their_card(self):
+        for n in range(38):
+            self.add_project(f"Otro {n:02}", self.folder)
+        self.columns, self.rows = 100, 30
+        self.run_program(
+            assert_on_screen("Salir del programa"),
+            assert_on_screen("Otro 01"),
+            key("end"),
+            assert_on_screen("Zeta"),
+            assert_on_screen("Salir del programa"),
+            *[wheel(1)] * 40,
+            assert_on_screen("Otro 01"),
+            LEAVE,
+        )
 
     def test_ctrl_k_finds_projects_and_what_orbit_does(self):
         self.run_program(
@@ -192,9 +245,9 @@ class ListTests(ProgramTestCase):
     def test_a_wide_name_keeps_the_columns(self):
         """Old: the marked row was measured by letters, so one in Japanese was wider than the others."""
         P.projects = [store.new_project("日本語プロジェクト", self.folder), store.new_project("b", self.other)]
-        frame = home.HomeScreen(P.projects).render(100, 20)
-        row, start, end = frame.zones[("project", 0)]
-        self.assertEqual(width(frame.lines[row]), end)
+        frame = home.HomeScreen(P.projects).render(100, 30)
+        widths = {width(frame.lines[row]) for (kind, _), (row, _, _) in frame.zones.items() if kind == "project"}
+        self.assertEqual(len(widths), 1)
 
     @unittest.skipIf(GIT is None, "Git is not installed")
     def test_the_state_of_each_project(self):
@@ -345,7 +398,7 @@ class SearchEverywhereTests(ProgramTestCase):
 
     def test_what_was_used_appears_first_the_next_time(self):
         self.run_program(
-            on_text("Demo"), *text("pendientes"), enter(), esc(), assert_on_screen("USADO HACE POCO"), esc(), LEAVE
+            on_text("Demo"), *text("pendientes"), enter(), esc(), assert_on_screen("Usado hace poco"), esc(), LEAVE
         )
         self.assertEqual(recents.get(str(self.folder)), ["notes:open"])
         self.assertNotIn("recientes", self.saved()[0])
@@ -377,9 +430,9 @@ class NotesTests(ProgramTestCase):
             enter(),
             *text("comprar pan"),
             enter(),
-            assert_on_screen("POR HACER"),
+            assert_on_screen("Por hacer"),
             on_text("comprar pan"),
-            assert_on_screen("HECHO"),
+            assert_on_screen("Hecho"),
             esc(),
             *text("pendientes"),
             enter(),

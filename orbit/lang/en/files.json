@@ -4,5 +4,6 @@
   "gone": "That file is no longer there.",
   "lines": "{n} {n:line|lines}",
   "others": "others",
-  "help_bar": "[↑↓] move  [Enter] open  [←] up  [Shift+↑↓] scroll  [Ctrl+Y] copy the path  [Esc] back"
+  "help_bar": "[↑↓] move  [Enter] open  [←] up  [Shift+↑↓] scroll  [Ctrl+Y] copy the path  [Esc] back",
+  "found": "Found"
 }

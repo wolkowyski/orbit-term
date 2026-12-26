@@ -35,10 +35,35 @@ def history(project_key):
     return [last_run[0]] if last_run else []
 
 
-def remember(project_key, passed, when=None):
+def failed(project_key):
+    """The names of the tests that failed the last time they were run."""
+    item = _read().get(project_key)
+    names = item.get("fallaron") if isinstance(item, dict) else None
+    return [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
+
+
+def remember(project_key, passed, when=None, failures=()):
     data = _read()
     runs = (history(project_key) + [bool(passed)])[-HISTORY:]
-    data[project_key] = {"ok": bool(passed), "cuando": when if when is not None else time.time(), "historial": runs}
+    data[project_key] = {
+        "ok": bool(passed),
+        "cuando": when if when is not None else time.time(),
+        "historial": runs,
+        "fallaron": list(failures),
+    }
+    _write(data)
+
+
+def remember_repeated(project_key, repeated, failures):
+    """After running again only some tests: the ones that pass now are not among the failed any more."""
+    data = _read()
+    if isinstance(data.get(project_key), dict):
+        still = [name for name in failed(project_key) if name not in repeated]
+        data[project_key]["fallaron"] = [*still, *failures]
+        _write(data)
+
+
+def _write(data):
     try:
         files.write_json(_path(), data)
     except OSError:

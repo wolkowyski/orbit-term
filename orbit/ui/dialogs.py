@@ -1,8 +1,8 @@
 """A question on a card in the middle of the screen: some text, an optional box to type in, and buttons."""
 
-from orbit.ui import style
+from orbit.ui import buttons, cards, style
 from orbit.ui.screen import Frame, Screen, hit
-from orbit.ui.text import cut, pad, width, wrap_words
+from orbit.ui.text import cut, split_rows_by_words, wrap_words
 from orbit.ui.textfield import TextField
 
 CARD = 80  # widest card
@@ -176,7 +176,10 @@ class Dialog(Screen):
         left, room = (usable - card) // 2, card - 6  # inside: a border and two spaces on each side
         above, below, zones, cursor = [], [], {}, None  # what scrolls, and what is always in view
         for text, kind in self.lines:
-            parts = [cut(text, room)] if "\033" in text or text.startswith("   ") else wrap_words(text, room)
+            if text.startswith("   "):  # a name of a list of files
+                parts = [cut(text, room)]
+            else:
+                parts = split_rows_by_words(text, room) if "\033" in text else wrap_words(text, room)
             above += [style.styled(kind, part) for part in parts]
         if self.field:
             drawn, column = self.field.render(
@@ -199,13 +202,11 @@ class Dialog(Screen):
         if self.hint:
             below += ["", style.gray(cut(self.hint, room))]
         body = [
-            self._border(card, "╭", "╮", self.title),
-            self._inside("", room),
-            *[self._inside(line, room) for line in above + below],
-            self._inside("", room),
-            self._border(card, "╰", "╯"),
+            cards.top(card, self.title, active=True),
+            *(cards.inside(f" {line}", card, active=True) for line in ["", *above, *below, ""]),
+            cards.bottom(card, active=True),
         ]
-        top = max(0, (rows - len(body)) // 3)
+        top = max(0, (rows - len(body)) // 2)
         first_below = top + 2 + len(above)
         margin = " " * left
         placed = {key: (first_below + row, left + 3 + a, left + 3 + b) for key, (row, a, b) in zones.items()}
@@ -216,22 +217,8 @@ class Dialog(Screen):
             [""] * top + [margin + line for line in body], placed, cursor=cursor, focus=focus, footer=len(below) + 2
         )
 
-    @staticmethod
-    def _border(card, start, end, title=""):
-        text = f" {cut(title, card - 8)} " if title else ""
-        return (
-            style.gray(f"{start}─")
-            + (style.title(text) if text else "")
-            + style.gray("─" * (card - 3 - width(text)) + end)
-        )
-
-    @staticmethod
-    def _inside(line, room):
-        edge = style.gray("│")
-        return f"{edge}  {pad(line, room)}  {edge}"
-
     def _place_buttons(self, rows, zones, room):
-        """The buttons in their rows; one row that does not fit becomes a column."""
+        """The buttons in their rows. If the ones of a row do not fit in it, they take more."""
         indexes, groups = list(range(len(self.buttons))), []
         for count in self.button_rows or (len(self.buttons),):
             groups.append(indexes[:count])
@@ -239,15 +226,8 @@ class Dialog(Screen):
         for number, group in enumerate(groups):
             if number:
                 rows.append("")
-            boxes = [(i, style.box(cut(self.buttons[i].label, room - 4), self.lit(i))) for i in group]
-            if sum(width(drawn) + 2 for _, drawn in boxes) - 2 > room:
-                for i, drawn in boxes:
-                    zones[("b", i)] = (len(rows), 0, width(drawn))
-                    rows.append(drawn)
-                continue
-            line = ""
-            for i, drawn in boxes:
-                line += "  " if line else ""
-                zones[("b", i)] = (len(rows), width(line), width(line) + width(drawn))
-                line += drawn
-            rows.append(line)
+            lit = next((place for place, i in enumerate(group) if self.lit(i)), -1)
+            boxes, places = buttons.draw([self.buttons[i].label for i in group], lit, room)
+            for i, (row, start, end) in zip(group, places, strict=True):
+                zones[("b", i)] = (len(rows) + row, start, end)
+            rows += boxes

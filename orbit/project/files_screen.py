@@ -60,13 +60,16 @@ class FilesScreen(SplitScreen):
         self.field = TextField(max_length=80)
         self.changed = {name for name, _ in changes.read()}
         self.crumbs = (P.current.name, t("code.option_files"))
-        self.right, self.help_bar = t("changes.files", n=len(names)), t("files.help_bar")
+        self.right, self.help_bar = style.gray(t("changes.files", n=len(names))), t("files.help_bar")
 
     def head_lines(self, room):
         shown, _ = self.field.render(max(8, room - 4), boxed=False)
         hint = "" if self.field.text else style.gray(cut(t("files.type"), room - 4))
-        where = [style.gray(cut(f"./{self.folder}", room))] if not self.field.text else []
-        return [style.cyan("❯ ") + (shown + style.cyan("▏") if self.field.text else hint), *where, ""]
+        self.list_title = f"./{self.folder}" if not self.field.text else t("files.found")
+        return [style.cyan("❯ ") + (shown + style.cyan("▏") if self.field.text else style.cyan("▏") + hint)]
+
+    def title_of(self, key):
+        return key
 
     def rows(self, room):
         if self.field.text.strip():
@@ -101,13 +104,13 @@ class FilesScreen(SplitScreen):
             for name in inside:
                 language = stacks.language_of(name.rpartition("/")[2]) or t("files.others")
                 kinds[language] = kinds.get(language, 0) + 1
-            return [style.bold(key), "", *code.bars(sorted(kinds.items(), key=lambda k: -k[1])[:8], min(room, 60))]
+            return code.bars(sorted(kinds.items(), key=lambda k: -k[1])[:8], min(room, 60))
         lines = code.read_lines(key)
         try:
             size = written((P.folder() / key).stat().st_size)
         except OSError:
             return [style.gray(t("files.gone"))]
-        top = [style.bold(key), style.gray(f"{size} · {t('files.lines', n=len(lines))}" if lines else size), ""]
+        top = [style.gray(f"{size} · {t('files.lines', n=len(lines))}" if lines else size), ""]
         digits = len(str(min(PREVIEW, len(lines))))
         return top + [
             style.gray(str(n).rjust(digits)) + "  " + painted(line.expandtabs(4))

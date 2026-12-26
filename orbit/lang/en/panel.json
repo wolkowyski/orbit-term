@@ -20,8 +20,13 @@
   "github_ahead": "↑{n} to upload",
   "github_behind": "↓{n} to bring",
   "github_synced": "up to date with {name}",
-  "activity_title": "activity · {n} weeks",
+  "activity_title": "Activity · {n} weeks",
   "day_initials": "MTWTFSS",
   "months_ago": "{n} months ago",
-  "years_ago": "over a year ago"
+  "years_ago": "over a year ago",
+  "state": "State",
+  "folder": "folder",
+  "branch": "branch",
+  "git": "Git",
+  "starts_with": "starts with"
 }

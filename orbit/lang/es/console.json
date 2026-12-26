@@ -1,5 +1,7 @@
 {
   "nothing_selected": "Nada seleccionado: arrastra con el ratón sobre el texto.",
   "back_to_menu": "Volver al menú",
-  "stop_process": "Terminar proceso"
+  "stop_process": "Terminar proceso",
+  "help_bar": "[Rueda] recorrer  [Arrastrar] seleccionar  [Ctrl+C] copiar  [Esc] volver",
+  "help_bar_running": "[Rueda] recorrer  [Arrastrar] seleccionar  [Ctrl+C] copiar  [T] terminar"
 }

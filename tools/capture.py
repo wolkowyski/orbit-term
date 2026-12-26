@@ -28,6 +28,8 @@ CODE = re.compile(r"\033\[([0-9;?]*)([A-Za-z])")
 INK, PAPER = "#C8CCD8", "#0F1117"
 CELL = (10, 21)  # size of a letter, before enlarging
 EDGE = 16
+# The quarters of a letter that each of these signs fills: 1 and 2 above, 4 and 8 below
+QUARTERS = dict(zip("▘▝▀▖▌▞▛▗▚▐▜▄▙▟█", range(1, 16), strict=True))
 
 
 class Screen:
@@ -84,11 +86,6 @@ class Screen:
                 del codes[:4]
                 self.ink, self.paper = (color, self.paper) if code == 38 else (self.ink, color)
 
-    def trimmed(self):
-        """Without the empty rows at the bottom."""
-        self.rows = min(self.rows, max(row for (row, _), cell in self.cells.items() if cell[0] != " ") + 2)
-        return self
-
     def copy(self):
         other = Screen(self.columns, self.rows)
         other.cells = dict(self.cells)
@@ -128,13 +125,26 @@ class Pen:
 
     def _letter(self, draw, letter, ink, bold, x, y, width, height):
         block = "▁▂▃▄▅▆▇█".find(letter) + 1
-        if block:
+        if letter in QUARTERS:
+            for part in range(4):
+                if QUARTERS[letter] >> part & 1:
+                    left, top = x + part % 2 * width / 2, y + part // 2 * height / 2
+                    draw.rectangle(
+                        [round(left), round(top), round(left + width / 2) - 1, round(top + height / 2) - 1], fill=ink
+                    )
+        elif block:
             draw.rectangle(
                 [round(x), round(y + height * (8 - block) / 8), round(x + width) - 1, round(y + height) - 1], fill=ink
             )
+        elif letter in "▏┃":
+            left, thick = (x, self.scale * 1.5) if letter == "▏" else (x + width / 2 - self.scale, self.scale * 3)
+            draw.rectangle([round(left), round(y), round(left + thick), round(y + height) - 1], fill=ink)
         elif letter in "─│╭╮╰╯├┤┬┴┼":
             middle, center, thick = x + width / 2, y + height / 2, max(1, round(self.scale))
             across, down = (round(center), round(center) + thick - 1), (round(middle), round(middle) + thick - 1)
+            if letter in "╭╮╰╯":  # a quarter of a circle, and what is left of the lines up to the edges
+                self._corner(draw, letter, ink, x, y, width, height, thick)
+                return
             for sides, box in (
                 ("─╮╯┤┬┴┼", (round(x), across[0], down[1], across[1])),
                 ("─╭╰├┬┴┼", (down[0], across[0], round(x + width) - 1, across[1])),
@@ -145,9 +155,26 @@ class Pen:
                     draw.rectangle(box, fill=ink)
         else:
             font = self.letters[bold]
-            if bytes(font.getmask(letter)) == self.missing or letter in "◍★✔✘◆":
+            if bytes(font.getmask(letter)) == self.missing or letter in "◍★✘◆":
                 font = self.symbols
             draw.text((x + width / 2, y + height * 0.5), letter, fill=ink, font=font, anchor="mm")
+
+    def _corner(self, draw, letter, ink, x, y, width, height, thick):
+        right, below = letter in "╭╰", letter in "╭╮"
+        radius = width / 2
+        middle, center = x + width / 2, y + height / 2
+        around = middle + (radius if right else -radius), center + (radius if below else -radius)
+        box = [around[0] - radius, around[1] - radius, around[0] + radius, around[1] + radius]
+        start = {"╭": 180, "╮": 270, "╯": 0, "╰": 90}[letter]
+        draw.arc(
+            [round(box[0]), round(box[1]), round(box[2]) + thick - 1, round(box[3]) + thick - 1],
+            start,
+            start + 90,
+            ink,
+            thick,
+        )
+        line = (round(around[1]), round(y + height) - 1) if below else (round(y), round(around[1]))
+        draw.rectangle([round(middle), line[0], round(middle) + thick - 1, line[1]], fill=ink)
 
 
 class Recorder(Terminal):
@@ -155,9 +182,10 @@ class Recorder(Terminal):
 
     def __init__(self, script, columns, rows, folder):
         super().__init__()
-        # A long path is cut in a narrow terminal, and what is left has the name of whoever makes the pictures.
-        outside = re.escape(str(Path(folder).parents[-2]))
-        self.folder, self.cut_path = str(folder), re.compile(outside + r"[^\033…]*…?")
+        # The paths start with the folder of whoever makes the pictures. What takes their place is as long, so the
+        # frames do not move; in a narrow terminal they are cut, and only the beginning is left.
+        self.path = re.compile(re.escape(str(folder)) + r"([^\033 ]*)")
+        self.cut_path = re.compile(re.escape(str(Path(folder).parents[-2])) + r"[^\033…]*…?")
         self.script, self.screen = list(script), Screen(columns, rows)
         self.frames, self.shots, self.keeping = [], {}, False
         self.next = 0.0
@@ -172,7 +200,8 @@ class Recorder(Terminal):
         return self.screen.columns, self.screen.rows
 
     def write(self, data):
-        self.screen.feed(self.cut_path.sub(r"~\\code\\solar-dashboard", data.replace(self.folder, "~")))
+        data = self.path.sub(lambda m: f"~{m[1]}".ljust(len(m[0])), data)
+        self.screen.feed(self.cut_path.sub(lambda m: r"~\code\solar-dashboard".ljust(len(m[0]))[: len(m[0])], data))
 
     def flush(self):
         if self.keeping:
@@ -275,8 +304,8 @@ def save_animation(recorder, pen, path, last=1.6):
 
 
 # The size of the terminal for each picture: (wide, phone)
-SIZES = {"stills": ((98, 23), (50, 28)), "release": ((88, 24), (50, 28)), "tour": ((92, 21), (50, 26))}
-SIZES |= {"tests": ((84, 15), (50, 19))}
+SIZES = {"stills": ((98, 30), (52, 32)), "release": ((88, 26), (50, 28)), "tour": ((98, 30), (52, 32))}
+SIZES |= {"tests": ((88, 22), (50, 22))}
 
 
 def pictures(folder, language, out, pen, phone):
@@ -286,32 +315,32 @@ def pictures(folder, language, out, pen, phone):
     end = "-phone.webp" if phone else ".webp"
     # The list needs a moment to read every project.
     shots = record(
-        "2.5 [home] solar ENTER 0.6 4 ENTER 0.3 2 ENTER 0.5 [changes] ESC 0.1 5 ENTER 0.6 DOWN 0.4 [history] "
-        "ESC 0.1 ESC 0.1 5 ENTER 0.3 1 ENTER 0.4 chart 0.5 [files]",
+        "2.5 [home] solar ENTER 0.6 [project] 4 ENTER 0.3 [git] 2 ENTER 0.5 [changes] ESC 0.1 6 ENTER 0.6 DOWN 0.4 "
+        "[history] ESC 0.1 ESC 0.1 5 ENTER 0.3 1 ENTER 0.4 chart 0.5 [files]",
         "stills",
     ).shots
     # The first project was left with changes; publishing asks for a clean one.
-    shots |= record("1.0 recipe ENTER 0.4 4 ENTER 0.3 20 ENTER 0.4 ENTER 0.5 [release]", "release").shots
+    shots |= record("1.0 recipe ENTER 0.4 4 ENTER 0.3 13 ENTER 0.4 ENTER 0.5 [release]", "release").shots
     for name, screen in shots.items():
-        pen.picture(screen.trimmed(), PAPER).save(out / (name + end), lossless=True, quality=80, method=6)
+        pen.picture(screen, PAPER).save(out / (name + end), lossless=True, quality=80, method=6)
     tour = record(
-        "KEEP 3.6 DOWN 0.35 DOWN 0.35 solar 0.5 ENTER 2.2 4 0.2 ENTER 1.0 2 0.2 ENTER 1.6 DOWN 1.4 ESC 0.6 5 0.2 "
-        "ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
+        "KEEP 4.6 DOWN 0.4 DOWN 0.4 DOWN 0.7 solar 0.6 ENTER 2.4 4 0.3 ENTER 1.5 2 0.3 ENTER 1.6 DOWN 1.4 ESC 0.7 "
+        "6 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
         "tour",
         splash=True,
     )
     save_animation(tour, pen, out / ("tour" + end))
-    tests = record("0.8 recipe ENTER 0.4 2 0.1 ENTER 0.2 KEEP 6.6 STOP", "tests")
+    tests = record("0.8 recipe ENTER 0.4 2 0.1 ENTER 0.2 KEEP 8.5 STOP", "tests")
     save_animation(tests, pen, out / ("tests" + end), last=2.5)
 
 
 def themes(folder, out, pen):
-    """The board of a project in six themes, in one picture."""
+    """The first screen in six themes, in one picture."""
     names = ("nocturno", "claro", "brasa", "bosque", "sakura", "ambar")
     tiles = []
     for name in names:
-        screen = play(folder, steps("1.2 solar ENTER 0.6 [p]"), "en", (92, 30), theme=name).shots["p"]
-        tiles.append(pen.picture(screen.trimmed(), paper_of(name)))
+        screen = play(folder, steps("2.0 [p]"), "en", (92, 30), theme=name).shots["p"]
+        tiles.append(pen.picture(screen, paper_of(name)))
     width, height, gap = *tiles[0].size, 24
     sheet = Image.new("RGBA", (3 * width + 2 * gap, 2 * height + gap), (0, 0, 0, 0))
     for n, tile in enumerate(tiles):

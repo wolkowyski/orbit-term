@@ -140,12 +140,15 @@ class ButtonRowTests(unittest.TestCase):
         row, start, end = places[1]
         self.assertEqual(lines[row][start:end], "[ No ]")
 
-    def test_the_ones_that_do_not_fit_go_to_the_next_row(self):
-        labels = ["Copiar la ruta de la carpeta", "Abrir la carpeta", "Salir"]
-        lines, places = buttons.draw(labels, 2, 40)
-        self.assertEqual(lines, ["  Copiar la ruta de la carpeta  ", "  Abrir la carpeta    [ Salir ]"])
-        row, start, end = places[2]
-        self.assertEqual(lines[row][start:end], "[ Salir ]")
+    def test_the_ones_that_do_not_fit_are_shared_out_and_none_is_left_alone(self):
+        """The first screen had one button under the other five."""
+        labels = ["Agregar", "Buscar en una carpeta", "Traer de GitHub", "Tu actividad", "Ajustes", "Salir"]
+        for columns in range(60, 100):
+            rows = [row for row, _, _ in buttons.layout(labels, columns)]
+            self.assertGreater(rows.count(rows[-1]), 1, columns)
+        lines, places = buttons.draw(labels, 5, 70)
+        row, start, end = places[5]
+        self.assertEqual((len(lines), lines[row][start:end]), (2, "[ Salir ]"))
 
     def test_one_longer_than_the_screen_gets_shorter(self):
         lines, _ = buttons.draw(["Copiar la ruta de la carpeta", "Salir"], -1, 20)

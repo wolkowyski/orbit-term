@@ -1,6 +1,6 @@
 {
   "clasico": "Classic",
-  "clasico_about": "the usual colors, on your terminal's own background",
+  "clasico_about": "the colors and background of your terminal",
   "nocturno": "Night",
   "nocturno_about": "dark midnight blue, easy on the eyes",
   "claro": "Light",
@@ -18,5 +18,9 @@
   "sakura": "Sakura",
   "sakura_about": "light, with pinks",
   "grafito": "Graphite",
-  "grafito_about": "almost without color, to focus"
+  "grafito_about": "almost without color, to focus",
+  "fosforo": "Phosphor",
+  "fosforo_about": "green like an old monitor",
+  "piton": "Python",
+  "piton_about": "blue and yellow, Python's colors"
 }

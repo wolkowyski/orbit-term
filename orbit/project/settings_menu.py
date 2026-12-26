@@ -1,11 +1,11 @@
 """The project's settings, grouped by topic. Text values are typed in their own row; yes/no values switch with one
 click; lists open a screen of their own. A value left empty means that Orbit finds it out by itself."""
 
-from orbit import catalog, ui
+from orbit import actions, catalog, ui
 from orbit.core import project as P
 from orbit.core import validators as V
 from orbit.i18n import t
-from orbit.project import runner, venvs
+from orbit.project import open_with, runner, venvs, version
 from orbit.stacks import START, TEST
 from orbit.ui import style
 from orbit.ui.dialogs import Button
@@ -29,6 +29,7 @@ OWN_SCREEN = {
     "tests_command": lambda: choose_command("tests_command", TEST),
     "excluded": lambda: edit_excluded(),
     "environments": venvs.environments_menu,
+    "version_and_notes": open_with.version_and_notes,
 }
 
 
@@ -42,6 +43,8 @@ def help_of(field):
 
 def shown(field):
     """The value beside its name; in gray, what Orbit found out by itself."""
+    if field == "version_and_notes":
+        return version.read(P.current.data) or style.gray(t("settings.nothing_found"))
     value = getattr(P.current, field)
     if field in SWITCHES:
         return style.green(t("common.yes")) if value else style.red(t("common.no"))
@@ -127,7 +130,10 @@ def settings_menu():
     while True:
         ui.clear()
         rows = [
-            *numbered((t(title), ", ".join(label(f) for f in fields[:3])) for title, fields in groups),
+            *(
+                item(str(n), t(title), about=actions.get(f"settings:group:{title}").about())
+                for n, (title, _) in enumerate(groups, 1)
+            ),
             back(t("main.back_to_project")),
         ]
         choice = ui.menu(rows, header=[style.head(P.current.name, t("settings.title"))], focus=focus)

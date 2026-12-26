@@ -23,7 +23,7 @@ def code_menu():
     while True:
         ui.clear()
         rows = [
-            item(str(n), t(label), danger=action_id == "code:clean")
+            item(str(n), t(label), danger=action_id == "code:clean", about=actions.get(action_id).about())
             for n, (action_id, label, _) in enumerate(catalog.CODE_OPTIONS, 1)
         ]
         choice = ui.menu(
@@ -118,7 +118,7 @@ def show_marks():
 
     found = find(mark)
     if not found:
-        ui.say(style.green("✔ " + t("code.no_marks")))
+        ui.say(style.green("✓ " + t("code.no_marks")))
         return
     show_places(found, t("code.option_todo"), t("code.found", n=len(found)))
 

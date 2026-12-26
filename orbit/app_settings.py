@@ -19,11 +19,10 @@ def theme_name(name):
 def swatch(name):
     """A small sample of a theme's colors, drawn with its own colors."""
     colors = style.read_theme(name)["colors"]
-    return (
-        " ".join(f"\033[{style.color_code(str(colors[color]))}m██{style.RESET}" for color in style.COLOR_NAMES)
-        if style.enabled()
-        else ""
-    )
+    names = ("cyan", "green", "yellow", "red", "gray")
+    # «22;» (not bold) says that these are not letters: the marked row leaves their color as it is
+    drawn = (f"\033[22;{style.color_code(str(colors[color]))}m██{style.RESET}" for color in names)
+    return " ".join(drawn) if style.enabled() else ""
 
 
 class ThemePicker(MenuScreen):
@@ -52,7 +51,7 @@ def choose_theme():
             number=str(n),
             label=theme_name(name),
             extra=swatch(name),
-            keywords=t(f"themes.{name}_about") if i18n.has(f"themes.{name}_about") else "",
+            about=t(f"themes.{name}_about") if i18n.has(f"themes.{name}_about") else "",
         )
         for n, name in enumerate(names, 1)
     ]
@@ -117,7 +116,7 @@ def restore_backup():
         ui.say(style.red(t("settings.save_failed", error=error)))
         return
     P.load()
-    ui.say(style.green("✔ " + t("main.backup_restored", projects=t("list.projects", n=len(P.projects)))))
+    ui.say(style.green("✓ " + t("main.backup_restored", projects=t("list.projects", n=len(P.projects)))))
 
 
 def open_folder(folder):
@@ -139,17 +138,20 @@ def app_settings():
 
         rows = [
             section(t("main.group_look")),
-            item("1", t("main.theme"), theme_name(style.theme())),
-            item("2", t("main.language"), i18n.language_name(i18n.language())),
-            item("3", t("main.opening_animation"), yes_no("inicio_animado")),
-            item("4", t("main.transitions"), yes_no("transiciones")),
+            item("1", t("main.theme"), theme_name(style.theme()), about=t("about.app:theme")),
+            item("2", t("main.language"), i18n.language_name(i18n.language()), about=t("about.app:language")),
+            item("3", t("main.opening_animation"), yes_no("inicio_animado"), about=t("about.app:opening")),
+            item("4", t("main.transitions"), yes_no("transiciones"), about=t("about.app:transitions")),
+            item("5", t("main.moving_logo"), yes_no("logo_animado"), about=t("about.app:logo")),
             section(t("main.group_data")),
-            item("5", t("main.restore_backup")),
-            item("6", t("main.open_data_folder"), str(store.data_folder())),
-            item("7", t("main.open_trash_folder"), str(trash.folder())),
+            item("6", t("main.restore_backup"), about=t("about.app:restore")),
+            item("7", t("main.open_data_folder"), about=str(store.data_folder())),
+            item("8", t("main.open_backups_folder"), about=str(store.backups_folder())),
+            item("9", t("main.open_trash_folder"), about=str(trash.folder())),
             back(t("main.back_to_list")),
         ]
-        choice = ui.menu(rows, header=[style.head(t("list.settings"))], focus=focus)
+        header = [style.head(t("list.settings")), style.gray(t("main.app_settings_intro")), ""]
+        choice = ui.menu(rows, header=header, focus=focus)
         if choice == "0":
             return
         focus = choice
@@ -159,8 +161,10 @@ def app_settings():
             "2": choose_language,
             "3": lambda: switch("inicio_animado"),
             "4": lambda: switch("transiciones"),
-            "5": restore_backup,
-            "6": lambda: open_folder(store.data_folder()),
-            "7": lambda: open_folder(trash.folder()),
+            "5": lambda: switch("logo_animado"),
+            "6": restore_backup,
+            "7": lambda: open_folder(store.data_folder()),
+            "8": lambda: open_folder(store.backups_folder()),
+            "9": lambda: open_folder(trash.folder()),
         }[choice]()
         ui.pause_if_unseen()

@@ -119,7 +119,7 @@ class HistoryScreen(SplitScreen):
         self.branch = branch
         self._read(limit)
         self.crumbs, self.right = (P.current.name, t("history.title")), style.green(branch)
-        self.help_bar = t("history.keys")
+        self.help_bar, self.list_title = t("history.keys"), t("history.commits")
 
     def _read(self, limit):
         commits = load(limit)
@@ -137,6 +137,9 @@ class HistoryScreen(SplitScreen):
             self._read(self.limit + BATCH)
             self.selected = self._choosable.index(marked)  # older commits can move the rows of other branches
 
+    def title_of(self, key):
+        return self.commits[key].short
+
     def options(self):
         return [("show", t("history.see_changes")), ("revert", t("history.go_back_here"))]
 
@@ -150,7 +153,7 @@ class HistoryScreen(SplitScreen):
             day_names=t("history.weekdays").split(),
             today_name=t("history.today"),
         )
-        return [*map(_cells, ribbon), style.rule(room)]
+        return [*map(_cells, ribbon)]
 
     def rows(self, room):
         if room not in self._drawn:
@@ -180,7 +183,8 @@ class HistoryScreen(SplitScreen):
         )
         if commit.unpushed:
             labels += style.cyan(" " + t("history.unpushed"))
-        subject = commit.subject if commit.on_head else style.gray(commit.subject)
+        subject = cut(commit.subject, max(16, room - width(commit.short) - 1 - width(labels)))
+        subject = subject if commit.on_head else style.gray(subject)
         return cut(f"{style.yellow(commit.short)} {subject}{labels}", room)
 
     def detail(self, key, room):

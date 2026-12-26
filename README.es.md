@@ -152,10 +152,19 @@ La primera vez, elige **Buscar en una carpeta** y Orbit agrega todos los proyect
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/es/home-phone.webp">
-  <img src="docs/img/es/home.webp" alt="La lista de proyectos con tecnología, rama, cambios sin guardar, commits por subir y actividad" width="100%">
+  <img src="docs/img/es/home.webp" alt="La primera pantalla: el logo, siete proyectos con su tecnología y sus cambios sin guardar, las opciones numeradas y el estado del proyecto marcado" width="100%">
 </picture>
 
-La primera pantalla tiene una fila por proyecto: con qué está hecho, su rama, los cambios sin guardar, los commits que no subiste, si fallaron los últimos tests y cuánto trabajaste en él en las últimas doce semanas. Los que abriste último van primero. Escribe parte de un nombre o un lenguaje para filtrar, y `Ctrl+K` encuentra cualquier proyecto, acción o ajuste.
+La primera pantalla tiene una fila por proyecto: con qué está hecho, su rama, los cambios sin guardar, los commits que no subiste y si fallaron los últimos tests. Debajo de la lista está el que tienes marcado, con su último commit y cómo arranca. En una ventana más grande aparece también un mapa de las últimas doce semanas. Los que abriste último van primero. Escribe parte de un nombre o un lenguaje para filtrar, y `Ctrl+K` encuentra cualquier proyecto, acción o ajuste.
+
+### ¿Qué puedo hacer con este?
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/es/project-phone.webp">
+  <img src="docs/img/es/project.webp" alt="El menú de un proyecto: arriba su estado y su actividad, y diez opciones con lo que hace cada una" width="100%">
+</picture>
+
+Todos los proyectos abren con el mismo menú, y cada opción dice para qué sirve y qué comando corre. Los números no cambian, así que a los pocos días `1` y `Enter` inician cualquiera. En una ventana chica el menú se acomoda en lugar de cortarse.
 
 ### ¿Qué test falló, y dónde?
 
@@ -167,6 +176,15 @@ La primera pantalla tiene una fila por proyecto: con qué está hecho, su rama, 
 Cada archivo es una fila y cada test un punto que se pone verde o rojo mientras corren. Cuando uno falla, el motivo y la línea aparecen debajo de la lista, y desde ahí lo abres en tu editor o repites solo ese.
 
 Entiende unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha y `node --test`. Con cualquier otra herramienta ves su salida a medida que llega.
+
+### ¿Cómo era ese comando de Git?
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/es/git-phone.webp">
+  <img src="docs/img/es/git.webp" alt="El menú de Git con sus 26 opciones en seis grupos: cambios, historial, versiones, ramas, GitHub y mantenimiento" width="100%">
+</picture>
+
+No hay que acordarse de ninguno. Las opciones están escritas como lo que quieres hacer, en grupos, y las que pueden hacer perder trabajo están en rojo.
 
 ### ¿Qué entra en este commit?
 
@@ -213,7 +231,7 @@ Alcanza con unas letras de la ruta. El código aparece al lado de la lista, y `E
 
 ### Y además
 
-<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Paquetes</b></td><td>Ver cuáles quedaron viejos, marcarlos y actualizarlos.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues y comprobaciones, con GitHub CLI instalado.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Liberar espacio</b></td><td>Encuentra cachés, compilaciones y <code>node_modules</code>, con su tamaño. Nunca toca un archivo que Git guarda.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Tu actividad</b></td><td>Un año de commits en todos tus proyectos, día por día.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Lista de tareas</b></td><td>Una lista corta por proyecto, guardada fuera del repositorio.</td></tr></table>
+<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Paquetes</b></td><td>Ver cuáles quedaron viejos, marcarlos y actualizarlos.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues y comprobaciones, con GitHub CLI instalado.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Liberar&nbsp;espacio</b></td><td>Encuentra cachés, compilaciones y <code>node_modules</code>, con su tamaño. Nunca toca un archivo que Git guarda.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Tu&nbsp;actividad</b></td><td>Un año de commits en todos tus proyectos, día por día.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Pendientes</b></td><td>Una lista corta por proyecto, guardada fuera del repositorio.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Herramientas</b></td><td>Comprobar que no falte nada en tu computadora, y correr las pruebas del propio Orbit.</td></tr></table>
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Teclas
 
@@ -221,7 +239,7 @@ Todo se puede hacer también con el mouse.
 
 | Tecla | Qué hace |
 |---|---|
-| Flechas y `Enter`, o un número y `Enter` | elegir |
+| Flechas y `Enter`, o un número y `Enter` | elegir; izquierda y derecha pasan de una columna a otra |
 | Cualquier palabra | filtrar la lista |
 | `Ctrl+K` | encontrar cualquier acción, ajuste o proyecto |
 | `Ctrl+F` en la lista | marcar un favorito |
@@ -244,9 +262,9 @@ orbit --add              # agregar esta carpeta
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/themes-dark.svg"><img src="docs/img/icons/themes-light.svg" alt="" width="26" align="absmiddle"></picture> Temas
 
-<img src="docs/img/themes.webp" alt="El tablero de un proyecto en seis temas: Nocturno, Claro, Brasa, Bosque, Sakura y Ámbar" width="100%">
+<img src="docs/img/themes.webp" alt="La primera pantalla en seis temas: Nocturno, Claro, Brasa, Bosque, Sakura y Ámbar" width="100%">
 
-Hay diez, y la pantalla cambia a medida que recorres la lista. Todos tienen un contraste de 4,5 o más, y se respeta `NO_COLOR`. Un tema es un archivo de colores, así que puedes escribir el tuyo.
+Hay doce, y la pantalla cambia a medida que recorres la lista. El Clásico usa los colores y el fondo de tu propia terminal, y corrige los que no se podrían leer. Todos tienen un contraste de 4,5 o más, y se respeta `NO_COLOR`. Un tema es un archivo de colores, así que puedes escribir el tuyo.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26" align="absmiddle"></picture> Cómo está hecho
 

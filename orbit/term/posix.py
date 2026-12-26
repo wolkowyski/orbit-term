@@ -8,12 +8,15 @@ import shutil
 import signal
 import sys
 
+from orbit.term.answers import QUESTIONS, Answers
 from orbit.term.base import Terminal, TerminalUnavailable
 from orbit.term.events import Key, Mouse, Paste, Resize
+from orbit.ui import signs
 
 # alternate screen, mouse buttons + drag + every movement, SGR coordinates, bracketed paste, hidden cursor
 ENTER = "\033[?1049h\033[?1000h\033[?1002h\033[?1003h\033[?1006h\033[?2004h\033[?25l"
 LEAVE = "\033[?2004l\033[?1006l\033[?1003l\033[?1002l\033[?1000l\033[0m\033[?25h\033[?1049l"
+SILENT = ("linux", "dumb", "cons25")  # terminals that would write the questions about their colors on the screen
 ESCAPE_WAIT = 0.05  # how long to wait to tell the Esc key from the start of an escape code
 
 _CSI = re.compile(r"\033\[([0-9;<?]*)([ -/]*)([@-~])")
@@ -61,6 +64,7 @@ class InputParser:
 
     def __init__(self):
         self.buffer = ""
+        self.answers = Answers()
 
     def feed(self, text):
         self.buffer += text
@@ -77,6 +81,8 @@ class InputParser:
     def flush(self):
         """Called when nothing more arrived: a lone ESC was the Esc key."""
         events = []
+        if self.buffer.startswith("\033]"):
+            return events  # half an answer about its colors: the rest is on its way
         if self.buffer.startswith("\033"):
             events.append(Key("esc"))
             self.buffer = self.buffer[1:]
@@ -94,6 +100,9 @@ class InputParser:
             return Paste(data[len(PASTE_START) : end]), end + len(PASTE_END)
         if len(data) == 1:
             return None, 0
+        taken, colors = self.answers.read(data)
+        if taken is not None:
+            return colors, taken
         if data[1] == "[":
             match = _CSI.match(data)
             if not match:
@@ -171,6 +180,8 @@ class PosixTerminal(Terminal):
             self._saved = termios.tcgetattr(self.fd)
         except termios.error as error:
             raise TerminalUnavailable(str(error)) from None
+        if os.environ.get("TERM") == "linux":
+            self.signs = signs.table(corners=False)
         self.parser = InputParser()
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.pending = []
@@ -197,6 +208,8 @@ class PosixTerminal(Terminal):
         if hasattr(signal, "SIGWINCH"):
             self._old_handler = signal.signal(signal.SIGWINCH, self._on_resize)
         self.write(ENTER)
+        if os.environ.get("TERM") not in SILENT:
+            self.write(QUESTIONS)
         self.flush()
         self.started = True
 

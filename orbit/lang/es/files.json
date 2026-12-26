@@ -4,5 +4,6 @@
   "gone": "Ese archivo ya no está.",
   "lines": "{n} {n:línea|líneas}",
   "others": "otros",
-  "help_bar": "[↑↓] moverse  [Enter] abrir  [←] subir  [Shift+↑↓] recorrer  [Ctrl+Y] copiar la ruta  [Esc] volver"
+  "help_bar": "[↑↓] moverse  [Enter] abrir  [←] subir  [Shift+↑↓] recorrer  [Ctrl+Y] copiar la ruta  [Esc] volver",
+  "found": "Encontrados"
 }

@@ -5,5 +5,6 @@
   "months": "ene feb mar abr may jun jul ago sep oct nov dic",
   "nothing": "Ese día no hiciste commits.",
   "reading": "leyendo {n} {n:proyecto|proyectos}…",
-  "streak": "{n} {n:día seguido|días seguidos}"
+  "streak": "{n} {n:día seguido|días seguidos}",
+  "year": "Tus commits del año"
 }

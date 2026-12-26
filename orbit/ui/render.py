@@ -31,7 +31,7 @@ class Painter:
         everything that many columns to the right (or to the left, if negative), for the sliding transition."""
         columns, height = self.terminal.size()
         usable = max(1, columns - 1)
-        base = style.base()
+        base, signs = style.base(), self.terminal.signs
         same_window = self.last is not None and self.last[0] == (columns, height)
         before = self.last[1] if same_window else [None] * height
         drawn, out = [], []
@@ -41,6 +41,7 @@ class Painter:
                 row = " " * shift + row
             elif shift < 0:
                 row = window(row, -shift, usable)
+            row = row.translate(signs) if signs else row
             row = on_base(f"{clip(row.rstrip(' '), usable)}{RESET}", base)
             drawn.append(row)
             if row != before[index]:

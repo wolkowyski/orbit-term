@@ -12,5 +12,8 @@
   "cut_short": "The tests stopped before the end: {done} of {total} ran.",
   "rerun_all": "Run all again",
   "title": "Tests",
-  "single": "Running one test again"
+  "single": "Running one test again",
+  "help_bar": "[←→] buttons  [↑↓] another failure  [Enter] choose  [Esc] back",
+  "going_well": "None has failed so far.",
+  "results": "Result"
 }

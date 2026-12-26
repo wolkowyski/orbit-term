@@ -96,7 +96,7 @@ def clean():
     found = [(path, size_of(path)) for path in candidates()]
     found = sorted((pair for pair in found if pair[1]), key=lambda pair: -pair[1])
     if not found:
-        ui.say(style.green("✔ " + t("clean.nothing")))
+        ui.say(style.green("✓ " + t("clean.nothing")))
         return
     things = [
         (path.relative_to(P.folder()).as_posix() + "/", f"{t('clean.' + CACHES[path.name])}   {written(size):>9}")
@@ -123,4 +123,4 @@ def clean():
             freed += size
         except OSError as error:  # something has it open
             ui.say(style.red(t("clean.failed", name=path.name, error=error)))
-    ui.say(style.green("✔ " + t("clean.done", size=written(freed))))
+    ui.say(style.green("✓ " + t("clean.done", size=written(freed))))

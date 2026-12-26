@@ -46,5 +46,7 @@
   "start": "Start command",
   "start_help": "What «Start» runs.",
   "tests_command": "Tests command",
-  "tests_command_help": "What «Tests» runs."
+  "tests_command_help": "What «Tests» runs.",
+  "version_and_notes": "Edit version and notes",
+  "version_and_notes_help": "Opens in the editor the file that says the version and the one with the notes."
 }

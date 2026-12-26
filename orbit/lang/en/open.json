@@ -6,5 +6,7 @@
   "notes_file": "The notes file",
   "opened": "I opened {name}.",
   "failed": "I could not open {name}: {error}",
-  "no_editor_hint": "The editor is chosen in Settings, and the one in the EDITOR variable works too."
+  "no_editor_hint": "The editor is chosen in Settings, and the one in the EDITOR variable works too.",
+  "no_version_nor_notes": "I found neither the file with the version nor the one with the notes.",
+  "no_version_nor_notes_hint": "You can say which ones they are in Project settings, in «Versions and files»."
 }

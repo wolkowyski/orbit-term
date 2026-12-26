@@ -8,6 +8,8 @@ class Terminal:
     reads keys one by one. stop() puts everything back exactly as it was. They are called once for the whole
     session, so the mouse never switches on and off between screens."""
 
+    signs = None  # what to draw instead of the signs its font lacks (a table of orbit.ui.signs), if it lacks some
+
     def __init__(self):
         self.started = False
 
@@ -31,6 +33,11 @@ class Terminal:
 
     def flush(self):
         pass
+
+    def colors(self):
+        """Its real colors (events.Colors) if they are known at once. A terminal that has to be asked says them later,
+        as one more event."""
+        return
 
 
 class TerminalUnavailable(Exception):

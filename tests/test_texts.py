@@ -123,7 +123,7 @@ class UsingTextsTests(unittest.TestCase):
         i18n.LANG_DIR = folder
         self.assertEqual(i18n.load("xx"), "xx")
         self.assertEqual((i18n.t("common.yes"), i18n.t("common.no")), ("Oui", "No"))
-        self.assertEqual(i18n.t("main.option_start"), "Start")
+        self.assertEqual(i18n.t("main.option_start"), "Start the program")
 
 
 if __name__ == "__main__":

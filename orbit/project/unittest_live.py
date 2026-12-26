@@ -2,7 +2,7 @@
 (the plan, each result, the end) so Orbit can draw them live. It runs with the project's own Python and imports
 nothing from Orbit, so a module of the project can never be confused with one of Orbit's.
 
-    python unittest_live.py START TOP [TEST]     (from the project's folder; TEST: only that test, by its id)
+    python unittest_live.py START TOP [TEST...]  (from the project's folder; TEST: only those tests or files, by name)
 """
 
 import json
@@ -104,14 +104,14 @@ class LiveResult(unittest.TextTestResult):
         self._result(test, "fail")
 
 
-def main(start, top, only=None):
+def main(start, top, *only):
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != here]
     sys.path.insert(0, os.getcwd())
     loader = unittest.TestLoader()
     if only:
         sys.path.insert(0, os.path.abspath(top))
-        suite = loader.loadTestsFromName(only)
+        suite = loader.loadTestsFromNames(only)
     else:
         suite = loader.discover(start, top_level_dir=top)
     tests = list(every_test(suite))
@@ -128,4 +128,4 @@ def main(start, top, only=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:4]))
+    sys.exit(main(*sys.argv[1:]))

@@ -1,6 +1,6 @@
 {
   "clasico": "Clásico",
-  "clasico_about": "los colores de siempre, con el fondo de tu terminal",
+  "clasico_about": "los colores y el fondo de tu terminal",
   "nocturno": "Nocturno",
   "nocturno_about": "oscuro azul noche, suave para la vista",
   "claro": "Claro",
@@ -18,5 +18,9 @@
   "sakura": "Sakura",
   "sakura_about": "claro, con rosas",
   "grafito": "Grafito",
-  "grafito_about": "casi sin color, para concentrarse"
+  "grafito_about": "casi sin color, para concentrarse",
+  "fosforo": "Fósforo",
+  "fosforo_about": "verde de monitor antiguo",
+  "piton": "Pitón",
+  "piton_about": "azul y amarillo, los colores de Python"
 }

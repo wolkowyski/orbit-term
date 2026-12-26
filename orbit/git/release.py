@@ -88,7 +88,7 @@ def publish():
     if error is not None:
         ui.say(style.red(t("release.failed", error=error)))
         return
-    ui.say(style.green("✔ " + t("release.done", version=name)))
+    ui.say(style.green("✓ " + t("release.done", version=name)))
     if choice == "upload":
         sync.upload(asked=True)
 

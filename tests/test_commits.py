@@ -264,7 +264,7 @@ class StashTests(GitTestCase):
             char("1"),
             enter(),
             on_text("Traerlos de vuelta"),
-            assert_on_screen("los dejé apartados"),
+            assert_on_screen("No encajan"),
             enter(),
             esc(),
         )

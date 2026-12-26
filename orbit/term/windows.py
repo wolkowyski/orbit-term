@@ -4,8 +4,10 @@ import os
 import sys
 import time
 
+from orbit.term.answers import QUESTIONS, Answers
 from orbit.term.base import Terminal, TerminalUnavailable
-from orbit.term.events import Key, Mouse, Resize
+from orbit.term.events import Colors, Key, Mouse, Resize
+from orbit.ui import signs
 
 KEY_EVENT, MOUSE_EVENT, WINDOW_BUFFER_SIZE_EVENT = 0x0001, 0x0002, 0x0004
 # Window events + mouse + extended flags (this turns Quick Edit off, otherwise the mouse never arrives). Ctrl+C
@@ -64,12 +66,26 @@ def translate_key(virtual_key, char, state):
 
 class KeyTranslator:
     """Turns the console's key records into Key events. Two characters do not arrive as one simple key press: an
-    emoji comes in two halves, and what is typed (or pasted) with Alt + numbers comes when Alt is released."""
+    emoji comes in two halves, and what is typed (or pasted) with Alt + numbers comes when Alt is released. What the
+    terminal answers about its colors comes letter by letter, with an Esc that no key gives."""
 
     def __init__(self):
         self.half = ""
+        self.answers, self.answer = Answers(), ""
+
+    def _part_of_an_answer(self, down, char):
+        """Joins the letters of an answer. Returns its colors with the last one."""
+        self.answer += char.strip("\x00") if down else ""
+        taken, colors = self.answers.read(self.answer)
+        if taken != 0 and self.answer not in ("\x1b", "\x1b["):
+            self.answer = ""
+        return colors
 
     def translate(self, down, virtual_key, char, state):
+        if virtual_key in VIRTUAL_KEYS:
+            self.answer = ""  # a key of the person: no answer has one
+        elif self.answer or (down and char == "\x1b"):
+            return self._part_of_an_answer(down, char)
         if not down and not (virtual_key == ALT_KEY and char not in ("", "\x00")):
             return None
         if "\ud800" <= char <= "\udbff":
@@ -79,6 +95,14 @@ class KeyTranslator:
             pair, self.half = self.half + char, ""
             return Key("char", pair.encode("utf-16", "surrogatepass").decode("utf-16")) if len(pair) == 2 else None
         return translate_key(virtual_key, char, state if down else 0)
+
+
+def colors_of_table(table, attributes):
+    """The colors of the classic console: its table of 16 (0x00BBGGRR, with red and blue in the other order than the
+    rest of the terminals) and which ones it uses for the letters and the background."""
+    written = [f"#{color & 0xFF:02X}{color >> 8 & 0xFF:02X}{color >> 16 & 0xFF:02X}" for color in table]
+    palette = {n: written[(n & 8) | (n & 1) << 2 | (n & 2) | (n & 4) >> 2] for n in range(16)}
+    return Colors(written[attributes & 15], written[attributes >> 4 & 15], palette)
 
 
 def wheel_direction(buttons):
@@ -138,6 +162,18 @@ class WindowsConsole(Terminal):
             raise TerminalUnavailable("this console does not understand escape codes (the old, legacy one)")
         self._set_output(self._saved_output.value)
         self.mouse, self.keys = MouseTranslator(), KeyTranslator()
+        self.signs = self._signs_it_lacks()
+
+    def _signs_it_lacks(self):
+        """The classic console draws with one font, that is seldom one with every sign. The other terminals look for
+        what is missing in more fonts, and say here that their letters have no width."""
+        font = self._FontInfo(cbSize=self._ctypes.sizeof(self._FontInfo))
+        if (
+            not self._k32.GetCurrentConsoleFontEx(self.output, False, self._ctypes.byref(font))
+            or font.dwFontSize.X == 0
+        ):
+            return None
+        return None if font.FaceName.startswith("Cascadia") else signs.table(corners=font.FaceName == "Consolas")
 
     def _define_types(self):
         ctypes = self._ctypes
@@ -178,8 +214,34 @@ class WindowsConsole(Terminal):
                 ("dwMaximumWindowSize", Coord),
             ]
 
-        self._InputRecord, self._ScreenInfo = InputRecord, ScreenInfo
+        class FullInfo(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", ctypes.c_ulong),
+                ("dwSize", Coord),
+                ("dwCursorPosition", Coord),
+                ("wAttributes", ctypes.c_ushort),
+                ("srWindow", ctypes.c_short * 4),
+                ("dwMaximumWindowSize", Coord),
+                ("wPopupAttributes", ctypes.c_ushort),
+                ("bFullscreenSupported", ctypes.c_int),
+                ("ColorTable", ctypes.c_uint32 * 16),
+            ]
+
+        class FontInfo(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", ctypes.c_ulong),
+                ("nFont", ctypes.c_ulong),
+                ("dwFontSize", Coord),
+                ("FontFamily", ctypes.c_uint),
+                ("FontWeight", ctypes.c_uint),
+                ("FaceName", ctypes.c_wchar * 32),
+            ]
+
+        self._InputRecord, self._ScreenInfo, self._FullInfo = InputRecord, ScreenInfo, FullInfo
+        self._FontInfo = FontInfo
         k32 = self._k32
+        k32.GetCurrentConsoleFontEx.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(FontInfo)]
+        k32.GetConsoleScreenBufferInfoEx.argtypes = [ctypes.c_void_p, ctypes.POINTER(FullInfo)]
         k32.GetStdHandle.argtypes, k32.GetStdHandle.restype = [ctypes.c_ulong], ctypes.c_void_p
         k32.GetConsoleMode.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
         k32.SetConsoleMode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
@@ -204,9 +266,9 @@ class WindowsConsole(Terminal):
     def start(self):
         self._k32.SetConsoleMode(self.input, INPUT_MODE)
         self._set_output(self._saved_output.value | OUTPUT_MODE)
-        self.write("\033[?1049h\033[?25l")
-        self.flush()
         self._k32.FlushConsoleInputBuffer(self.input)
+        self.write("\033[?1049h\033[?25l" + QUESTIONS)
+        self.flush()
         self.mouse = MouseTranslator()
         self.started = True
 
@@ -218,6 +280,14 @@ class WindowsConsole(Terminal):
         self.started = False
 
     # --- drawing ---
+
+    def colors(self):
+        """The ones of the classic console. Windows Terminal always says the usual ones here, and the real ones when it
+        answers."""
+        info = self._FullInfo(cbSize=self._ctypes.sizeof(self._FullInfo))
+        if not self._k32.GetConsoleScreenBufferInfoEx(self.output, self._ctypes.byref(info)):
+            return None
+        return colors_of_table(list(info.ColorTable), info.wAttributes)
 
     def _window(self):
         info = self._ScreenInfo()

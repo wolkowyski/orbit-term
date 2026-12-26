@@ -6,8 +6,10 @@ mouse, the same way for every screen."""
 
 import time
 
-from orbit.term.events import Key, Mouse, Paste, Resize
+from orbit.term.events import Colors, Key, Mouse, Paste, Resize
+from orbit.ui import style
 from orbit.ui.marquee import Marquee
+from orbit.ui.text import cut, pad, width
 from orbit.ui.viewport import Viewport
 
 
@@ -23,6 +25,7 @@ class Frame:
     ):
         self.lines, self.zones, self.cursor, self.focus = lines, zones or {}, cursor, focus
         self.header, self.footer, self.stick_to_end, self.decorate = header, footer, stick_to_end, decorate
+        self.more = None  # (line, column where it ends) to say how much is out of sight, when something is
 
 
 def hit(zones, line, column):
@@ -85,6 +88,7 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
         visible, offset = viewport.visible(frame.lines, rows, frame.focus)
         if frame.decorate:
             visible = [frame.decorate(viewport.line_at(row), text) for row, text in enumerate(visible)]
+        _say_what_is_out(frame, viewport, visible, rows)
         painter.paint(visible, _window_cursor(frame, viewport, offset, rows))
         now = clock()
         changed, wake = screen.tick(now)
@@ -99,6 +103,9 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
             screen.on_paste(event.text)
         elif isinstance(event, Resize):
             painter.invalidate()
+        elif isinstance(event, Colors):
+            style.learn(*event)
+            painter.invalidate()
         elif isinstance(event, Mouse):
             if event.kind == "wheel":
                 viewport.wheel(event.wheel)
@@ -108,11 +115,24 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
     return screen.result
 
 
+def _say_what_is_out(frame, viewport, visible, rows):
+    """«▲ 3  ▼ 12» at the end of a row of the footer, when there are lines above or below the ones in view."""
+    if frame.more is None or len(frame.lines) <= rows:
+        return
+    line, end = frame.more
+    above, below = viewport.out_of_sight()
+    text = "  ".join(f"{sign} {n}" for sign, n in (("▲", above), ("▼", below)) if n)
+    row = line - len(frame.lines) + rows
+    if text and 0 <= row < len(visible):
+        visible[row] = pad(cut(visible[row], end - width(text) - 2), end - width(text)) + style.cyan(text)
+
+
 def _slide_in(screen, terminal, painter, viewport, direction):
     columns, rows = terminal.size()
     frame = screen.render(columns, rows)
     viewport.header, viewport.footer = frame.header, frame.footer
     visible, _ = viewport.visible(frame.lines, rows, frame.focus)
+    _say_what_is_out(frame, viewport, visible, rows)
     for step in SLIDE_STEPS:
         painter.paint(visible, None, shift=step * direction)
         time.sleep(SLIDE_FRAME)

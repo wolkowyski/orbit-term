@@ -7,20 +7,10 @@ import re
 
 from orbit.i18n import t
 from orbit.ui import style
-from orbit.ui.marquee import fit
-from orbit.ui.screen import Frame, Screen, hit
-from orbit.ui.text import clip, cut, fold, pad, split_rows_by_words, strip_ansi, width
+from orbit.ui.menu_look import PROMPT, MenuLook, block_of  # noqa: F401  (other screens take them from here)
+from orbit.ui.screen import Screen, hit
+from orbit.ui.text import fold, split_rows_by_words, strip_ansi
 from orbit.ui.textfield import TextField
-
-BLOCK = 88  # width of a menu, the same in all of them, so nothing jumps from one to the next
-PROMPT = "❯ "
-
-
-def block_of(columns):
-    """(first column, width) of what a screen draws, in a window of `columns`."""
-    usable = max(12, columns - 1)
-    wide = min(usable - 2, BLOCK) if usable > 24 else usable
-    return (usable - wide) // 2, wide
 
 
 def header_lines(header, columns):
@@ -36,13 +26,13 @@ class Entry:
 
     key: what the menu returns when it is chosen (None: it cannot be chosen).
     label: the text; `full` is the complete text when `label` is a shortened one (it slides on hover).
-    extra: information shown at the right edge (may carry colors).
+    extra: information shown beside it (may carry colors).  about: what it is for, in a few words.
     number: what is shown before the label ("1", "0"...); None shows a dot.
     title: True for a section title.
     danger: drawn in red.  gray: the whole line in gray (it may still be chosen).
     keywords: more words that the search should find.  keep: always shown, even when searching."""
 
-    __slots__ = ("key", "label", "extra", "number", "title", "danger", "gray", "full", "keywords", "keep")
+    __slots__ = ("key", "label", "extra", "number", "title", "danger", "gray", "full", "keywords", "keep", "about")
 
     def __init__(
         self,
@@ -56,13 +46,19 @@ class Entry:
         full=None,
         keywords="",
         keep=False,
+        about="",
     ):
         self.key, self.label, self.extra, self.number, self.title = key, label, extra, number, title
         self.danger, self.gray, self.full, self.keywords, self.keep = danger, gray, full or label, keywords, keep
+        self.about = about
 
     @property
     def selectable(self):
         return self.key is not None and not self.title
+
+    def is_back(self):
+        """Going back: it goes under the options, apart from them."""
+        return self.keep and self.key == "0"
 
     def words(self):
         return set(re.findall(r"\w+", fold(f"{self.full} {strip_ansi(self.extra)} {self.keywords}")))
@@ -84,19 +80,23 @@ def numbered(labels):
 
 
 def section(text):
-    return Entry(label=text.upper(), title=True)
+    return Entry(label=text, title=True)
 
 
 class MenuScreen(Screen):
-    """A menu. Returns the key of the chosen entry (or the value of a shortcut)."""
+    """A menu. Returns the key of the chosen entry (or the value of a shortcut).
 
-    def __init__(self, entries, header=(), shortcuts=None, esc=None, search=True, help_bar=None, focus=None):
+    folds: what is said beside each option is only a help, so it can be left out to have them all in view."""
+
+    def __init__(
+        self, entries, header=(), shortcuts=None, esc=None, search=True, help_bar=None, focus=None, folds=False
+    ):
         super().__init__()
         self.entries = list(entries)
         self.header = list(header)
         self.shortcuts = dict(shortcuts or {})
         self.esc = esc if esc is not None else ("0" if any(e.key == "0" for e in self.entries) else None)
-        self.search = search
+        self.search, self.folds = search, folds
         self.help_bar = help_bar
         self.field = TextField(max_length=40)
         self.message = ""
@@ -104,7 +104,7 @@ class MenuScreen(Screen):
         self.hover = None
         self.session = None
         self.editing = None  # (key, TextField) while a value is typed in its own row
-        self._edit_cursor = None
+        self.zones_drawn = {}  # where each option was drawn, to go from one column to the next
         keys = [e.key for e in self.entries if e.selectable]
         self._focus_key = focus if focus in keys else keys[0] if keys else None
         self._cuts = {}
@@ -161,6 +161,16 @@ class MenuScreen(Screen):
             target = keys.index(self.focused()) + step
             self._focus_key = keys[target % len(keys) if abs(step) == 1 else max(0, min(len(keys) - 1, target))]
 
+    def _sideways(self, step):
+        """To the closest option of the next column, if there is one."""
+        zones = {k: self.zones_drawn[k] for k in self.selectable_keys() if k in self.zones_drawn}
+        if (here := zones.get(self.focused())) is None:
+            return
+        row, start, _ = here
+        there = {k: z for k, z in zones.items() if (z[1] - start) * step > 0 and k != "0"}
+        if there:
+            self._focus_key = min(there, key=lambda k: (abs(there[k][1] - start), abs(there[k][0] - row)))
+
     def choose(self, key):
         self.finish(key)
 
@@ -185,6 +195,9 @@ class MenuScreen(Screen):
             self._move(steps[key.name])
             if self.field.text.isdigit():
                 self.field.set("")
+            return
+        if key.name in ("left", "right") and not self.field.text:
+            self._sideways(1 if key.name == "right" else -1)
             return
         if key.name == "enter":
             self._enter()
@@ -284,48 +297,7 @@ class MenuScreen(Screen):
         return self.hover if self.mouse_mode else self.focused()
 
     def render(self, columns, rows):
-        left, wide = block_of(columns)
-        margin = " " * left
-        entries, lit = self.visible_entries(), self.lit()
-        digits = max((len(e.number) for e in self.entries if e.number), default=1)
-        self._cuts = {}
-        header = header_lines(self.header, wide)
-        lines, zones = [margin + line for line in header], {}
-        for entry in entries:
-            if entry.title:
-                if lines and lines[-1].strip():
-                    lines.append("")
-                lines.append(margin + style.section(entry.label, wide))
-            else:
-                lines.append(margin + self._entry_line(entry, digits, lit, left, wide, len(lines), zones))
-        first_footer = len(lines)
-        said = split_rows_by_words(self._message_line(), wide)[:2]
-        lines += [""] * (2 - len(said)) + [margin + row for row in said]
-        if self.editing:
-            lines.append(margin + style.keys(t("settings.edit_hint")))
-            cursor = self._edit_cursor
-        else:
-            drawn, column = self.field.render(max(4, wide - len(PROMPT)), boxed=False)
-            hint = "" if self.field.text else style.gray(t("menu.type_here" if self.search else "menu.type_number"))
-            start = left + len(PROMPT)
-            zones["input"] = (len(lines), start, left + wide)
-            cursor = (len(lines), start + column)
-            lines.append(margin + style.cyan(PROMPT) + drawn + cut(hint, max(4, wide - len(PROMPT))))
-        lines.append(margin + clip(style.keys(self.help_bar or t("menu.help_bar")), wide))
-        footer = len(lines) - first_footer
-        # Every screen starts in the same row; measured with every entry, so it does not jump while searching.
-        top = 1 if self._full_height(len(header), footer) < rows else 0
-        if top:
-            lines = [""] * top + lines
-            zones = {k: (r + top, a, b) for k, (r, a, b) in zones.items()}
-            self._cuts = {k: (r + top, a, b) for k, (r, a, b) in self._cuts.items()}
-            cursor = (cursor[0] + top, cursor[1]) if cursor else None
-        focus = zones[self.focused()][0] if self.focused() in zones else None
-        return Frame(lines, zones, cursor=cursor, focus=focus, footer=footer)
-
-    def _full_height(self, header, footer):
-        titles = sum(1 for entry in self.entries if entry.title)
-        return header + len(self.entries) + titles + footer
+        return MenuLook(self, columns, rows).frame()
 
     def _message_line(self):
         if self.editing:
@@ -344,53 +316,6 @@ class MenuScreen(Screen):
         """What makes this menu the same menu when it is drawn again: its numbered options (the recent actions
         and the texts beside the options change, so they do not count)."""
         return tuple((e.number, strip_ansi(e.label)) for e in self.entries if e.number)
-
-    def _slide(self, part, text, columns, row, column, shown=None):
-        """`text` in its room; if it does not fit, it is cut, and slides while the mouse rests on it."""
-        drawn, was_cut = fit(text, columns, self.marquee.step_for(part), shown)
-        if was_cut:
-            self._cuts[part] = (row, column, column + columns)
-        return drawn
-
-    def _entry_line(self, entry, digits, lit, left, wide, row, zones):
-        """« ▌ 3  Label ............ extra »: the whole line can be clicked."""
-        chosen = entry.key is not None and entry.key == lit
-        editing = self.editing is not None and self.editing[0] == entry.key
-        number = (entry.number or ("·" if entry.key is not None else "")).rjust(digits)
-        lead = f"  {number}  "
-        room = max(1, wide - len(lead) - 1)
-        side = min(width(entry.extra), max(12, room - width(entry.full) - 3)) if entry.extra else 0
-        if editing:
-            side = max(16, room - min(width(entry.full), room // 2) - 3)
-        side = min(side, room - 4) if room > 8 else 0
-        label_room = room - side - (3 if side else 0)
-        label = self._slide(
-            (entry.key, "label"),
-            entry.full,
-            label_room,
-            row,
-            left,
-            shown=entry.label if width(entry.label) > label_room or entry.label != entry.full else None,
-        )
-        extra_column = left + len(lead) + room - side
-        if entry.key is not None:
-            zones[entry.key] = (row, left, left + wide)
-        if editing:
-            drawn, cursor = self.editing[1].render(side, boxed=True, focused=True)
-            zones["edit"] = (row, extra_column + 1, extra_column + side - 1)
-            self._edit_cursor = (row, extra_column + cursor)
-            return style.cyan("▌") + lead[1:] + pad(label, label_room + 3) + drawn
-        extra = self._slide((entry.key, "extra"), entry.extra, side, row, extra_column) if side else ""
-        gap = " " * max(0, room - width(label) - width(extra))
-        if chosen and style.enabled():
-            return style.HIGHLIGHT + "▌" + lead[1:] + strip_ansi(label) + gap + strip_ansi(extra) + " " + style.RESET
-        if chosen:
-            return ">" + lead[1:] + label + gap + extra
-        if entry.gray or entry.key is None:
-            label = style.gray(strip_ansi(label))
-        elif entry.danger:
-            label = style.red(label)
-        return style.gray(lead) + label + gap + (extra if "\033" in extra else style.gray(extra))
 
     # --- plain text (no full screen) ---
 

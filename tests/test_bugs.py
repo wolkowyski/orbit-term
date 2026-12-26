@@ -137,8 +137,9 @@ class ScrollAndSelectionTests(UITestCase):
         line = "INICIO " + "texto largo " * 12 + "FINAL"
 
         def select_start(terminal):
-            row = terminal.screen.find("texto largo")[1]
-            return [press(0, row), *[Mouse(i, row, "drag") for i in range(1, 7)], release(6, row)]
+            _, row = terminal.screen.find("texto largo")
+            x = terminal.screen.find("Historial")[0]  # where the text starts, whatever is on screen of the line
+            return [press(x, row), *[Mouse(x + i, row, "drag") for i in range(1, 7)], release(x + 6, row)]
 
         ui = self.session(
             on_text("INICIO", "move"), wait(1.6), select_start, ctrl("c"), on_text("Volver al menú"), columns=60

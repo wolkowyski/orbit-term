@@ -8,14 +8,20 @@ GAP, PADDING = 2, 4  # space between boxes, two spaces inside each side
 
 
 def layout(labels, columns):
-    """(row, start, end) of each box. The ones that do not fit in a row go to the next one."""
-    boxes, row, start = [], 0, 0
-    for label in labels:
-        size = min(width(label) + PADDING, max(PADDING + 1, columns))
-        if start and start + size > columns:
-            row, start = row + 1, 0
-        boxes.append((row, start, start + size))
-        start += size + GAP
+    """(row, start, end) of each box. If they do not fit in one row they are shared out among as few as needed, each
+    with about as many, so none is left alone under the others."""
+    sizes = [min(width(label) + PADDING, max(PADDING + 1, columns)) for label in labels]
+    for rows in range(1, len(sizes) + 1):
+        most = -(-len(sizes) // rows)
+        shared = [sizes[first : first + most] for first in range(0, len(sizes), most)]
+        if all(sum(row) + GAP * (len(row) - 1) <= columns for row in shared):
+            break
+    boxes = []
+    for number, row in enumerate(shared):
+        start = 0
+        for size in row:
+            boxes.append((number, start, start + size))
+            start += size + GAP
     return boxes
 
 
@@ -33,7 +39,7 @@ def _shown(label, letters, step):
 def draw(labels, lit, columns, step=None):
     """(lines, places) of the boxes. `lit` is the index of the lit one (-1 for none) and `places` has the
     (line, start, end) of each one, to know which was pressed."""
-    places, lines = layout(labels, columns), []
+    places, lines = layout(labels, columns) if labels else [], []
     for i, (row, start, end) in enumerate(places):
         box = style.box(_shown(labels[i], end - start - PADDING, step if i == lit else None), i == lit)
         if row == len(lines):

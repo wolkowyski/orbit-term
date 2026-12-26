@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -30,6 +31,7 @@ for name in ("LANG", "PLAIN", "MENU_CONFIG", "NO_SPLASH", "NO_TRANSITIONS", "SPL
 os.environ["ORBIT_NO_SPLASH"] = "1"
 os.environ["ORBIT_NO_TRANSITIONS"] = "1"
 os.environ["ORBIT_LANG"] = "es"
+os.environ["COLORTERM"] = "truecolor"  # the same colors wherever the tests run
 (_TEMP_HOME / "gitconfig").write_text(
     "[user]\n\tname = Orbit Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n", encoding="utf-8"
 )
@@ -40,8 +42,9 @@ from orbit.core import project as P  # noqa: E402
 from orbit.term.base import Terminal  # noqa: E402
 from orbit.term.events import Key, Mouse, Paste, Resize  # noqa: E402
 from orbit.ui import clip, style  # noqa: E402
+from orbit.ui.render import Painter  # noqa: E402
 from orbit.ui.session import Session  # noqa: E402
-from orbit.ui.text import char_width, strip_ansi  # noqa: E402
+from orbit.ui.text import char_width, strip_ansi, width  # noqa: E402
 
 GIT = shutil.which("git")
 Session.patience = 60  # the scripts of the tests are for the screens that follow, not for «Conectando...»
@@ -386,6 +389,37 @@ class ProgramTestCase(TempDataMixin, UITestCase):
         except ScriptExhausted as error:
             self.fail(f"the program did not finish where expected: {error}")
         return self.terminal
+
+
+class Inspector:
+    """Keeps every frame that is painted, as it was before being cut to the window."""
+
+    def __init__(self):
+        self.frames = []
+        real = Painter.paint
+
+        def paint(painter, rows, cursor=None, shift=0):
+            if not shift:
+                self.frames.append((painter.terminal.size(), list(rows)))
+            return real(painter, rows, cursor, shift)
+
+        self.patch = mock.patch.object(Painter, "paint", paint)
+
+    def __enter__(self):
+        self.patch.start()
+        return self
+
+    def __exit__(self, *_):
+        self.patch.stop()
+
+    def too_wide(self):
+        """Rows that the window cuts."""
+        return [
+            row for (columns, _), rows in self.frames for row in rows if width(strip_ansi(row).rstrip()) > columns - 1
+        ]
+
+    def said(self):
+        return "\n".join(strip_ansi(row) for _, rows in self.frames for row in rows)
 
 
 LEAVE = on_text("Salir")  # the button of the list of projects

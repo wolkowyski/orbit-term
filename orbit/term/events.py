@@ -35,3 +35,5 @@ class Mouse(namedtuple("Mouse", "x y kind double wheel", defaults=(False, 0))):
 
 Paste = namedtuple("Paste", "text")
 Resize = namedtuple("Resize", "")
+# The real colors of the terminal, as «#RRGGBB»: its letters, its background and {number: color} of its own 16.
+Colors = namedtuple("Colors", "letters back palette")
