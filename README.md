@@ -152,10 +152,19 @@ The first time, choose **Search a folder** and Orbit adds every project it finds
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/home-phone.webp">
-  <img src="docs/img/en/home.webp" alt="The list of projects with technology, branch, unsaved changes, commits to upload and activity" width="100%">
+  <img src="docs/img/en/home.webp" alt="The first screen: the logo, seven projects with their technology and unsaved changes, the numbered options and the state of the marked project" width="100%">
 </picture>
 
-The first screen has a row per project: what it is made with, its branch, the changes without a commit, the commits you have not uploaded, whether the last tests failed and how much you worked on it in the last twelve weeks. The ones you opened last go first. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
+The first screen has a row per project: what it is made with, its branch, the changes without a commit, the commits you have not uploaded and whether the last tests failed. Under the list is the one that is marked, with its last commit and how it starts. In a larger window there is also a map of the last twelve weeks. The ones you opened last go first. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
+
+### What can I do with this one?
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/en/project-phone.webp">
+  <img src="docs/img/en/project.webp" alt="The menu of a project: its state and its activity on top, and ten options with what each one is for" width="100%">
+</picture>
+
+Every project opens with the same menu, and each option says what it is for and which command it runs. The numbers do not change, so after a few days `1` and `Enter` start any of them. In a small window the menu rearranges itself instead of being cut.
 
 ### Which test failed, and where?
 
@@ -167,6 +176,15 @@ The first screen has a row per project: what it is made with, its branch, the ch
 Each file is a row and each test a dot that turns green or red while they run. When one fails, the reason and the line appear below the list, and from there you can open it in your editor or run only that one again.
 
 It understands unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha and `node --test`. With any other tool you see its output as it comes.
+
+### Which Git command was it?
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/img/en/git-phone.webp">
+  <img src="docs/img/en/git.webp" alt="The Git menu with its 26 options in six groups: changes, history, versions, branches, GitHub and maintenance" width="100%">
+</picture>
+
+There is none to remember. The options are written as what you want to do, in groups, and the ones that can lose work are in red.
 
 ### What goes into this commit?
 
@@ -213,7 +231,7 @@ A few letters of the path are enough. The code appears beside the list, and `Ent
 
 ### And also
 
-<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Packages</b></td><td>See which ones are out of date, mark them and update them.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues and checks, with GitHub CLI installed.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Free up space</b></td><td>Finds caches, builds and <code>node_modules</code>, with their size. It never touches a file that Git keeps.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Your activity</b></td><td>A year of commits in all your projects, day by day.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>To-do list</b></td><td>A short list per project, kept outside the repository.</td></tr></table>
+<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Packages</b></td><td>See which ones are out of date, mark them and update them.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues and checks, with GitHub CLI installed.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Free&nbsp;up&nbsp;space</b></td><td>Finds caches, builds and <code>node_modules</code>, with their size. It never touches a file that Git keeps.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Your&nbsp;activity</b></td><td>A year of commits in all your projects, day by day.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>To-do&nbsp;list</b></td><td>A short list per project, kept outside the repository.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Tools</b></td><td>Check that nothing is missing in your computer, and run Orbit's own tests.</td></tr></table>
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Keys
 
@@ -221,7 +239,7 @@ Everything can be done with the mouse too.
 
 | Key | What it does |
 |---|---|
-| Arrows and `Enter`, or a number and `Enter` | choose |
+| Arrows and `Enter`, or a number and `Enter` | choose; left and right go from one column to the next |
 | Any word | filter the list |
 | `Ctrl+K` | find any action, setting or project |
 | `Ctrl+F` on the list | mark a favorite |
@@ -244,9 +262,9 @@ orbit --add              # add this folder
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/themes-dark.svg"><img src="docs/img/icons/themes-light.svg" alt="" width="26" align="absmiddle"></picture> Themes
 
-<img src="docs/img/themes.webp" alt="The board of a project in six themes: Night, Light, Ember, Forest, Sakura and Amber" width="100%">
+<img src="docs/img/themes.webp" alt="The first screen in six themes: Night, Light, Ember, Forest, Sakura and Amber" width="100%">
 
-There are ten, and the screen changes as you go through the list. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. A theme is a file of colors, so you can write your own.
+There are twelve, and the screen changes as you go through the list. The Classic one keeps the colors and the background of your own terminal, and corrects the ones that could not be read. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. A theme is a file of colors, so you can write your own.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26" align="absmiddle"></picture> How it is made
 
