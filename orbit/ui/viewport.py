@@ -39,6 +39,10 @@ class Viewport:
             return list(lines), 0
         return (header + body[self.offset : self.offset + capacity] + footer)[:rows], self.offset
 
+    def out_of_sight(self):
+        """How many lines there are above and below the ones in view."""
+        return self.offset, (self._layout[3] if self._layout else 0) - self.offset
+
     def wheel(self, direction):
         """One step of the wheel (1 up, -1 down). The offset never goes past the ends."""
         largest = self._layout[3] if self._layout else 0

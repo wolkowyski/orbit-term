@@ -1,26 +1,28 @@
-"""A list with, beside it, what the marked row is about: the history, the unsaved changes, the files of a project. In a
-narrow window the detail goes under the list."""
+"""A list with, beside it, what the marked row is about: the history, the unsaved changes, the files of a project. Each
+one is a card. In a narrow window the detail goes under the list."""
 
 from orbit.i18n import t
-from orbit.ui import buttons, style
+from orbit.ui import buttons, cards, style
 from orbit.ui.screen import Frame, Screen, hit
-from orbit.ui.text import clip, cut, pad, sanitize, strip_ansi
+from orbit.ui.text import clip, cut, sanitize
 
-SIDE_FROM = 96  # columns from which the detail goes beside the list
-LIST_ROWS = 7  # rows of the list, as few as possible, when the detail goes under it
+SIDE_FROM = 92  # width from which the detail goes beside the list
+LIST_ROWS = 8  # rows of the card of the list, as few as possible, when the detail goes under it
 
 
 class SplitScreen(Screen):
     """The screens based on it say what to draw:
 
     crumbs, right     what the top line says
+    list_title        the name of the card with the list
+    title_of(key)     the name of the card with what the marked row is about
     head_lines(room)  more fixed lines under it
     rows(room)        [(text, key)] of the list; a row with key None is only drawn
     detail(key, room) the lines about a row (they are kept, so moving back does not read them again)
     options()         [(name of the action, text of its button)]
     act(action)       runs one; `keys` = {key press: action} are the same actions from the keyboard."""
 
-    crumbs, right, help_bar = (), "", ""
+    crumbs, right, help_bar, list_title = (), "", "", ""
     keys = {}
     list_part = 0.5  # how much of the width the list takes
 
@@ -46,6 +48,9 @@ class SplitScreen(Screen):
 
     def detail(self, key, room):
         return []
+
+    def title_of(self, key):
+        return ""
 
     def options(self):
         return []
@@ -104,81 +109,83 @@ class SplitScreen(Screen):
 
     def render(self, columns, rows):
         usable = max(24, columns - 1)
-        side = usable >= SIDE_FROM
-        room = int(usable * self.list_part) if side else usable
-        header = [*style.head(*self.crumbs, right=self.right)(usable)[:2], *self.head_lines(usable)]
-        body = self.rows(room - 2)
+        left = 1 if usable > 40 else 0
+        wide = usable - 2 * left
+        beside = wide >= SIDE_FROM
+        room = int(wide * self.list_part) if beside else wide
+        header = [style.head(*self.crumbs, right=self.right).line(wide), *([""] if rows > 24 else [])]
+        header += self.head_lines(wide)
+        body = self.rows(room - cards.EDGES - 1)
         self._choosable = [key for _, key in body if key is not None]
         self.selected = max(0, min(self.selected, len(self._choosable) - 1))
-        footer, zones = self._footer(usable)
-        height = max(3, rows - len(header) - len(footer))
-        under = 0 if side else max(0, min(height - LIST_ROWS, height // 2))
-        listed = height - under
-        self._page = max(1, listed - 1)
-        lines = header + self._list(body, listed, room, zones, len(header))
-        about = self._detail_rows(usable - room - 3 if side else usable, height if side else under - 1)
-        if side:
-            self._list_edge = room
-            edge = style.gray("│")
-            lines[len(header) :] = [
-                f"{pad(line, room)} {edge} {about[i] if i < len(about) else ''}"
-                for i, line in enumerate(lines[len(header) :])
-            ]
-        elif under:
-            lines += [style.rule(usable), *(about + [""] * under)[: under - 1]]
-        zones = {key: (row + len(lines) if key[0] == "button" else row, a, b) for key, (row, a, b) in zones.items()}
-        return Frame(lines + footer, zones)
+        footer, zones = self._footer(wide)
+        height = max(5, rows - len(header) - len(footer))
+        under = 0 if beside else max(0, min(height - LIST_ROWS, height // 2))
+        under = under if under > 3 else 0
+        listed = self._list(body, height - under, room, zones, len(header))
+        self._page = max(1, height - under - 3)
+        if beside:
+            detail = self._detail_card(wide - room - cards.GAP, height)
+            self._list_edge = left + room
+            lines = [*header, *cards.beside((listed, room), (detail, wide - room - cards.GAP))]
+        else:
+            self._list_edge = 0
+            lines = [*header, *listed, *(self._detail_card(wide, under) if under else [])]
+        zones = {
+            key: (row + len(lines) if key[0] == "button" else row, a + left, b + left)
+            for key, (row, a, b) in zones.items()
+        }
+        return Frame([" " * left + line for line in lines + footer], zones)
 
     def _list(self, body, height, room, zones, first):
         """The part of the list in view, always with the marked row in it."""
+        inner = height - 2
         places = [i for i, (_, key) in enumerate(body) if key is not None]
         marked = places[self.selected] if places else 0
-        self.top = max(0, min(max(marked - height + 1, min(self.top, marked)), len(body) - height))
+        self.top = max(0, min(max(marked - inner + 1, min(self.top, marked)), len(body) - inner))
         position = {place: n for n, place in enumerate(places)}
-        lines = []
-        for i in range(self.top, self.top + height):
+        bar = cards.thumb(len(body), inner, self.top)
+        lines = [cards.top(room, self.list_title, active=True)]
+        for i in range(self.top, self.top + inner):
             text, key = body[i] if i < len(body) else ("", None)
-            text = clip(sanitize(text), room - 2)
+            text = " " + clip(sanitize(text), room - cards.EDGES - 1)
             if key is not None:
                 zones[("row", position[i])] = (first + len(lines), 0, room)
-            if key is not None and i == marked:
-                text = (
-                    style.HIGHLIGHT + pad("▌" + strip_ansi(text), room - 1) + style.RESET
-                    if style.enabled()
-                    else ">" + strip_ansi(text)
-                )
-            else:
-                text = " " + text
-            lines.append(text)
-        return lines
+            draw = cards.marked if key is not None and i == marked else cards.inside
+            on_bar = bar is not None and bar[0] <= i - self.top <= bar[1]
+            lines.append(draw(text, room, True, False, on_bar))
+        return [*lines, cards.bottom(room, active=True)]
 
-    def _detail_rows(self, room, height):
-        key = self.current()
-        if key is None or height < 1:
-            return []
+    def _detail_card(self, columns, height):
+        key, room = self.current(), columns - cards.EDGES
+        if key is None:
+            return cards.card([], columns, height=height)
         if (key, room) not in self._details:
             self._details[key, room] = [sanitize(line) for line in self.detail(key, room)]
-        lines = self._details[key, room]
-        self.detail_top = max(0, min(self.detail_top, len(lines) - height))
-        shown = [cut(line, room) for line in lines[self.detail_top : self.detail_top + height]]
-        left = len(lines) - self.detail_top - height
-        if left > 0 and shown:
-            shown[-1] = style.gray(t("menu.more_below", n=left + 1))
-        return shown
+        lines, inner = self._details[key, room], height - 2
+        self.detail_top = max(0, min(self.detail_top, len(lines) - inner))
+        shown = lines[self.detail_top : self.detail_top + inner]
+        shown += [""] * (inner - len(shown))
+        bar = cards.thumb(len(lines), inner, self.detail_top)
+        out = [cards.top(columns, self.title_of(key))]
+        for row, line in enumerate(shown):
+            on_bar = bar is not None and bar[0] <= row <= bar[1]
+            out.append(cards.inside(cut(line, room), columns, thumb=on_bar))
+        left = len(lines) - self.detail_top - inner
+        return [*out, cards.bottom(columns, style.gray(t("menu.more_below", n=left)) if left > 0 else "")]
 
-    def _footer(self, usable):
+    def _footer(self, wide):
         """(lines, zones of its buttons, counted from the first of its lines)."""
         options, zones = self.options(), {}
-        lines = ["" if not self.message else self.message]
+        lines = [cut(self.message, wide)] if self.message or not options else []
         if options:
             names = [name for _, name in options]
             lit = next((i for i, (action, _) in enumerate(options) if self.hover == ("button", action)), -1)
-            boxes, places = buttons.draw(names, lit, usable)
+            boxes, places = buttons.draw(names, lit, wide)
             for (action, _), (row, start, end) in zip(options, places, strict=True):
                 zones[("button", action)] = (len(lines) + row, start, end)
             lines += boxes
-        lines.append(clip(style.keys(self.help_bar), usable))
-        return lines, zones
+        return [*lines, *style.key_rows(self.help_bar, wide)], zones
 
 
 def paint_diff(line):
