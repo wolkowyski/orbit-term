@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 470" width="360" height="470" role="img" aria-label="Unsaved work can be put aside, committed or undone. What is undone goes to the trash and comes back from there">
+<style>@media (prefers-reduced-motion: reduce) { * { animation: none !important } }</style>
+<rect width="360" height="470" rx="14" fill="#0F1117"/>
+<defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9ECE6A"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#F7768E"/></marker><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7AA2F7"/></marker><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7DCFFF"/></marker></defs>
+<path d="M52,204 V102" fill="none" stroke="#7AA2F7" stroke-width="2.2" marker-end="url(#m2)"/>
+<path d="M124,100 V202" fill="none" stroke="#7AA2F7" stroke-width="2.2" marker-end="url(#m2)"/>
+<path d="M238,204 V102" fill="none" stroke="#7DCFFF" stroke-width="2.2" marker-end="url(#m3)"/>
+<path d="M306,100 V202" fill="none" stroke="#7DCFFF" stroke-width="2.2" marker-end="url(#m3)"/>
+<path d="M162,242 H194" fill="none" stroke="#9ECE6A" stroke-width="2.2" marker-end="url(#m0)"/>
+<path d="M54,282 C54,330 84,350 112,372" fill="none" stroke="#F7768E" stroke-width="2.2" marker-end="url(#m1)"/>
+<path d="M150,368 C138,340 112,318 108,286" fill="none" stroke="#9ECE6A" stroke-width="2.2" marker-end="url(#m0)"/>
+<path d="M306,282 C306,330 276,350 248,372" fill="none" stroke="#F7768E" stroke-width="2.2" marker-end="url(#m1)"/>
+<path d="M210,368 C222,340 246,318 250,286" fill="none" stroke="#9ECE6A" stroke-width="2.2" marker-end="url(#m0)"/>
+<text x="60" y="134" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#7AA2F7" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">put aside</text>
+<text x="118" y="176" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#7AA2F7" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">bring back</text>
+<text x="238" y="134" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#7DCFFF" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">upload</text>
+<text x="306" y="176" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#7DCFFF" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">bring</text>
+<text x="180" y="198" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#9ECE6A" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">commit</text>
+<text x="50" y="334" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#F7768E" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">undo</text>
+<text x="148" y="316" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#9ECE6A" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">recover</text>
+<text x="314" y="334" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#F7768E" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">delete</text>
+<text x="214" y="340" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#9ECE6A" text-anchor="middle" font-weight="600" stroke="#0F1117" stroke-width="6" paint-order="stroke">recover</text>
+<rect x="16" y="24" width="144" height="70" rx="11" fill="#171A24" stroke="#7AA2F7" stroke-width="2"/>
+<text x="88" y="56" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="middle" font-weight="700" >Put aside</text>
+<text x="88" y="76" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8B93A7" text-anchor="middle" font-weight="400" >for later</text>
+<rect x="200" y="24" width="144" height="70" rx="11" fill="#171A24" stroke="#7DCFFF" stroke-width="2"/>
+<text x="272" y="56" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="middle" font-weight="700" >GitHub</text>
+<text x="272" y="76" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8B93A7" text-anchor="middle" font-weight="400" >uploaded</text>
+<rect x="16" y="208" width="144" height="70" rx="11" fill="#171A24" stroke="#E0AF68" stroke-width="2"/>
+<text x="88" y="240" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="middle" font-weight="700" >Unsaved</text>
+<text x="88" y="260" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8B93A7" text-anchor="middle" font-weight="400" >in your files</text>
+<rect x="200" y="208" width="144" height="70" rx="11" fill="#171A24" stroke="#9ECE6A" stroke-width="2"/>
+<text x="272" y="240" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="middle" font-weight="700" >Commit</text>
+<text x="272" y="260" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8B93A7" text-anchor="middle" font-weight="400" >in the history</text>
+<rect x="106" y="374" width="144" height="70" rx="11" fill="#171A24" stroke="#F7768E" stroke-width="2"/>
+<text x="178" y="406" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#E6E9F2" text-anchor="middle" font-weight="700" >Orbit's trash</text>
+<text x="178" y="426" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#8B93A7" text-anchor="middle" font-weight="400" >14 days</text>
+</svg>

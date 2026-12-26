@@ -11,6 +11,7 @@ what a project can do by reading its files. This page is for whoever wants to ch
 - [What it keeps, and where](#what-it-keeps-and-where)
 - [What is undone goes to the trash](#what-is-undone-goes-to-the-trash)
 - [Where the time goes](#where-the-time-goes)
+- [The program that is downloaded](#the-program-that-is-downloaded)
 - [How to add something](#how-to-add-something)
 
 ## The parts
@@ -141,6 +142,20 @@ Almost all of it goes to starting programs: each `git` costs about 20 ms on Wind
 - Names always with `-z`, that is, separated by a zero, because a file can have quotes or line breaks in its name.
 - The state of the projects is read in the background and stays valid for 20 seconds. The list appears at once.
 - The history is read 200 commits at a time, when the mark reaches the end of the list.
+
+## The program that is downloaded
+
+`tools/standalone/build.py` packs Orbit with a Python inside, so it opens on a computer without one. That Python is only
+for Orbit, and `core/python.py` keeps the two apart:
+
+- `own()` runs Orbit's scripts: the editor that Git opens while a commit is renamed, and the server of a plain page.
+- `of_the_computer()` runs the projects: their programs, their tests and their virtual environments.
+
+On Linux the packed program looks for libraries in its own folder. `release_libraries()` undoes that for the programs
+Orbit starts, so Git and npm use the ones of the system.
+
+`tools/standalone/check.py` uses the result as a person would. The `Download` workflow runs it on Windows and Linux with
+every change, and publishes both files when a tag is pushed.
 
 ## How to add something
 

@@ -3,7 +3,8 @@
     python tools/capture.py --font JetBrainsMono.ttf --symbols seguisym.ttf        (needs Pillow; Python 3.13 or newer)
 
 --symbols is a second font for the signs the first one lacks. The animations are recorded with the clock, so they go
-at the speed Orbit goes. Everything is written to docs/img/en and docs/img/es."""
+at the speed Orbit goes, and saved without loss at twice the size they are shown. Each picture is made twice: for a
+wide screen and, in a narrow terminal, for a phone (-phone). They go to docs/img/en and docs/img/es."""
 
 import argparse
 import os
@@ -154,7 +155,9 @@ class Recorder(Terminal):
 
     def __init__(self, script, columns, rows, folder):
         super().__init__()
-        self.folder = str(folder)
+        # A long path is cut in a narrow terminal, and what is left has the name of whoever makes the pictures.
+        outside = re.escape(str(Path(folder).parents[-2]))
+        self.folder, self.cut_path = str(folder), re.compile(outside + r"[^\033…]*…?")
         self.script, self.screen = list(script), Screen(columns, rows)
         self.frames, self.shots, self.keeping = [], {}, False
         self.next = 0.0
@@ -169,7 +172,7 @@ class Recorder(Terminal):
         return self.screen.columns, self.screen.rows
 
     def write(self, data):
-        self.screen.feed(data.replace(self.folder, "~"))  # not the temporary folder of whoever makes the pictures
+        self.screen.feed(self.cut_path.sub(r"~\\code\\solar-dashboard", data.replace(self.folder, "~")))
 
     def flush(self):
         if self.keeping:
@@ -264,41 +267,42 @@ def save_animation(recorder, pen, path, last=1.6):
         append_images=images[1:],
         duration=[max(20, t) for t in times],
         loop=0,
-        quality=80,
+        lossless=True,
+        quality=60,
         method=4,
     )
-    images[-1].save(path.with_name(path.stem + "-still.webp"), quality=88, method=6)
-    print(path, len(images), "frames", sum(times) / 1000, "s", path.stat().st_size // 1024, "KB")
+    print(path, images[0].size, len(images), "frames", sum(times) / 1000, "s", path.stat().st_size // 1024, "KB")
 
 
-def pictures(folder, language, out, pens):
-    big, small = pens
+# The size of the terminal for each picture: (wide, phone)
+SIZES = {"stills": ((98, 23), (50, 28)), "release": ((88, 24), (50, 28)), "tour": ((92, 21), (50, 26))}
+SIZES |= {"tests": ((84, 15), (50, 19))}
 
-    def record(script, size, **options):
-        return play(folder, steps(script), language, size, **options)
 
+def pictures(folder, language, out, pen, phone):
+    def record(script, name, **options):
+        return play(folder, steps(script), language, SIZES[name][phone], **options)
+
+    end = "-phone.webp" if phone else ".webp"
     # The list needs a moment to read every project.
     shots = record(
-        "2.5 [home] solar ENTER 0.6 [project] 4 ENTER 0.3 [git] 2 ENTER 0.5 [changes] ESC 0.1 "
-        "5 ENTER 0.6 DOWN 0.4 [history] ESC 0.1 ESC 0.1 5 ENTER 0.3 1 ENTER 0.4 chart 0.4 [files] "
-        "ESC 0.1 ESC 0.1 ESC 0.1 6 ENTER 0.3 [packages]",
-        (118, 34),
+        "2.5 [home] solar ENTER 0.6 4 ENTER 0.3 2 ENTER 0.5 [changes] ESC 0.1 5 ENTER 0.6 DOWN 0.4 [history] "
+        "ESC 0.1 ESC 0.1 5 ENTER 0.3 1 ENTER 0.4 chart 0.5 [files]",
+        "stills",
     ).shots
-    shots |= record("1.5 TAB RIGHT RIGHT RIGHT ENTER 2.0 [activity]", (100, 30)).shots
     # The first project was left with changes; publishing asks for a clean one.
-    shots |= record("1.0 recipe ENTER 0.4 4 ENTER 0.3 20 ENTER 0.4 ENTER 0.4 [release]", (100, 26)).shots
+    shots |= record("1.0 recipe ENTER 0.4 4 ENTER 0.3 20 ENTER 0.4 ENTER 0.5 [release]", "release").shots
     for name, screen in shots.items():
-        big.picture(screen.trimmed(), PAPER).save(out / f"{name}.webp", quality=88, method=6)
+        pen.picture(screen.trimmed(), PAPER).save(out / (name + end), lossless=True, quality=80, method=6)
     tour = record(
-        "KEEP 4.2 DOWN 0.35 DOWN 0.35 solar 0.5 ENTER 2.2 4 0.2 ENTER 1.2 2 0.2 ENTER 1.4 DOWN 1.3 ESC 0.7 ESC 0.6 "
-        "CTRL+K 0.8 hist 0.7 ENTER 1.0 DOWN 0.5 DOWN 0.5 DOWN 1.4 STOP",
-        (110, 30),
+        "KEEP 3.6 DOWN 0.35 DOWN 0.35 solar 0.5 ENTER 2.2 4 0.2 ENTER 1.0 2 0.2 ENTER 1.6 DOWN 1.4 ESC 0.6 5 0.2 "
+        "ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
+        "tour",
         splash=True,
     )
-    save_animation(tour, small, out / "tour.webp")
-    done = {"en": "Run all again", "es": "Repetir todos"}[language]
-    tests = record(f"0.8 recipe ENTER 0.4 KEEP 0.8 2 0.3 ENTER «{done}» 2.2 STOP", (100, 20))
-    save_animation(tests, small, out / "tests.webp", last=2.5)
+    save_animation(tour, pen, out / ("tour" + end))
+    tests = record("0.8 recipe ENTER 0.4 2 0.1 ENTER 0.2 KEEP 6.6 STOP", "tests")
+    save_animation(tests, pen, out / ("tests" + end), last=2.5)
 
 
 def themes(folder, out, pen):
@@ -319,19 +323,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--font", required=True)
     parser.add_argument("--symbols", required=True)
-    parser.add_argument("--only", choices=("en", "es", "themes"))
+    parts = [f"{language}{size}" for language in ("en", "es") for size in ("", "-phone")] + ["themes"]
+    parser.add_argument("--only", choices=parts, help="one part; several can be made at the same time")
     options = parser.parse_args()
-    pens = Pen(options.font, options.symbols, 2), Pen(options.font, options.symbols, 1)
     images = ROOT / "docs" / "img"
-    for language in ("en", "es"):
+    for part in [options.only] if options.only else parts:
         with tempfile.TemporaryDirectory(prefix="orbit ", ignore_cleanup_errors=True) as folder:
-            folder = Path(folder)
+            folder, language = Path(folder), part[:2] if part != "themes" else "en"
             demo.build(folder, language)
             (images / language).mkdir(parents=True, exist_ok=True)
-            if options.only in (None, language):
-                pictures(folder, language, images / language, pens)
-            if language == "en" and options.only in (None, "themes"):
+            if part == "themes":
                 themes(folder, images, Pen(options.font, options.symbols, 1))
+            else:
+                pictures(folder, language, images / language, Pen(options.font, options.symbols, 2), "phone" in part)
 
 
 if __name__ == "__main__":
