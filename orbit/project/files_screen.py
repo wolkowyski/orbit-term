@@ -60,7 +60,7 @@ class FilesScreen(SplitScreen):
         self.field = TextField(placeholder=t("files.type"), max_length=80)
         self.changed = {name for name, _ in changes.read()}
         self.crumbs = (P.current.name, t("code.option_files"))
-        self.right, self.help_bar = style.gray(t("changes.files", n=len(names))), t("files.help_bar")
+        self.right, self.keys_help = style.gray(t("changes.files", n=len(names))), t("files.help_bar")
 
     def head_lines(self, room):
         self.list_title = f"./{self.folder}" if not self.field.text else t("files.found")

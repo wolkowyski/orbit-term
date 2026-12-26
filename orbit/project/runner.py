@@ -2,10 +2,8 @@
 
 import os
 import re
-import shlex
 import shutil
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -14,13 +12,12 @@ from orbit import stacks, ui
 from orbit.core import project as P
 from orbit.core import python, test_results
 from orbit.i18n import t
-from orbit.project import live_tests, venvs
+from orbit.project import live_tests, own_terminal, venvs
 from orbit.project.live_run import LiveRun
 from orbit.stacks import START, TEST, Task
-from orbit.system import edit
+from orbit.system import edit, open_page
 from orbit.ui import programs, style
 
-WINDOW_CLOSED_CODES = (0xC000013A, -1073741510)  # Ctrl+C or closing the window with the X (Windows)
 UNITTEST_HELPER = Path(__file__).resolve().parent / "unittest_live.py"
 PYTEST_PLUGIN = Path(__file__).resolve().parent / "pytest_live"
 
@@ -132,7 +129,7 @@ def run_task(task):
     if task.source == "Web":
         _open_page(command)
     if P.current.separate_terminal and task.kind == START:
-        return _in_its_own_terminal(task, command, folder, variables)
+        return own_terminal.run(shown(task), command, folder, variables, lambda process: _watch(process, task))
     try:
         process = programs.start(command, folder, variables)
     except OSError as error:
@@ -161,7 +158,6 @@ def _open_page(command):
 def _open_when_it_answers(port, address):
     """On macOS the server can take seconds to be ready: it asks the network for the name of the computer first."""
     import socket
-    import webbrowser
 
     limit = time.monotonic() + 60
     while time.monotonic() < limit:
@@ -170,7 +166,7 @@ def _open_when_it_answers(port, address):
         except OSError:
             time.sleep(0.1)
         else:
-            webbrowser.open(address)
+            open_page(address)
             return
 
 
@@ -195,106 +191,6 @@ def start_program():
         ui.say(style.gray(t("run.nothing_to_start_hint")))
         return
     run_task(task)
-
-
-# --------------------------------------------------------------------------- a terminal of its own
-
-
-def _in_its_own_terminal(task, command, folder, variables):
-    """Opens the program in another window (for programs used inside a terminal, which do not look right on Orbit's
-    screen)."""
-    try:
-        if os.name == "nt":
-            process = subprocess.Popen(
-                command,
-                cwd=folder,
-                env=variables,
-                shell=isinstance(command, str),
-                creationflags=subprocess.CREATE_NEW_CONSOLE,
-            )
-            code = _watch(SeparateProcess(process, t("run.opened_separate")), task)
-            if code in WINDOW_CLOSED_CODES:
-                ui.say(style.gray(t("run.window_closed")))
-            return code
-        written = command if isinstance(command, str) else shlex.join(command)
-        # The new terminal does not get Orbit's variables (the virtual environment, for example): they go written.
-        changed = {name: value for name, value in variables.items() if os.environ.get(name) != value}
-        written = "".join(f"export {name}={shlex.quote(value)}; " for name, value in changed.items()) + written
-        if open_terminal(folder, written, variables):
-            ui.say(style.green(t("run.opened_separate")))
-        else:
-            ui.say(style.red(t("run.no_terminal")))
-    except OSError as error:
-        ui.say(style.red(t("run.could_not_run", error=error)))
-    return None
-
-
-def open_terminal(folder, command=None, variables=None):
-    """Opens a terminal of the system in a folder, running a command if there is one. False if none was found."""
-    if os.name == "nt":
-        windows_terminal = shutil.which("wt")
-        if windows_terminal and command is None:
-            subprocess.Popen([windows_terminal, "-d", str(folder)])
-        else:
-            subprocess.Popen(
-                command or os.environ.get("COMSPEC", "cmd.exe"),
-                cwd=folder,
-                env=variables,
-                creationflags=subprocess.CREATE_NEW_CONSOLE,
-            )
-        return True
-    line = f"cd {shlex.quote(str(folder))}" + (f" && {command}" if command else "")
-    if sys.platform == "darwin":
-        script = line.replace("\\", "\\\\").replace('"', '\\"')
-        subprocess.Popen(
-            [
-                "osascript",
-                "-e",
-                f'tell application "Terminal" to do script "{script}"',
-                "-e",
-                'tell application "Terminal" to activate',
-            ]
-        )
-        return True
-    shell = os.environ.get("SHELL", "sh")
-    for terminal in (
-        ["x-terminal-emulator", "-e"],
-        ["gnome-terminal", "--"],
-        ["konsole", "-e"],
-        ["xfce4-terminal", "-x"],
-        ["kitty"],
-        ["alacritty", "-e"],
-        ["xterm", "-e"],
-    ):
-        if shutil.which(terminal[0]):
-            subprocess.Popen(
-                [*terminal, shell, "-c", line if command else f"{line}; exec {shell}"],
-                env=variables,
-                start_new_session=True,
-            )
-            return True
-    return False
-
-
-class SeparateProcess:
-    """A program running in its own window, with the shape the output screen expects. Its «output» is one note of
-    Orbit: reading waits until the program ends."""
-
-    def __init__(self, process, note):
-        self._process, self._note = process, (note + "\n").encode("utf-8")
-        self.stdout = self
-
-    def __getattr__(self, name):
-        return getattr(self._process, name)
-
-    def close(self):
-        pass
-
-    def read1(self, _size):
-        note, self._note = self._note, b""
-        if not note:
-            self._process.wait()
-        return note
 
 
 # --------------------------------------------------------------------------- tests

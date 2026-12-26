@@ -9,5 +9,6 @@
   "brought_back": "Your changes are back.",
   "does_not_fit": "They do not fit with how the project is now, so I left them aside. Try on the branch where you made them.",
   "delete": "Delete them",
-  "delete_sure": "«{name}» is deleted forever."
+  "delete_sure": "«{name}» is deleted forever.",
+  "empty": "There is nothing put aside yet."
 }

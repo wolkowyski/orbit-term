@@ -160,6 +160,9 @@ class ChangesTests(GitTestCase):
     def test_nothing_marked_does_nothing(self):
         self.repo.write("a.txt", "change\n")
         self.act(changes_screen.show, char("a"), char("c"), assert_on_screen("Nothing is marked"), esc())
+        self.act(
+            changes_screen.show, on_text("Unmark all"), on_text("Mark all"), assert_on_screen("(1)"), on_text("Back")
+        )
         self.assertEqual(self.log(), ["first"])
 
     def test_undo_only_the_marked_files(self):
@@ -234,8 +237,8 @@ class StashTests(GitTestCase):
         self.repo.write("new.txt", "n")
         self.act(
             stash.stash_menu,
+            on_text("Put the current", "move"),
             assert_on_screen("2 files"),
-            char("+"),
             enter(),
             ctrl("a"),
             *text("the idea"),

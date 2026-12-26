@@ -174,6 +174,7 @@ def packages_menu():
         choice = ui.menu(
             [*rows, back()],
             focus=focus,
+            numbers=True,
             header=[style.head(P.current.name, t("main.option_deps"))],
         )
         if choice == "0":

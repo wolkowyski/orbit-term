@@ -1,10 +1,10 @@
-"""A menu to mark several things: Space (or a click) marks one, Ctrl+A all of them, and Enter goes on."""
+"""A menu to mark several things: Space (or a click) marks one, a button all of them, and Enter goes on."""
 
 from orbit.i18n import t
 from orbit.ui import style
 from orbit.ui.menu_screen import Entry, MenuScreen, back
 
-GO = "@go"
+GO, ALL = "@go", "@all"
 
 
 class Checklist(MenuScreen):
@@ -15,23 +15,27 @@ class Checklist(MenuScreen):
     def __init__(self, things, go, marked=None, header=(), **options):
         self.things, self.go = list(things), go
         self.marked = set(range(len(self.things)) if marked is None else marked)
-        super().__init__(self._rows(), header=header, help_bar=t("menu.help_bar_checklist"), focus="#0", **options)
+        super().__init__(self._rows(), header=header, keys_help=t("menu.help_bar_checklist"), focus="#0", **options)
+
+    def _all_marked(self):
+        return len(self.marked) == len(self.things)
 
     def _rows(self):
         rows = []
         for position, (label, extra) in enumerate(self.things):
             on = position in self.marked
             rows.append(Entry(key=f"#{position}", sign="■" if on else "□", label=label, extra=extra, gray=not on))
-        return [*rows, Entry(key=GO, label=self.go(len(self.marked)), foot=True), back(t("common.cancel"))]
+        every = Entry(key=ALL, label=t("menu.unmark_all" if self._all_marked() else "menu.mark_all"), foot=True)
+        go = Entry(key=GO, label=self.go(len(self.marked)), gray=not self.marked, foot=True)
+        return [*rows, go, every, back(t("common.cancel"))]
 
     def on_key(self, key):
-        if key.is_char() and key.char == " " and (self.focused() or "").startswith("#"):
+        on_a_thing = (self.focused() or "").startswith("#")
+        if key.is_char() and key.char == " " and on_a_thing:
             self.choose(self.focused())
         elif key.is_ctrl("a") and not self.field.text:
-            everything = set(range(len(self.things)))
-            self.marked = set() if self.marked == everything else everything
-            self.entries = self._rows()
-        elif key.name == "enter" and self.focused() != "0" and not self.field.text:
+            self.choose(ALL)
+        elif key.name == "enter" and on_a_thing and not self.field.text:
             self.choose(GO)
         else:
             super().on_key(key)
@@ -39,6 +43,9 @@ class Checklist(MenuScreen):
     def choose(self, key):
         if key == "0":
             self.finish(None)
+        elif key == ALL:
+            self.marked = set() if self._all_marked() else set(range(len(self.things)))
+            self.entries = self._rows()
         elif key != GO:
             self.marked ^= {int(key[1:])}
             self.entries = self._rows()

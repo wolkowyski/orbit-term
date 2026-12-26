@@ -68,6 +68,18 @@ def card(lines, columns, title="", right="", foot="", height=0, active=False, da
     ]
 
 
+def shared(needs, room):
+    """The width of each card of a row, from what each one needs: the same for all if it can be. None if they do not
+    fit."""
+    count, spare = len(needs), room - sum(needs)
+    if spare < 0:
+        return None
+    even = room // count
+    found = [even] * count if max(needs) <= even else [need + spare // count for need in needs]
+    found[-1] += room - sum(found)
+    return found
+
+
 def beside(*blocks, gap=GAP):
     """Blocks of rows side by side: [(rows, width)]. The short ones end with blank rows."""
     tall = max(len(rows) for rows, _ in blocks)

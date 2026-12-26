@@ -1,7 +1,7 @@
 """The project's settings, grouped by topic. Text values are typed in their own row; yes/no values switch with one
 click; lists open a screen of their own. A value left empty means that Orbit finds it out by itself."""
 
-from orbit import actions, catalog, ui
+from orbit import catalog, ui
 from orbit.core import project as P
 from orbit.core import validators as V
 from orbit.i18n import t
@@ -10,7 +10,7 @@ from orbit.project.commands import pick_command
 from orbit.stacks import START, TEST
 from orbit.ui import style
 from orbit.ui.dialogs import Button
-from orbit.ui.menu_screen import MenuScreen, back, item, numbered
+from orbit.ui.menu_screen import MenuScreen, back, item, numbered, section
 
 TEXT = {
     "name": V.current_project_name,
@@ -75,85 +75,66 @@ def checked(field, typed):
     return "" if field in OPTIONAL and typed == "-" else TEXT[field](typed)
 
 
+def _rows(groups):
+    return [
+        row
+        for title, fields in groups
+        for row in (
+            section(t(title)),
+            *(item(field, label(field), shown(field), about=help_of(field)) for field in fields),
+        )
+    ] + [back()]
+
+
 class SettingsScreen(MenuScreen):
-    """The settings of a topic: choosing a text value opens it for typing in its own row (Enter saves, Esc cancels);
-    yes/no values switch; the others return their field to open their own screen."""
+    """The settings, with a tab for each topic: choosing a text value opens it for typing in its own row (Enter saves,
+    Esc cancels); yes/no values switch; the others return their field to open their own screen."""
 
-    def __init__(self, fields, header=(), focus=None):
-        self.fields = fields
-        super().__init__(self._rows(), header=header, search=False, focus=focus)
-
-    def _rows(self):
-        rows = [item(str(n), label(f), shown(f), about=help_of(f)) for n, f in enumerate(self.fields, 1)]
-        return [*rows, back()]
+    def __init__(self, entries, groups=(), **options):
+        self.groups = groups
+        super().__init__(entries, tabs=True, keys_help=t("menu.help_bar_tabs"), **options)
 
     def choose(self, key):
-        if key == "0":
-            self.finish("0")
-            return
-        field = self.fields[int(key) - 1]
-        if field in OWN_SCREEN:
+        if key == "0" or key in OWN_SCREEN:
             self.finish(key)
-        elif field in SWITCHES:
-            self.message = save(field, not getattr(P.current, field))
-            self.entries = self._rows()
+        elif key in SWITCHES:
+            self.message = save(key, not getattr(P.current, key))
+            self.entries = _rows(self.groups)
         else:
-            self.start_edit(key, getattr(P.current, field))
+            self.start_edit(key, getattr(P.current, key))
 
     def submit_edit(self, key, typed):
         typed = typed.strip()
         if not typed:
             return True, ""
-        field = self.fields[int(key) - 1]
         try:
-            value = checked(field, typed)
+            value = checked(key, typed)
         except ValueError as error:
             return False, str(error)
-        message = save(field, value)
-        self.entries = self._rows()
+        message = save(key, value)
+        self.entries = _rows(self.groups)
         return True, message
 
 
-def settings_menu():
-    """The settings by topic. Each one opens its own screen."""
-    groups = [
-        (title, fields)
-        for title, fields in catalog.SETTINGS_GROUPS
-        if title != "settings.group_python" or catalog.uses_python()
-    ]
-    focus = None
+def settings_menu(topic=None):
+    """All of them, or opening on the tab of a `topic`."""
+    focus = dict(catalog.SETTINGS_GROUPS)[topic][0] if topic else None
     while True:
         ui.clear()
-        rows = [
-            *(
-                item(str(n), t(title), about=actions.get(f"settings:group:{title}").about())
-                for n, (title, _) in enumerate(groups, 1)
-            ),
-            back(),
+        groups = [
+            (title, fields)
+            for title, fields in catalog.SETTINGS_GROUPS
+            if title != "settings.group_python" or catalog.uses_python() or title == topic
         ]
-        choice = ui.menu(rows, header=[style.head(P.current.name, t("settings.title"))], focus=focus)
+        header, options = [style.head(P.current.name, t("settings.title"))], {}
+        if ui.current().full_screen:  # in plain text each value is asked for
+            options = {"screen_class": SettingsScreen, "groups": groups}
+        choice = ui.menu(_rows(groups), header=header, focus=focus, **options)
         if choice == "0":
             return
         focus = choice
-        settings_group(groups[int(choice) - 1][0])
-
-
-def settings_group(title):
-    fields = dict(catalog.SETTINGS_GROUPS)[title]
-    header, focus = [style.head(P.current.name, t("settings.title"), t(title))], None
-    while True:
         ui.clear()
-        if ui.current().full_screen:
-            choice = ui.run(SettingsScreen(fields, header, focus))
-        else:
-            choice = ui.menu([*numbered((label(f), shown(f)) for f in fields), back()], header=header)
-        if choice == "0":
-            return
-        focus, field = choice, fields[int(choice) - 1]
-        if field in OWN_SCREEN:
-            OWN_SCREEN[field]()
-        else:
-            edit_one(field)
+        edit_one(choice)
         ui.pause_if_unseen()
 
 
@@ -196,7 +177,7 @@ def edit_excluded():
     while True:
         ui.clear()
         saved = list(P.current.excluded)
-        rows = [*numbered(saved), item("+", t("settings.add_name")), back()]
+        rows = [*numbered(saved), item("+", t("settings.add_name"), foot=True), back()]
         header = [style.head(P.current.name, label("excluded")), style.gray(t("settings.excluded_help")), ""]
         choice = ui.menu(rows, header=header)
         if choice == "0":

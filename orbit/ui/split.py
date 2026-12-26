@@ -7,6 +7,7 @@ from orbit.ui.screen import Frame, Screen, hit
 from orbit.ui.text import clip, cut, sanitize
 
 SIDE_FROM = 92  # width from which the detail goes beside the list
+BACK = "back"
 LIST_ROWS = 8  # rows of the card of the list, as few as possible, when the detail goes under it
 
 
@@ -19,10 +20,10 @@ class SplitScreen(Screen):
     head_lines(room)  more fixed lines under it
     rows(room)        [(text, key)] of the list; a row with key None is only drawn
     detail(key, room) the lines about a row (they are kept, so moving back does not read them again)
-    options()         [(name of the action, text of its button)]
+    options()         [(name of the action, text of its button)], besides the one to go back
     act(action)       runs one; `keys` = {key press: action} are the same actions from the keyboard."""
 
-    crumbs, right, help_bar, list_title = (), "", "", ""
+    crumbs, right, list_title = (), "", ""
     keys = {}
     caret = None  # the column of the cursor, in a screen with a box to type in its last fixed line
     list_part = 0.5  # how much of the width the list takes
@@ -33,7 +34,6 @@ class SplitScreen(Screen):
         self.top = self.detail_top = 0
         self.hover = None
         self.message = ""
-        self.session = None
         self._details = {}
         self._choosable = []  # keys of the rows, as they were last drawn
         self._list_edge = 0
@@ -77,16 +77,12 @@ class SplitScreen(Screen):
         steps = {"up": -1, "down": 1, "pageup": -self._page, "pagedown": self._page, "home": -(10**6), "end": 10**6}
         if key.is_ctrl("c"):
             raise KeyboardInterrupt
-        if spec == "f1":
-            self.session.help()
-        elif spec in steps:
+        if spec in steps:
             self.select(self.selected + steps[spec])
         elif spec in ("shift+up", "shift+down"):
             self.detail_top += -3 if spec == "shift+up" else 3
         elif spec in self.keys or spec.lower() in self.keys:
             self.act(self.keys.get(spec, self.keys.get(spec.lower())))
-        elif (number := buttons.pressed(key, self.options())) is not None:
-            self.act(self.options()[number][0])
         elif spec == "esc":
             self.finish(None)
 
@@ -101,7 +97,9 @@ class SplitScreen(Screen):
         if mouse.kind != "press" or self.hover is None:
             return
         kind, value = self.hover
-        if kind == "row":
+        if value == BACK:
+            self.finish(None)
+        elif kind == "row":
             self.select(value)
             if mouse.double:
                 self.act(self.keys.get("enter"))
@@ -180,16 +178,13 @@ class SplitScreen(Screen):
 
     def _footer(self, wide):
         """(lines, zones of its buttons, counted from the first of its lines)."""
-        options, zones = self.options(), {}
-        lines = [cut(self.message, wide)] if self.message or not options else []
-        if options:
-            names = [name for _, name in options]
-            lit = next((i for i, (action, _) in enumerate(options) if self.hover == ("button", action)), -1)
-            boxes, places = buttons.draw(buttons.numbered(names), lit, wide)
-            for (action, _), (row, start, end) in zip(options, places, strict=True):
-                zones[("button", action)] = (len(lines) + row, start, end)
-            lines += boxes
-        return [*lines, *style.key_rows(self.help_bar, wide)], zones
+        options, zones = [*self.options(), (BACK, t("common.back"))], {}
+        lines = [cut(self.message, wide)] if self.message else []
+        lit = next((i for i, (action, _) in enumerate(options) if self.hover == ("button", action)), -1)
+        boxes, places = buttons.draw([name for _, name in options], lit, wide)
+        for (action, _), (row, start, end) in zip(options, places, strict=True):
+            zones[("button", action)] = (len(lines) + row, start, end)
+        return [*lines, *boxes, style.help_line()], zones
 
 
 def paint_diff(line):

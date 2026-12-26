@@ -4,7 +4,6 @@
   "section_changes": "Changes",
   "section_history": "History",
   "section_branches": "Branches",
-  "section_maintenance": "Maintenance",
   "section_github": "GitHub",
   "option_commit": "Save everything (commit)",
   "option_tag": "Tag a version",
@@ -131,7 +130,7 @@
   "forever_done": "Done. The commits were deleted forever.",
   "forever_failed": "It could not be deleted completely. Look again in «Recover deleted commits».",
   "recover_none": "I didn't find deleted commits in the recent history.",
-  "recover_header": "Commits that are no longer on the current branch (1 is the newest)",
+  "recover_header": "Commits that are not in the current branch any more, the newest first",
   "recover_branch": "Recover it: make a branch with that commit",
   "recover_delete": "Delete it forever (can't be undone)",
   "recover_branch_question": "Name for the new branch (empty to cancel): ",
@@ -250,5 +249,5 @@
   "new_files_not_above": "New files, that are not above:",
   "pick_commit_to_see": "Which commit?",
   "nothing_to_compare": "There are no commits to compare with yet.",
-  "section_more_history": "More history"
+  "section_repository": "Repository"
 }

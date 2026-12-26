@@ -4,7 +4,6 @@
   "section_changes": "Cambios",
   "section_history": "Historial",
   "section_branches": "Ramas",
-  "section_maintenance": "Mantenimiento",
   "section_github": "GitHub",
   "option_commit": "Guardar todo (commit)",
   "option_tag": "Etiquetar una versión",
@@ -131,7 +130,7 @@
   "forever_done": "Listo. Los commits se borraron para siempre.",
   "forever_failed": "No se pudo borrar del todo. Míralo otra vez en «Recuperar commits borrados».",
   "recover_none": "No encontré commits borrados en el historial reciente.",
-  "recover_header": "Commits que ya no están en la rama actual (el 1 es el más reciente)",
+  "recover_header": "Commits que ya no están en la rama actual, el más reciente primero",
   "recover_branch": "Recuperarlo: crear una rama con ese commit",
   "recover_delete": "Borrarlo para siempre (no se puede deshacer)",
   "recover_branch_question": "Nombre para la rama nueva (vacío para cancelar): ",
@@ -250,5 +249,5 @@
   "new_files_not_above": "Archivos nuevos, que no salen arriba:",
   "pick_commit_to_see": "¿De qué commit?",
   "nothing_to_compare": "Todavía no hay commits con los que comparar.",
-  "section_more_history": "Más del historial"
+  "section_repository": "Repositorio"
 }

@@ -4,12 +4,12 @@ in the middle, with its logo."""
 import re
 import unittest
 
-from support import FakeTerminal, Inspector, ProgramTestCase, TempRepo, UITestCase, ctrl, enter, esc, key, text
+from support import FakeTerminal, Inspector, ProgramTestCase, TempRepo, UITestCase, char, ctrl, enter, esc, key, text
 
 from orbit import actions, app, home, i18n
 from orbit.core import project as P
 from orbit.core import store
-from orbit.ui import buttons
+from orbit.ui import buttons, style
 from orbit.ui.text import strip_ansi, width
 
 COLUMNS, ROWS = (60, 80, 100, 120, 200), (20, 30, 50)
@@ -25,20 +25,22 @@ class WindowsTests(ProgramTestCase):
         key("home"),
         enter(),
         *[key("down")] * 9,
-        *text("4"),
+        key("home"),
+        char(" "),
+        *[key("right"), key("down")] * 3,
+        char(" "),
+        *text("8"),
         enter(),
-        *[key("down")] * 12,
-        key("right"),
+        *[key("right"), key("down")] * 6,
+        *text("branch"),
         esc(),
-        *text("5"),
-        enter(),
         esc(),
         *text("9"),
         enter(),
-        *text("1"),
-        enter(),
-        *[key("down")] * 4,
         esc(),
+        *text("12"),
+        enter(),
+        *[key("right"), key("down")] * 4,
         esc(),
         ctrl("k"),
         *text("branch"),
@@ -50,21 +52,20 @@ class WindowsTests(ProgramTestCase):
     ]
 
     def walk(self, projects):
-        """The menus of the program, and then the settings and the tools, by the number they have in the list."""
-        numbers = {name: str(projects + n) for n, name in enumerate(home.OPTIONS, 1)}
+        """The menus of the program, and then the settings and the tools, by their name."""
+        names = {name: [*text(i18n.t(f"list.{name}")), enter()] for name in home.OPTIONS}
         inside = [
-            *text(numbers["settings"]),
-            enter(),
+            *names["settings"],
             *[key("down")] * 8,
-            *text("1"),
+            *text(i18n.t("main.theme")),
             enter(),
             key("down"),
             esc(),
             esc(),
         ]
-        inside += [*text(numbers["tools"]), enter(), *[key("down")] * 4, esc()]
-        inside += [*text(numbers["take_out"]), enter(), key("down"), esc()]
-        return [*(self.WALK if projects else []), *inside, *text(numbers["exit"]), enter()]
+        inside += [*names["tools"], *[key("down")] * 4, esc()]
+        inside += [*names["take_out"], key("down"), esc()]
+        return [*(self.WALK if projects else []), *inside, *names["exit"]]
 
     def run_in(self, columns, rows, projects):
         with Inspector() as inspector:
@@ -93,14 +94,10 @@ class WindowsTests(ProgramTestCase):
             for name in names:
                 cut = [part for size in range(5, len(name)) if (part := name[:size].rstrip() + "…") in said]
                 self.assertEqual(cut[:1], [], (*where, name))
-            help_bar = [i18n.t(f"{group}.help_bar") for group in ("list", "main", "menu")]
-            for groups in (re.split(r"\s{2,}", bar.replace("[", "").replace("]", "")) for bar in help_bar):
-                first, last = groups[0], groups[-1]
-                bars = [
-                    row for _, frame in seen.frames for r in frame if (row := strip_ansi(r)).strip().startswith(first)
-                ]
-                ends = {re.sub(r"\s+[▲▼] \d.*", "", row).split("  ")[-1].strip() for row in bars}
-                self.assertTrue(all(any(end == group for group in groups) for end in ends), (*where, ends, last))
+            helps = strip_ansi(style.help_line())
+            without = [frame for _, frame in seen.frames if helps not in strip_ansi("".join(frame[-3:]))]
+            help_screen = [frame for frame in without if i18n.t("help.title") in strip_ansi("".join(frame))]
+            self.assertEqual(len(without), len(help_screen), where)  # the only one that does not say it is the help
 
     def test_every_size_with_a_repository(self):
         repo = TempRepo(commits=[("package.json", '{"scripts": {"dev": "vite", "test": "vitest"}}', "first")])
@@ -121,7 +118,7 @@ class WindowsTests(ProgramTestCase):
         self.check("en", 40, [(columns, rows) for columns in COLUMNS for rows in ROWS])
 
     def test_the_options_of_the_first_screen_are_whole(self):
-        """Also with the mark on each one, in windows between the usual sizes, and with numbers of two digits."""
+        """Also with the mark on each one and in windows between the usual sizes."""
         for language in ("es", "en"):
             i18n.load(language)
             names = [i18n.t(f"list.{name}") for name in home.OPTIONS]
@@ -132,7 +129,7 @@ class WindowsTests(ProgramTestCase):
                     for option in range(len(names)):
                         screen.option = option
                         said = "\n".join(strip_ansi(line) for line in screen.render(columns, 30).lines)
-                        missing = [name for name in names if not re.search(rf"\d  {re.escape(name)}(\s|│)", said)]
+                        missing = [name for name in names if not re.search(rf"[ ▌] {re.escape(name)}(\s|│)", said)]
                         self.assertEqual(missing, [], (language, projects, columns, option))
 
     def test_the_first_screen_is_centered_and_fills_the_window(self):

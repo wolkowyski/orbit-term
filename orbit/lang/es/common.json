@@ -30,10 +30,10 @@
   "nothing_to_paste": "No hay texto para pegar.",
   "paste_too_long": "Ese texto es demasiado largo.",
   "unexpected_error": "Algo salió mal: {error}",
-  "still_open": "El programa sigue abierto; revisa el mensaje y vuelve a intentarlo.",
   "open_explorer_failed": "No se pudo abrir el explorador de archivos.",
   "breadcrumb_separator": " › ",
   "language_name": "Español",
   "yes_key": "s",
-  "no_key": "n"
+  "no_key": "n",
+  "error_details": "{app} sigue abierto. Los detalles quedaron en {path}"
 }

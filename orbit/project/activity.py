@@ -10,12 +10,12 @@ from orbit import ui
 from orbit.core import project as P
 from orbit.git.runner import run
 from orbit.i18n import t
-from orbit.ui import cards, panel, style
+from orbit.ui import buttons, cards, panel, style
 from orbit.ui.menu_look import block_of
 from orbit.ui.screen import Frame, Screen, hit
 from orbit.ui.text import cut, pad, width
 
-READERS = 4
+READERS, BACK = 4, "back"
 
 
 def mine(folder, since):
@@ -58,7 +58,8 @@ class ActivityScreen(Screen):
         super().__init__()
         self.today = self.day = today or datetime.date.today()
         self.commits = {}  # {date: [(time, project, subject, short hash)]}
-        self.session = None
+        self.keys_help = t("activity.help_bar")
+        self.on_back = False  # the mouse is on the button
         self.waiting, self.ready = queue.SimpleQueue(), queue.SimpleQueue()
         self.left = len(projects)
         self.since = self.today - datetime.timedelta(days=self.today.weekday() + 7 * 52)
@@ -107,7 +108,10 @@ class ActivityScreen(Screen):
 
     def on_mouse(self, mouse, line, frame):
         target = hit(frame.zones, line, mouse.x)
-        if mouse.kind == "press" and target:
+        self.on_back = target == BACK
+        if mouse.kind == "press" and self.on_back:
+            self.finish()
+        elif mouse.kind == "press" and target:
             self._mark(target)
 
     def render(self, columns, rows):
@@ -120,7 +124,7 @@ class ActivityScreen(Screen):
         head = [style.head(t("list.activity"), right=right).line(wide), *([""] if rows > 22 else [])]
         year = cards.card(self._map(first, weeks, room), wide, t("activity.year"), foot=self._facts(room))
         today = sorted(self.commits.get(self.day, ()))
-        height = max(3, min(rows - len(head) - len(year) - 1, max(len(today) + 2, 10)))
+        height = max(3, min(rows - len(head) - len(year) - 2, max(len(today) + 2, 10)))
         shown = height - 2
         names = min(26, max((width(project) for _, project, _, _ in today), default=0))
         list_of_day = [
@@ -136,16 +140,17 @@ class ActivityScreen(Screen):
             height=height,
             active=True,
         )
-        lines = [*head, *year, *day, *style.key_rows(t("activity.help_bar"), wide)]
+        [back], [(_, start, end)] = buttons.draw([t("common.back")], 0 if self.on_back else -1, wide)
+        lines = [*head, *year, *day, back, style.help_line()]
         top = max(0, (rows - len(lines)) // 2)
-        zones = {}
+        zones = {BACK: (top + len(lines) - 2, left + start, left + end)}
         for weekday in range(7):
             for week in range(weeks):
                 date = first + datetime.timedelta(days=7 * week + weekday)
                 if date <= self.today:
                     start = left + 4 + week * 2
                     zones[date] = (top + len(head) + 2 + weekday, start, start + 2)
-        return Frame([""] * top + [" " * left + line for line in lines], zones, footer=1)
+        return Frame([""] * top + [" " * left + line for line in lines], zones, footer=2)
 
     def _map(self, first, weeks, room):
         """The months, and a row for each day of the week."""

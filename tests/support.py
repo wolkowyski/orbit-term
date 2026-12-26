@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import webbrowser
 from pathlib import Path
 from unittest import mock
 
@@ -36,7 +37,7 @@ os.environ["COLORTERM"] = "truecolor"  # the same colors wherever the tests run
     "[user]\n\tname = Orbit Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n", encoding="utf-8"
 )
 
-from orbit import app, catalog, home, i18n  # noqa: E402
+from orbit import app, catalog, home, i18n, system  # noqa: E402
 from orbit.core import preferences, store  # noqa: E402
 from orbit.core import project as P  # noqa: E402
 from orbit.term.base import Terminal  # noqa: E402
@@ -47,6 +48,14 @@ from orbit.ui.session import Session  # noqa: E402
 from orbit.ui.text import char_width, strip_ansi, width  # noqa: E402
 
 GIT = shutil.which("git")
+
+
+def _outside(*what, **_options):
+    raise AssertionError(f"a test tried to open {what}")
+
+
+open_with_default_program = system.open_with_default_program
+webbrowser.open = system.start_quietly = system.open_with_default_program = _outside  # each test says what it expects
 Session.patience = 60  # the scripts of the tests are for the screens that follow, not for «Talking to the server...»
 
 

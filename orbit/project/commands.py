@@ -33,11 +33,12 @@ def commands_menu():
             rows.append(item(str(number), task.name, extra))
         if not tasks:
             rows.append(section(t("commands.none")))
-        rows += [section(t("commands.yours")), item("+", t("commands.add"))]
+        rows.append(item("+", t("commands.add"), foot=True))
         if P.current.commands:
-            rows.append(item("-", t("commands.edit")))
+            rows.append(item("-", t("commands.edit"), foot=True))
         rows.append(back())
-        choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_commands"))], focus=focus)
+        header = [style.head(P.current.name, t("main.option_commands"))]
+        choice = ui.menu(rows, header=header, focus=focus, numbers=True)
         if choice == "0":
             return
         focus = choice
@@ -59,10 +60,10 @@ def pick_command(tasks, kind, header, now=""):
     rows = [
         item("1", t("settings.automatic_command"), found or t("settings.nothing_found")),
         *(item(str(n), task.name, runner.shown(task)) for n, task in enumerate(tasks, 2)),
-        item("type", t("settings.type_command")),
+        item("type", t("settings.type_command"), foot=True),
         back(),
     ]
-    choice = ui.menu(rows, header=header)
+    choice = ui.menu(rows, header=header, numbers=True)
     if choice == "0":
         return None
     if choice == "type":
@@ -124,7 +125,7 @@ def edit_commands():
     """Changing or deleting one of the user's own commands."""
     saved = list(P.current.commands)
     rows = [item(str(n), c["name"], c["command"]) for n, c in enumerate(saved, 1)]
-    choice = ui.menu([*rows, back()], header=[style.head(P.current.name, t("commands.edit"))])
+    choice = ui.menu([*rows, back()], header=[style.head(P.current.name, t("commands.edit"))], numbers=True)
     if choice == "0":
         return
     position = int(choice) - 1

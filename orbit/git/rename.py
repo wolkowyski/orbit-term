@@ -66,6 +66,7 @@ def rename_commit():
             back(t("common.cancel")),
         ],
         header=[style.head(P.current.name, t("git.option_rename"))],
+        numbers=True,
     )
     if action == "1":
         rename_one()

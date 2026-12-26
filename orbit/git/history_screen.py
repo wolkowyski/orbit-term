@@ -119,7 +119,7 @@ class HistoryScreen(SplitScreen):
         self.branch = branch
         self._read(limit)
         self.crumbs, self.right = (P.current.name, t("history.title")), style.green(branch)
-        self.help_bar, self.list_title = t("history.keys"), t("history.commits")
+        self.keys_help, self.list_title = t("history.keys"), t("history.commits")
 
     def _read(self, limit):
         commits = load(limit)

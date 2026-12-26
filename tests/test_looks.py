@@ -26,6 +26,7 @@ from support import (
     key,
     on_text,
     press,
+    text,
 )
 
 from orbit import app, i18n, ui
@@ -62,6 +63,15 @@ class ThemeTests(TempDataMixin, unittest.TestCase):
         self.addCleanup(broken.unlink)
         self.assertEqual(style.use_theme("broken on purpose"), "night")
         self.assertNotIn("broken on purpose", style.available_themes())
+
+    def test_the_themes_that_an_older_version_left_are_not_offered(self):
+        """Old: unpacking a new version over 2.2 left there its themes, without a name, and opening the list closed
+        the program."""
+        left = style.THEMES_DIR / "left over from before.json"
+        colors = dict.fromkeys(style.COLOR_NAMES, "#FFFFFF")
+        left.write_text(json.dumps({"base": {"fg": "#FFFFFF", "bg": "#000000"}, "colors": colors}), encoding="utf-8")
+        self.addCleanup(left.unlink)
+        self.assertNotIn(left.stem, style.available_themes())
 
     def test_hex_colors_become_24_bit_codes_for_letters_and_backgrounds(self):
         self.assertEqual(style.color_code("#FF8000"), "38;2;255;128;0")
@@ -131,10 +141,9 @@ class OrbitSettingsTests(ProgramTestCase):
         seen, look = [], lambda _: seen.append(style.theme()) or []
         self.run_program(
             on_text("Settings"),
-            char("1"),
-            enter(),
+            on_text("Theme"),
             assert_on_screen("✓ Amber"),
-            key("down"),
+            key("home"),
             key("down"),
             look,
             on_text("Ember", "move"),
@@ -145,7 +154,7 @@ class OrbitSettingsTests(ProgramTestCase):
             look,
             assert_on_screen("● Forest"),
             lambda _: self.assertEqual(self.settings()["theme"], "amber"),
-            on_text("13  Apply"),
+            on_text("Apply      Back"),
             assert_on_screen("How it looks"),
             esc(),
             LEAVE,
@@ -156,8 +165,7 @@ class OrbitSettingsTests(ProgramTestCase):
         preferences.set("theme", "amber")
         self.run_program(
             on_text("Settings"),
-            char("1"),
-            enter(),
+            on_text("Theme"),
             on_text("Ocean"),
             lambda _: self.assertEqual(style.theme(), "ocean"),
             esc(),
@@ -172,8 +180,7 @@ class OrbitSettingsTests(ProgramTestCase):
         preferences.set("language", "es")
         self.run_program(
             on_text("Ajustes"),
-            char("3"),
-            enter(),
+            on_text("Idioma"),
             on_text("English"),
             assert_on_screen("How it looks"),
             esc(),
@@ -188,8 +195,7 @@ class OrbitSettingsTests(ProgramTestCase):
         store.save(P.projects)  # everything was removed by mistake
         self.run_program(
             on_text("Settings"),
-            char("8"),
-            enter(),
+            on_text("earlier list"),
             assert_on_screen("2 projects"),
             char("1"),
             enter(),
@@ -414,28 +420,30 @@ class WindowsAndConsolesTests(ProgramTestCase):
     TOUR = [
         enter(),
         key("down"),
-        char("4"),
+        char(" "),
+        char(" "),
+        char("8"),
         enter(),
-        char("5"),
+        key("right"),
+        char("1"),
         enter(),
         key("down"),
         esc(),
-        char("2"),
-        enter(),
-        esc(),
-        esc(),
-        char("5"),
-        enter(),
-        char("1"),
-        enter(),
-        esc(),
-        char("4"),
-        enter(),
-        esc(),
+        key("left"),
+        key("tab"),
         esc(),
         char("9"),
         enter(),
         char("1"),
+        enter(),
+        esc(),
+        char("4"),
+        enter(),
+        esc(),
+        esc(),
+        *text("12"),
+        enter(),
+        key("right"),
         enter(),
         esc(),
         esc(),
@@ -446,8 +454,7 @@ class WindowsAndConsolesTests(ProgramTestCase):
         esc(),
         key("tab"),
         key("right"),
-        key("right"),
-        key("right"),
+        key("down"),
         enter(),
         esc(),
         ctrl("c"),
@@ -471,7 +478,7 @@ class WindowsAndConsolesTests(ProgramTestCase):
         self.addCleanup(os.environ.pop, "NO_COLOR")
         written = []
         terminal = FakeTerminal(
-            [assert_on_screen(">  1    Demo"), enter(), assert_on_screen(">  1  Start"), esc(), on_text("Exit")],
+            [assert_on_screen("> 1    Demo"), enter(), assert_on_screen("> 1  Start"), esc(), on_text("Exit")],
             110,
             40,
         )

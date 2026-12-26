@@ -24,7 +24,7 @@ class ChangesScreen(SplitScreen):
         super().__init__(selected)
         self.files = files
         self.marked = {name for name, _ in files} if marked is None else marked
-        self.crumbs, self.help_bar = (P.current.name, t("git.option_changes")), t("changes.help_bar")
+        self.crumbs, self.keys_help = (P.current.name, t("git.option_changes")), t("changes.help_bar")
         self.list_title = t("changes.files", n=len(files))
 
     def title_of(self, key):
@@ -33,7 +33,7 @@ class ChangesScreen(SplitScreen):
     def options(self):
         return [
             ("commit", t("changes.commit", n=len(self.marked))),
-            ("mark_all", t("changes.mark_all")),
+            ("mark_all", t("menu.unmark_all" if len(self.marked) == len(self.files) else "menu.mark_all")),
             ("edit", t("live.open_in_editor")),
             ("discard", t("changes.discard", n=len(self.marked))),
         ]

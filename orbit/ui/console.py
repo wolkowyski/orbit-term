@@ -122,7 +122,7 @@ class ChoicePrompt(Prompt):
         rows.append("")
         lit = self.lit(screen)
         step = screen.marquee.step_for(("box", lit)) if lit >= 0 else None
-        boxes, places = buttons.draw(buttons.numbered(self.labels), lit, columns, step)
+        boxes, places = buttons.draw(self.labels, lit, columns, step, air=1)
         zones = {("box", i): (len(rows) + row, start, end) for i, (row, start, end) in enumerate(places)}
         rows += boxes
         if self.message:
@@ -139,10 +139,7 @@ class ChoicePrompt(Prompt):
         if key.is_char() and key.char.lower() in self.shortcuts:
             screen.finish(self.shortcuts[key.char.lower()])
             return
-        if (number := buttons.pressed(key, self.labels)) is not None:
-            self.chosen = number
-            self.pick(screen, number)
-        elif key.name == "esc":
+        if key.name == "esc":
             screen.finish(self.esc)
         elif key.name in ("left", "right"):
             self.chosen = (self.chosen + (-1 if key.name == "left" else 1)) % len(self.labels)
@@ -242,8 +239,7 @@ class ButtonsPrompt(Prompt):
         labels = self.labels_function()
         step = screen.marquee.step_for(("box", self.hover)) if self.hover >= 0 else None
         lines, places = buttons.draw(labels, self.hover, columns, step)
-        help_bar = t("console.help_bar" if screen.finished else "console.help_bar_running")
-        lines += split_rows_by_words(screen.notice, columns) if screen.notice else style.key_rows(help_bar, columns)[:1]
+        lines += split_rows_by_words(screen.notice, columns) if screen.notice else [style.help_line()]
         return lines, {("box", i): place for i, place in enumerate(places)}, None
 
     def mouse(self, screen, mouse, target, row, column):
@@ -295,6 +291,10 @@ class ConsoleScreen(Screen):
         self._layout = (0, 0, {})  # (first text line, first prompt line, prompt zones)
         self._left = self._wide = 0  # the first column of the text, and the width of its card
         self._forget_rows(None)
+
+    @property
+    def keys_help(self):
+        return t("console.help_bar" if self.finished else "console.help_bar_running")
 
     # --- output that keeps arriving ---
 
@@ -367,6 +367,7 @@ class ConsoleScreen(Screen):
         if self.prompt.pinned:
             return wide
         longest = max((width(line.text) for line in self.lines[-50:]), default=0)
+        longest = max(longest, buttons.size(getattr(self.prompt, "labels", ())))
         return min(wide, WIDEST_MESSAGE, max(NARROWEST_MESSAGE, longest + cards.EDGES + 2))
 
     def render(self, columns, rows):

@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from support import (
     GIT,
@@ -29,6 +30,7 @@ from orbit import actions, app, catalog, home, ui
 from orbit.core import notes as saved_notes
 from orbit.core import project as P
 from orbit.core import recents, store, test_results, trash
+from orbit.ui import style
 from orbit.ui.session import Session
 from orbit.ui.text import width
 
@@ -41,7 +43,7 @@ class FirstTimeTests(ProgramTestCase):
     def test_adding_a_project_only_asks_for_its_folder(self):
         (self.folder / "Cargo.toml").write_text("[package]\nname='x'\n", encoding="utf-8")
         self.run_program(
-            on_text("Add"),
+            on_text("Add a project"),
             ctrl("a"),
             *text(str(self.folder)),
             enter(),
@@ -58,7 +60,7 @@ class FirstTimeTests(ProgramTestCase):
         scripts = {"scripts": {"dev": "vite", "preview": "vite preview", "test": "vitest"}}
         (self.folder / "package.json").write_text(json.dumps(scripts), encoding="utf-8")
         self.run_program(
-            on_text("Add"),
+            on_text("Add a project"),
             ctrl("a"),
             *text(str(self.folder)),
             enter(),
@@ -79,7 +81,7 @@ class FirstTimeTests(ProgramTestCase):
             assert_on_screen("Step 4 of 5"),
             on_text("The one the system uses"),
             assert_on_screen("Step 5 of 5"),
-            on_text("In another window"),
+            on_text("In a terminal of its own"),
             assert_on_screen("«Mine» is on your list"),
             LEAVE,
         )
@@ -90,7 +92,7 @@ class FirstTimeTests(ProgramTestCase):
     def test_going_back_from_the_first_step_adds_nothing(self):
         (self.folder / "go.mod").write_text("", encoding="utf-8")
         folder = [ctrl("a"), *text(str(self.folder)), enter()]
-        self.run_program(on_text("Add"), *folder, on_text("Decide"), esc(), on_text("Cancel"), LEAVE)
+        self.run_program(on_text("Add a project"), *folder, on_text("Decide"), esc(), on_text("Cancel"), LEAVE)
         self.assertEqual(P.projects, [])
 
     def test_every_project_of_a_folder_at_once(self):
@@ -177,7 +179,7 @@ class ListTests(ProgramTestCase):
             esc(),
             *text("99"),
             enter(),
-            assert_on_screen("There is no option"),
+            assert_on_screen("There is no project 99"),
             LEAVE,
         )
 
@@ -216,61 +218,67 @@ class ListTests(ProgramTestCase):
             key("left"),
             key("left"),
             key("backspace"),
-            wait_for("▌  2    Zeta"),
+            wait_for("▌ 2    Zeta"),
             lambda t: self.assertTrue(t.screen.cursor_visible) or [],
             ctrl("a"),
             *text("dem"),
-            assert_on_screen("▌  1    Demo"),
+            assert_on_screen("▌ 1    Demo"),
             esc(),
             LEAVE,
         )
 
-    def test_a_number_lights_up_what_it_chooses(self):
+    def test_a_number_lights_up_the_project_it_chooses(self):
         self.run_program(
             char("2"),
-            assert_on_screen("▌  2    Zeta"),
-            key("backspace"),
-            char("4"),
-            assert_on_screen("▌  4  Search a folder"),
+            assert_on_screen("▌ 2    Zeta"),
             *text("7"),
             lambda t: self.assertIsNone(t.screen.find("▌")) or [],
             enter(),
-            assert_on_screen("There is no option 47"),
-            *text("11"),
-            assert_on_screen("▌ 11  Exit"),
-            enter(),
+            assert_on_screen("There is no project 27"),
+            LEAVE,
         )
 
-    def test_the_properties_unfold_and_stay_like_that(self):
-        folded = lambda t: self.assertIsNone(t.screen.find("See less")) or []  # noqa: E731
-        self.run_program(folded, char(" "), assert_on_screen("See less"), LEAVE)
-        self.run_program(on_text("See less"), folded, LEAVE)
+    def test_only_the_projects_have_a_number(self):
+        """They were everywhere, and only help where they are used all the time."""
+        self.run_program(lambda t: self.assertRegex(t.screen.text(), r"│  Add a project") or [], LEAVE)
 
-    def test_the_options_with_the_keyboard(self):
-        self.run_program(key("right"), key("up"), assert_on_screen("▌ 11  Exit"), enter())
-        self.assertEqual(self.terminal.log, ["start", "stop"])
+    def test_typing_the_name_of_an_option_marks_it_and_leaves_the_list(self):
+        self.run_program(*text("exi"), assert_on_screen("▌ Exit"), assert_on_screen("Demo"), enter())
 
-    def test_the_options_go_on_with_the_numbers_of_the_projects(self):
-        self.run_program(assert_on_screen("3  Add a project"), *text("11"), enter())
-        self.assertEqual(self.terminal.log, ["start", "stop"])
-
-    def test_with_the_options_under_the_list_the_arrows_go_from_one_to_the_other(self):
-        self.columns, self.rows = 80, 24
+    def test_how_the_marked_project_is_goes_beside_the_list(self):
+        beside = lambda name: lambda t: self.assertRegex(t.screen.text(), rf"╮ ╭─ {name} ─") or []  # noqa: E731
         self.run_program(
+            wait_for("Folder"),
+            beside("Demo"),
             key("down"),
-            key("down"),
-            assert_on_screen("▌ 3  Add a project"),
-            key("up"),
-            enter(),
-            assert_on_screen("› Zeta"),
-            esc(),
-            key("up"),
-            assert_on_screen("▌ 9  Settings"),
-            key("right"),
-            key("right"),
-            assert_on_screen("▌11  Exit"),
-            enter(),
+            beside("Zeta"),
+            on_text("1    Demo", "move"),
+            beside("Demo"),
+            LEAVE,
         )
+
+    def test_the_arrows_go_from_the_list_to_the_options_under_it_and_back(self):
+        for self.columns, self.rows in ((80, 24), (110, 40)):
+            self.run_program(
+                key("home"),
+                key("down"),
+                key("down"),
+                assert_on_screen("▌ Add a project"),
+                key("up"),
+                assert_on_screen("▌ 2 "),
+                key("home"),
+                key("up"),
+                assert_on_screen("▌ Bring from GitHub"),
+                key("right"),
+                key("right"),
+                assert_on_screen("▌ Exit"),
+                key("tab"),
+                key("tab"),
+                assert_on_screen("▌ Add a project"),
+                *[key("right")] * 2,
+                *[key("down")] * 2,
+                enter(),
+            )
 
     def test_the_option_to_take_out_a_project(self):
         """It was lost when the first screen was drawn again: only the Del key was left, and nothing said it."""
@@ -327,6 +335,20 @@ class ListTests(ProgramTestCase):
         widths = {width(frame.lines[row]) for key, (row, _, _) in frame.zones.items() if key[0] == "project"}
         self.assertEqual(len(widths), 1)
 
+    def test_what_breaks_in_an_option_does_not_close_orbit(self):
+        """Old: only the actions of a project were looked after. A theme that could not be read closed the program."""
+        with mock.patch.object(style, "available_themes", side_effect=KeyError("name")):
+            self.run_program(
+                on_text("Settings"),
+                *text("theme"),
+                enter(),
+                assert_on_screen("Something went wrong"),
+                assert_on_screen("last_error.txt"),
+                enter(),
+                assert_on_screen("2 projects"),
+                LEAVE,
+            )
+
     @unittest.skipIf(GIT is None, "Git is not installed")
     def test_the_state_of_each_project(self):
         repo = TempRepo(commits=[("Cargo.toml", "", "first")])
@@ -340,6 +362,40 @@ class ListTests(ProgramTestCase):
             assert_on_screen("no Git"),
             assert_on_screen("1 with changes"),
             LEAVE,
+        )
+
+
+class PropertiesTests(ProgramTestCase):
+    """«See more», that is only in the menu of a project."""
+
+    def test_they_unfold_without_moving_what_is_over_them_and_stay_like_that(self):
+        """Old: the options jumped down and the logo changed its place."""
+        self.add_project()
+        for self.columns, self.rows in ((80, 24), (100, 30), (110, 34), (120, 40)):
+            places = []
+            look = lambda t, places=places: places.append([t.screen.find(w) for w in ("› Demo", "Start", "Pack")]) or []  # noqa: E731
+            self.run_program(
+                on_text("Demo"),
+                look,
+                on_text("See more"),
+                assert_on_screen("See less"),
+                look,
+                esc(),
+                on_text("Demo"),
+                assert_on_screen("See less"),
+                char(" "),
+                assert_on_screen("See more"),
+                look,
+                esc(),
+                LEAVE,
+            )
+            self.assertEqual(places[0], places[1], (self.columns, self.rows))
+            self.assertEqual(places[0], places[2], (self.columns, self.rows))
+
+    def test_the_button_is_reached_with_the_arrows_too(self):
+        self.add_project()
+        self.run_program(
+            on_text("Demo"), *[key("down")] * 4, enter(), assert_on_screen("See less"), char(" "), esc(), LEAVE
         )
 
 
@@ -382,7 +438,7 @@ class MovedFolderTests(ProgramTestCase):
             on_text("Demo"),
             assert_on_screen("Start"),
             delete,
-            char("4"),
+            char("9"),
             enter(),
             assert_on_screen("I can't find the folder"),
             enter(),
@@ -446,6 +502,7 @@ class CatalogTests(unittest.TestCase):
         ui.use(Session(None, input_function=lambda *_: "", output=lambda *parts, **_: said.append(str(parts))))
         actions.run("trial:broken")
         self.assertIn("Something went wrong", "".join(said))
+        self.assertIn("ModuleNotFoundError", (store.data_folder() / "last_error.txt").read_text(encoding="utf-8"))
 
 
 class SearchEverywhereTests(ProgramTestCase):
@@ -476,19 +533,33 @@ class SearchEverywhereTests(ProgramTestCase):
 
     def test_what_was_used_appears_first_the_next_time(self):
         self.run_program(
-            on_text("Demo"), *text("to-do"), enter(), esc(), assert_on_screen("Used recently"), esc(), LEAVE
+            on_text("Demo"),
+            ctrl("k"),
+            *text("statistics"),
+            enter(),
+            enter(),
+            assert_on_screen("Used recently"),
+            on_text("Statistics"),
+            enter(),
+            *text("to-do"),
+            enter(),
+            esc(),
+            esc(),
+            LEAVE,
         )
-        self.assertEqual(recents.get(str(self.folder)), ["notes:open"])
+        self.assertEqual(recents.get(str(self.folder)), ["notes:open", "code:stats"])
         self.assertNotIn("recientes", self.saved()[0])
 
     def test_f1_and_the_question_mark_show_the_keys(self):
         self.run_program(
+            assert_on_screen("F1 help"),
             key("f1"),
-            assert_on_screen("Help"),
+            assert_on_screen("On this screen"),
+            assert_on_screen("another project"),
             esc(),
             on_text("Demo"),
             char("?"),
-            assert_on_screen("Ctrl+K"),
+            assert_on_screen("see more or less properties"),
             enter(),
             esc(),
             LEAVE,
@@ -514,7 +585,11 @@ class NotesTests(ProgramTestCase):
             esc(),
             *text("to-do"),
             enter(),
-            key("down"),
+            on_text("Unmark all"),
+            assert_on_screen("□ buy bread"),
+            on_text("Mark all"),
+            assert_on_screen("■ buy bread"),
+            key("home"),
             key("delete"),
             esc(),
             esc(),

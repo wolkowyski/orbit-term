@@ -1,8 +1,7 @@
-"""The first screen: the logo, every project with its state, and what else can be done, numbered one after the other.
-The states are read in the background, so the list appears at once. Typing filters it and Enter opens. How it is laid
-out in each window is in home_look.py."""
+"""The first screen: the logo, every project with its state, how the marked one is, and what else can be done. The
+states are read in the background, so the list appears at once. Typing filters it and Enter opens. How it is laid out in
+each window is in home_look.py."""
 
-import datetime
 import queue
 import threading
 import time
@@ -13,14 +12,18 @@ from orbit.constants import env
 from orbit.core import preferences, recents
 from orbit.i18n import t
 from orbit.ui import logo, style
-from orbit.ui.screen import Screen, hit
+from orbit.ui.screen import Screen, closest, hit
 from orbit.ui.text import fold
 from orbit.ui.textfield import TextField
 
 READERS = 4  # projects read at the same time
-OPTIONS = ("add", "scan", "clone", "search", "activity", "tools", "settings", "take_out", "exit")
-SPARK = "▁▂▃▄▅▆▇"  # without the full block: it would touch the row above
-
+# What else can be done, under the title of its card.
+GROUPS = (
+    ("list.section_add", ("add", "scan", "clone")),
+    ("list.section_list", ("search", "activity", "take_out")),
+    ("common.menu_name", ("tools", "settings", "exit")),
+)
+OPTIONS = tuple(option for _, options in GROUPS for option in options)
 FRESH = 20  # seconds during which a state is not read again
 
 _known = {}  # {folder: Status} read so far, so coming back to the list shows it at once
@@ -81,20 +84,6 @@ def in_order(projects):
     return sorted(projects, key=lambda p: (not p["favorite"], -opened.get(p["folder"], 0), p["name"].casefold()))
 
 
-def spark(activity, today=None):
-    """One bar per week, as tall as the week's commits compared with the busiest one."""
-    from orbit.project.status import ACTIVITY_WEEKS, first_day
-
-    start, totals = first_day(today or datetime.date.today()), [0] * ACTIVITY_WEEKS
-    for day, commits in activity.items():
-        week = (day - start).days // 7
-        if 0 <= week < ACTIVITY_WEEKS:
-            totals[week] += commits
-    top = max(totals) or 1
-    heights = [max(1, round(n / top * (len(SPARK) - 1))) if n else 0 for n in totals]
-    return "".join(style.green(SPARK[h]) if h else style.gray(SPARK[0]) for h in heights)
-
-
 class HomeScreen(Screen):
     """Finishes with (what to do, project or None): "open", "remove", "favorite" or one of OPTIONS."""
 
@@ -113,23 +102,27 @@ class HomeScreen(Screen):
         self.option = None if projects else 0  # the option with the keyboard; None: it is in the list
         self.removing = False  # choosing a project takes it out of the list instead of opening it
         self.hover, self.mouse_mode = None, False
-        self.session = None
         self.top, self.follow = 0, True  # first project in view, and whether the view goes after the marked one
-        self.grid = 1  # options in each row, as they were last drawn; 1 is a column beside the list
+        self.places = {}  # where each option was drawn, to go from one to the one beside it
         self.page = 10
-        self.unfolded = preferences.get("properties")  # everything about the marked project is in view
         self.logo = logo.Clock(preferences.get("moving_logo") and not env("NO_SPLASH"))
+
+    @property
+    def keys_help(self):
+        return t("list.help_bar_removing" if self.removing else "list.help_bar")
 
     # --- which projects are shown ---
 
     def shown(self):
-        """[(number, project)] with what was typed: a word looks in the name, the technology and the branch."""
+        """[(number, project)] with what was typed: a word looks in the name, the technology and the branch. All of them
+        if it is the name of an option."""
         typed = self.field.text.strip()
         everything = list(enumerate(self.projects, 1))
         if not typed or typed.isdigit():
             return everything
         words = fold(typed).split()
-        return [(n, p) for n, p in everything if all(word in self._words(p) for word in words)]
+        found = [(n, p) for n, p in everything if all(word in self._words(p) for word in words)]
+        return found if found or self.named() is None else everything
 
     @staticmethod
     def _words(project):
@@ -154,13 +147,17 @@ class HomeScreen(Screen):
         return ("project", self.focus) if self.option is None else ("option", self.option)
 
     def numbered(self):
-        """What has the number that was typed: ("project", position), ("option", position) or None."""
+        """The position of the project that has the number that was typed, or None."""
         typed = self.field.text.strip()
         number = int(typed) - 1 if typed.isdigit() else -1
-        if 0 <= number < len(self.projects):
-            return "project", number
-        number -= len(self.projects)
-        return ("option", number) if 0 <= number < len(OPTIONS) else None
+        return number if 0 <= number < len(self.projects) else None
+
+    def named(self):
+        """The position of the option with what was typed in its name, or None."""
+        words = fold(self.field.text).split()
+        names = [fold(t(f"list.{option}")).split() for option in OPTIONS]
+        found = (i for i, name in enumerate(names) if all(any(n.startswith(w) for n in name) for w in words))
+        return next(found, None) if words else None
 
     def pick(self, what, project=None):
         self.reader.stop()
@@ -174,10 +171,6 @@ class HomeScreen(Screen):
             self.pick(OPTIONS[position])
         elif self.projects:
             self.removing, self.option = not self.removing, None
-
-    def unfold(self):
-        """Everything about the marked project, or only the usual. It stays like that the next time."""
-        self.unfolded = preferences.flip("properties")
 
     # --- keys and mouse ---
 
@@ -195,12 +188,10 @@ class HomeScreen(Screen):
             raise KeyboardInterrupt
         if spec in self.direct:
             self.pick(self.direct[spec])
-        elif spec == "f1" or (spec == "?" and not self.field.text):
-            self.session.help()
+        elif spec == "?" and not self.field.text:
+            self.session.help(self.keys_help)
         elif spec == "f5":
             self.reader = Reader(self.projects)
-        elif spec == " " and not self.field.text:
-            self.unfold()
         elif project and self.option is None and (spec == "ctrl+f" or (spec == "delete" and not self.field.text)):
             self.pick("favorite" if spec == "ctrl+f" else "remove", project)
         elif key.name == "enter":
@@ -219,23 +210,25 @@ class HomeScreen(Screen):
         self._type(self.field.paste, text)
 
     def _type(self, change, what):
-        """Something was typed: a number marks what has it, and a word the first project that has it."""
+        """Something was typed: a number marks the project that has it, and a word the first project that has it or, if
+        there is none, the option."""
         before = self.field.text
         change(what)
         if self.field.text == before:
             return
         self.option = None if self.projects else 0
         found = self.numbered()
-        if found:
-            kind, position = found
-            self.option = position if kind == "option" else None
-            self.focus = position if kind == "project" else self.focus
-        elif self.field.text and not self.field.text.isdigit():
-            self.focus = 0
+        if found is not None:
+            self.focus = found
+        elif self.field.text.strip() and not self.field.text.isdigit():
+            shown = self.shown()
+            if len(shown) == len(self.projects) and self.named() is not None:
+                self.option = self.named()
+            else:
+                self.focus = 0
 
     def _move(self, name):
-        """Up and down go around the list, or around the options. With the options under the list, one goes on from the
-        end of the other."""
+        """Up and down go along the list and on to the options, that are under it, and from them back to the list."""
         if self.field.text.isdigit():
             self.field.set("")
         last = len(self.shown()) - 1
@@ -244,28 +237,28 @@ class HomeScreen(Screen):
             if last >= 0:
                 jump = {"pageup": -self.page, "pagedown": self.page, "home": -last, "end": last}[name]
                 self.option, self.focus = None, max(0, min(last, self.focus + jump))
-        elif self.option is None:
-            if self.grid > 1 and not 0 <= self.focus + step <= last:
-                self.option = 0 if step > 0 else (len(OPTIONS) - 1) // self.grid * self.grid
-            else:
-                self.focus = (self.focus + step) % (last + 1)
+        elif self.option is None and 0 <= self.focus + step <= last:
+            self.focus += step
         else:
-            target = self.option + step * self.grid
-            if 0 <= target < len(OPTIONS):
-                self.option = target
-            elif self.grid > 1 and last >= 0:
+            here = self.places.get(self.option)
+            found = closest(self.places, here, name) if here else None
+            if found is not None:
+                self.option = found
+            elif here and last >= 0:
                 self.option, self.focus = None, 0 if step > 0 else last
-            else:
-                self.option = target % len(OPTIONS)
+            else:  # from the list, or around the ends if there is none
+                rows = [row for row, _, _ in self.places.values()] or [0]
+                edge = min(rows) - 1 if step > 0 else max(rows) + 1
+                start, end = here[1:] if here else (0, 1)
+                self.option = closest(self.places, (edge, start, end), name)
 
     def _sideways(self, name):
-        """Tab goes from the list to the options and back. The arrows do too when they are side by side, and go along
-        a row of options when they are under the list."""
-        step = -1 if name == "left" else 1
+        """Tab goes from the list to the options and back. The arrows go from an option to the one beside it."""
         if self.option is None:
             self.option = 0
-        elif name != "tab" and self.grid > 1:
-            self.option = (self.option + step) % len(OPTIONS)
+        elif name != "tab":
+            found = closest(self.places, self.places.get(self.option, (0, 0, 0)), name)
+            self.option = self.option if found is None else found
         elif self.projects:
             self.option = None
 
@@ -273,11 +266,10 @@ class HomeScreen(Screen):
         typed, found = self.field.text.strip(), self.numbered()
         if typed.isdigit():
             self.field.set("")
-        if found:
-            kind, position = found
-            self._choose_project(self.projects[position]) if kind == "project" else self._choose_option(position)
+        if found is not None:
+            self._choose_project(self.projects[found])
         elif typed.isdigit():
-            self.message = t("menu.no_number", number=typed)
+            self.message = t("list.no_number", number=typed)
         elif self.option is not None:
             self._choose_option(self.option)
         elif self.current():
@@ -299,9 +291,7 @@ class HomeScreen(Screen):
             return
         kind, value = target[:2] if isinstance(target, tuple) else (None, None)
         self.hover = (kind, value) if kind in ("project", "option") else None
-        if kind == "properties" and mouse.kind == "press":
-            self.unfold()
-        elif kind == "project":
+        if kind == "project":
             self.focus, self.option = value, None
             if mouse.kind == "press":
                 self._choose_project(self.current())

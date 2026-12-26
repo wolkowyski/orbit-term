@@ -22,6 +22,7 @@ class Painter:
     def __init__(self, terminal):
         self.terminal = terminal
         self.last = None  # (window size, rows, cursor) of the last frame
+        self.pointer = None  # (column, row) of the mouse, or None if the last thing used was the keyboard
 
     def invalidate(self):
         self.last = None

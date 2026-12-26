@@ -27,20 +27,25 @@ def notes_menu():
     while True:
         ui.clear()
         notes = N.all_of(P.current.folder_text)
-        rows = [item("+", t("notes.add"))]
+        rows, header = [], [style.head(P.current.name, t("main.option_notes"))]
         for done, title in ((False, "notes.pending"), (True, "notes.done")):
             some = [(i, n) for i, n in enumerate(notes) if bool(n.get("done")) == done]
             if some:
                 rows.append(section(t(title)))
                 rows += [Entry(key=f"#{i}", sign="■" if done else "□", label=n["text"], gray=done) for i, n in some]
-        if any(n.get("done") for n in notes):
-            rows.append(item("-", t("notes.clear_done")))
+        done = sum(1 for n in notes if n.get("done"))
+        rows.append(item("+", t("notes.add"), foot=True))
+        if notes:
+            rows.append(item("*", t("menu.unmark_all" if done == len(notes) else "menu.mark_all"), foot=True))
+            rows.append(item("-", t("notes.clear_done"), gray=not done, foot=True))
+        else:
+            header.append(style.gray(t("notes.empty")))
         rows.append(back())
         choice = ui.menu(
             rows,
-            header=[style.head(P.current.name, t("main.option_notes"))],
+            header=header,
             focus=focus,
-            help_bar=t("notes.help_bar"),
+            keys_help=t("notes.help_bar"),
             shortcuts={"delete": "@delete"},
             screen_class=NotesScreen,
         )
@@ -52,6 +57,9 @@ def notes_menu():
             text = ui.ask_text(t("notes.add"), t("notes.field"))
             if text:
                 notes.append({"text": text, "done": False, "when": time.time()})
+        elif choice == "*":
+            for note in notes:
+                note["done"] = done < len(notes)
         elif choice == "-":
             notes = [n for n in notes if not n.get("done")]
         elif choice.startswith("@delete"):

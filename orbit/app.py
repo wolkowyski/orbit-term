@@ -13,7 +13,8 @@ NO_SPLASH, NO_TRANSITIONS = "NO_SPLASH", "NO_TRANSITIONS"  # ORBIT_NO_SPLASH, OR
 
 
 def search_everything():
-    """Ctrl+K: every action of the project. What was used last is in view, and typing looks among all of them."""
+    """Ctrl+K: every action of the project. What was used last and what is used most are in view, and typing looks among
+    all of them."""
     ui.clear()
     recent = [action.id for action in _recent()]
     rows = [section(t("main.recent"))] if recent else []
@@ -23,8 +24,8 @@ def search_everything():
         if action.id != "search:menu" and action.id not in recent:
             groups.setdefault(action.where(), []).append(action)
     for where, group in groups.items():
-        more = where != t("main.area")
-        rows += [section(where, more=more), *(_found(action, more) for action in group)]
+        hidden = where != t("main.area")
+        rows += [section(where, hidden=hidden), *(_found(action, hidden) for action in group)]
     header = [style.head(P.current.name, t("main.search_title"))]
     choice = ui.menu([*rows, back()], header=header)
     if choice != "0":
@@ -32,32 +33,52 @@ def search_everything():
         actions.run(choice)
 
 
-def _found(action, more=False):
+def _found(action, hidden=False):
     about, words = action.about(), action.search_words()
-    return Entry(key=action.id, label=action.name(), danger=action.danger, keywords=words, about=about, more=more)
+    return Entry(key=action.id, label=action.name(), danger=action.danger, keywords=words, about=about, hidden=hidden)
 
 
-def _recent():
-    return [a for a in map(actions.get, recents.get(P.current.folder_text)) if a is not None][:3]
+def _recent(but=()):
+    found = map(actions.get, recents.get(P.current.folder_text))
+    return [action for action in found if action is not None and action.id not in but][:3]
 
 
-# The project's menu: (action, what to say beside it, a function of the project's state)
 def _options(status):
+    """The menu of the project: [(title, [(action, its name here, what is said beside it)])]. What is done every day
+    with Git is here too, next to how much there is to save, to upload and to bring."""
     from orbit.core import notes
     from orbit.project import runner
 
     pending = len(notes.pending(P.current.folder_text))
+    git = [("git:menu", "main.start_git", "")]
+    if status.has_git:
+        git = [
+            ("git:commit", "main.commit", style.yellow(f"● {status.changes}") if status.changes else ""),
+            ("git:upload", "main.upload", style.cyan(f"↑{status.ahead}") if status.ahead else ""),
+            ("git:download", "main.download", style.red(f"↓{status.behind}") if status.behind else ""),
+            ("git:menu", "main.option_git", status.branch),
+        ]
+    commands = len(status.tasks) + len(P.current.commands)
     return [
-        ("run:start", runner.shown(runner.start_task(status.tasks))),
-        ("run:tests", runner.shown(runner.tests_task(status.tasks))),
-        ("run:commands", t("main.commands_found", n=len(status.tasks) + len(P.current.commands))),
-        ("git:menu", status.branch if status.has_git else t("main.no_git")),
-        ("code:menu", ""),
-        ("deps:menu", ""),
-        ("notes:open", t("main.notes_pending", n=pending) if pending else ""),
-        ("open:menu", ""),
-        ("settings:menu", ""),
-        ("search:menu", "Ctrl+K"),
+        (
+            "main.section_work",
+            [
+                ("run:start", "main.option_start", runner.shown(runner.start_task(status.tasks))),
+                ("run:tests", "main.option_tests", runner.shown(runner.tests_task(status.tasks))),
+                ("run:commands", "main.option_commands", str(commands) if commands else ""),
+                ("open:menu", "main.option_open", ""),
+            ],
+        ),
+        ("git.menu_name", git),
+        (
+            "main.area",
+            [
+                ("code:menu", "main.option_code", ""),
+                ("deps:menu", "main.option_deps", ""),
+                ("notes:open", "main.option_notes", style.yellow(str(pending)) if pending else ""),
+                ("settings:menu", "main.option_settings", ""),
+            ],
+        ),
     ]
 
 
@@ -74,25 +95,25 @@ def project_menu(data):
         while P.folder().is_dir():  # moved or deleted while it was open: back to the list, that asks where it is
             ui.clear()
             status = state.read(data)
-            options = _options(status)
-            rows = [section(t("main.what_to_do"))]
-            for n, (action_id, extra) in enumerate(options, 1):
-                action = actions.get(action_id)
-                rows.append(item(str(n), action.name(), extra, about=action.about()))
-            if recent := _recent():
-                rows.append(section(t("main.recent")))
-                rows += [
-                    Entry(key=f"recent:{a.id}", label=a.name(), extra=a.where(), keywords=a.where()) for a in recent
-                ]
-            rows.append(back())
-            board = panel.Board(status, P.folder())
+            rows, there = [], set()
+            for title, options in _options(status):
+                rows.append(section(t(title)))
+                for action_id, label, extra in options:
+                    there.add(action_id)
+                    rows.append(item(action_id, t(label), extra, about=actions.get(action_id).about()))
+            if recent := _recent(there):
+                rows.append(section(t("main.recent"), band=True))
+                rows += [item(a.id, a.name(), keywords=a.where(), about=a.about() or a.where()) for a in recent]
+            rows += [Entry(key="@search", label=t("main.search_title"), foot=True), back()]
             choice = ui.menu(
                 rows,
-                header=[style.head(project.name, right=panel.about(status)), board],
+                header=[style.head(project.name, right=panel.about(status)), panel.Board(status, P.folder())],
                 focus=focus,
                 shortcuts={"ctrl+k": "@search", "f5": "@again"},  # they are in the help
-                help_bar=t("main.help_bar"),
+                keys_help=t("main.help_bar"),
                 folds=True,
+                numbers=True,
+                beside=True,
             )
             if choice == "0":
                 break
@@ -100,10 +121,8 @@ def project_menu(data):
             ui.clear()
             if choice == "@search":
                 search_everything()
-            elif choice.startswith("recent:"):
-                actions.run(choice.partition(":")[2])
             elif choice != "@again":
-                actions.run(options[int(choice) - 1][0])
+                actions.run(choice)
     finally:
         P.deactivate()
         style.set_enabled(ui.current().colors)
@@ -147,7 +166,7 @@ def _run_from_home(choice, project):
     from orbit import app_settings, tools_menu
     from orbit.project import activity, wizard
 
-    found = {
+    do = {
         "add": wizard.add_project,
         "scan": wizard.scan_folder,
         "clone": wizard.clone_project,
@@ -157,9 +176,8 @@ def _run_from_home(choice, project):
         "search": search_from_home,
         "remove": lambda: wizard.remove(project),
         "favorite": lambda: P.Project(project).set("favorite", not project["favorite"]),
-    }[choice]()
-    ui.pause_if_unseen()
-    return found
+    }[choice]
+    return actions.safely(do)
 
 
 def search_from_home():

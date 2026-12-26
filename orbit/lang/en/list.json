@@ -5,7 +5,7 @@
   "options": "Options",
   "remove_mode": "Choose the project to take out of the list. Its files are not deleted.",
   "missing": "I can't find its folder",
-  "help_bar": "[↑↓] move  [Enter] choose  [Space] see more  [F1] help",
+  "help_bar": "[↑↓] another project  [Tab] to the options  [Enter] open  [Ctrl+K] search everything",
   "help_bar_removing": "[↑↓] move  [Enter] remove  [Esc] stop removing  [F1] help",
   "plain_remove_question": "  Number of the project you want to remove (Enter to cancel): ",
   "add": "Add a project",
@@ -26,5 +26,8 @@
   "missing_folder": "I can't find its folder: open it and I will ask where it is",
   "welcome_title": "Welcome",
   "unknown_technology": "I do not know what it is made with",
-  "welcome_knows": "It knows Python, Node.js, Rust, Go, Java, C#, PHP, Ruby, C++, Docker and several more."
+  "welcome_knows": "It knows Python, Node.js, Rust, Go, Java, C#, PHP, Ruby, C++, Docker and several more.",
+  "section_add": "Add",
+  "section_list": "Your list",
+  "no_number": "There is no project {number}."
 }

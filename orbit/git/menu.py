@@ -1,4 +1,4 @@
-"""The Git menu: its options are the ones of the catalog, in sections."""
+"""The Git menu: its options are the ones of the catalog, with a tab for each kind of thing."""
 
 import shutil
 
@@ -31,18 +31,25 @@ def git_menu():
     while (P.folder() / ".git").exists():
         ui.clear()
         rows = []
-        for more, sections in ((False, catalog.GIT_SECTIONS), (True, catalog.GIT_MORE)):
-            for title, options in sections:
-                rows.append(section(t(title), more=more))
-                for action_id, label, _, danger in options:
-                    action = actions.get(action_id)
-                    if action.when is None or action.when():
-                        rows.append(item(action_id, t(label), danger=danger, about=action.about(), more=more))
+        for title, options in catalog.GIT_TABS:
+            rows.append(section(t(title)))
+            for action_id, label, _, danger in options:
+                action = actions.get(action_id)
+                if action.when is None or action.when():
+                    rows.append(item(action_id, t(label), danger=danger, about=action.about()))
         rows.append(back())
         header = [style.head(P.current.name, t("git.menu_name"), right=style.green(repo.current_branch()))]
         if repo.merging():
             header += [style.yellow(t("git.merge_half_done")), ""]
-        choice = ui.menu(rows, header=header, shortcuts={"ctrl+k": "@search"}, focus=focus)
+        choice = ui.menu(
+            rows,
+            header=header,
+            shortcuts={"ctrl+k": "@search"},
+            keys_help=t("menu.help_bar_tabs"),
+            focus=focus,
+            tabs=True,
+            numbers=True,
+        )
         if choice == "0":
             return
         focus = choice

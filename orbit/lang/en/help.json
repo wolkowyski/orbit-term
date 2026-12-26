@@ -10,7 +10,11 @@
         ],
         [
           "← →",
-          "to the other column"
+          "to the other column or tab"
+        ],
+        [
+          "Tab",
+          "to the buttons"
         ],
         [
           "Enter",
@@ -40,10 +44,6 @@
         [
           "Ctrl+K",
           "search everything"
-        ],
-        [
-          "Space",
-          "see more of the project"
         ],
         [
           "F1",
@@ -143,5 +143,6 @@
         ]
       ]
     }
-  ]
+  ],
+  "this_screen": "On this screen"
 }
