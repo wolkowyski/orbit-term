@@ -35,6 +35,8 @@ def main():
     options += [f"--add-data={ROOT / script}{os.pathsep}{Path(script).parent}" for script in SCRIPTS]
     options += [f"--add-data={ROOT / folder}{os.pathsep}{folder}" for folder in FOLDERS]
     options += [f"--exclude-module={module}" for module in LEFT_OUT]
+    if os.name != "nt":
+        options.append("--strip")  # the Python of GitHub brings the symbols of its debugger, two thirds of the size
     PyInstaller.__main__.run([*options, str(ROOT / "main.py")])
 
     folder = output / name
