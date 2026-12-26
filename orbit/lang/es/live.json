@@ -12,5 +12,8 @@
   "cut_short": "Los tests se cortaron antes de terminar: corrieron {done} de {total}.",
   "rerun_all": "Repetir todos",
   "title": "Tests",
-  "single": "Repitiendo un test"
+  "single": "Repitiendo un test",
+  "help_bar": "[←→] botones  [↑↓] otro fallo  [Enter] elegir  [Esc] volver",
+  "going_well": "Hasta ahora no falló ninguno.",
+  "results": "Resultado"
 }

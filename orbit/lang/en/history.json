@@ -7,5 +7,6 @@
   "go_back_here": "Go back here",
   "no_files": "It changed no files.",
   "keys": "[↑↓] commit  [Enter] see changes  [V] go back here  [Shift+↑↓] scroll  [Esc] back",
-  "not_this_branch": "That commit is not in this branch. To go back to it, first switch to its branch."
+  "not_this_branch": "That commit is not in this branch. To go back to it, first switch to its branch.",
+  "commits": "Commits"
 }

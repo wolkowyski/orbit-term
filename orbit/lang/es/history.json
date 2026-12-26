@@ -7,5 +7,6 @@
   "go_back_here": "Volver acá",
   "no_files": "No cambió archivos.",
   "keys": "[↑↓] commit  [Enter] ver cambios  [V] volver acá  [Shift+↑↓] recorrer  [Esc] volver",
-  "not_this_branch": "Ese commit no es de esta rama. Para volver a él, cámbiate primero a su rama."
+  "not_this_branch": "Ese commit no es de esta rama. Para volver a él, cámbiate primero a su rama.",
+  "commits": "Commits"
 }

@@ -1,7 +1,7 @@
 {
   "matches": "{n} {n:result|results}. Enter chooses the highlighted one.",
   "no_matches": "No option has «{query}». Esc clears the search.",
-  "help_bar": "[↑↓] move  [Enter] choose  [Esc] back  [F1] help",
+  "help_bar": "[↑↓←→] move  [Enter] choose  [Esc] back  [F1] help",
   "type_here": "type to search, or a number",
   "type_number": "type a number",
   "which_ones": "  Which ones? (numbers, or Enter for the marked ones): ",

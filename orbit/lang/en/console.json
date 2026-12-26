@@ -1,5 +1,7 @@
 {
   "nothing_selected": "Nothing selected: drag the mouse over the text.",
   "back_to_menu": "Back to the menu",
-  "stop_process": "Stop the program"
+  "stop_process": "Stop the program",
+  "help_bar": "[Wheel] scroll  [Drag] select  [Ctrl+C] copy  [Esc] back",
+  "help_bar_running": "[Wheel] scroll  [Drag] select  [Ctrl+C] copy  [T] stop"
 }

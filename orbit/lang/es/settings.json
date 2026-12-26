@@ -46,5 +46,7 @@
   "start": "Comando para iniciar",
   "start_help": "Lo que corre «Iniciar».",
   "tests_command": "Comando de los tests",
-  "tests_command_help": "Lo que corre «Tests»."
+  "tests_command_help": "Lo que corre «Tests».",
+  "version_and_notes": "Editar versión y notas",
+  "version_and_notes_help": "Abre en el editor el archivo que dice la versión y el de notas."
 }

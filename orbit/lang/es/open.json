@@ -6,5 +6,7 @@
   "notes_file": "El archivo de notas",
   "opened": "Abrí {name}.",
   "failed": "No pude abrir {name}: {error}",
-  "no_editor_hint": "El editor se elige en Ajustes, y también vale el de la variable EDITOR."
+  "no_editor_hint": "El editor se elige en Ajustes, y también vale el de la variable EDITOR.",
+  "no_version_nor_notes": "No encontré ni el archivo de la versión ni el de notas.",
+  "no_version_nor_notes_hint": "Puedes decir cuáles son en Ajustes del proyecto, en «Versiones y archivos»."
 }
