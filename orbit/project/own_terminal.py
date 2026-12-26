@@ -113,8 +113,11 @@ def open_terminal(folder, script=None, variables=None):
             shell = os.environ.get("COMSPEC", "cmd.exe")
             subprocess.Popen(shell, cwd=folder, creationflags=subprocess.CREATE_NEW_CONSOLE)
         return True
-    line = f"cd {shlex.quote(str(folder))} && " + (script or f"exec {shlex.quote(os.environ.get('SHELL') or 'sh')}")
+    there = f"cd {shlex.quote(str(folder))} && "
+    line = there + (script or f"exec {shlex.quote(os.environ.get('SHELL') or 'sh')}")
     if sys.platform == "darwin":
+        if script:  # it is typed in the shell of the user: all in one command, or the program would read the rest
+            line = f"{there}exec sh -c {shlex.quote(script)}"
         said = line.replace("\\", "\\\\").replace('"', '\\"')
         start_quietly(
             [

@@ -2,6 +2,7 @@
 
 import datetime
 import os
+import shlex
 import socket
 import subprocess
 import sys
@@ -332,6 +333,18 @@ class OwnTerminalTests(GitTestCase):
         [command, folder, _] = started.call_args[0]
         self.assertEqual((command[:3], folder), (["kitty", "sh", "-c"], self.repo.path))
         self.assertEqual(ui.current().notice, "It opened in a terminal of its own")  # said in the menu, without a page
+
+    def test_on_macos_everything_goes_in_one_command(self):
+        """There the script is typed in the shell: what is left of it would be read by the program."""
+        with (
+            mock.patch.object(own_terminal.os, "name", "posix"),
+            mock.patch.object(own_terminal.sys, "platform", "darwin"),
+            mock.patch.object(own_terminal, "start_quietly") as started,
+        ):
+            own_terminal.open_terminal("/a b", "echo 'one'\nread -r _")
+        typed = started.call_args[0][0][2].partition('do script "')[2].removesuffix('"')
+        typed = typed.replace('\\"', '"').replace("\\\\", "\\")
+        self.assertEqual(shlex.split(typed), ["cd", "/a b", "&&", "exec", "sh", "-c", "echo 'one'\nread -r _"])
 
     def test_the_terminal_that_is_being_used_goes_first(self):
         def found(installed, **variables):
