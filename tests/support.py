@@ -31,6 +31,7 @@ for name in ("LANG", "PLAIN", "MENU_CONFIG", "NO_SPLASH", "NO_TRANSITIONS", "SPL
 os.environ["ORBIT_NO_SPLASH"] = "1"
 os.environ["ORBIT_NO_TRANSITIONS"] = "1"
 os.environ["ORBIT_LANG"] = "es"
+os.environ["COLORTERM"] = "truecolor"  # the same colors wherever the tests run
 (_TEMP_HOME / "gitconfig").write_text(
     "[user]\n\tname = Orbit Test\n\temail = test@example.com\n[init]\n\tdefaultBranch = main\n", encoding="utf-8"
 )

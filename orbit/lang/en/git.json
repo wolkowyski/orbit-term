@@ -245,7 +245,7 @@
   "search_message": "In the messages",
   "search_code": "In the code they changed",
   "search_author": "By person",
-  "help_bar": "[↑↓] move  [Enter] choose  [Ctrl+K] search all  [Esc] back  [F1] help",
+  "help_bar": "[↑↓←→] move  [Enter] choose  [Ctrl+K] search all  [Esc] back  [F1] help",
   "option_summary": "See a summary by file",
   "option_show_commit": "See what a commit changed",
   "new_files_not_above": "New files, that are not above:",
