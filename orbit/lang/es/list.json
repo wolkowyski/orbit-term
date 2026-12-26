@@ -5,7 +5,7 @@
   "options": "Opciones",
   "remove_mode": "Elige el proyecto que quieres quitar de la lista. Sus archivos no se borran.",
   "missing": "No encuentro su carpeta",
-  "help_bar": "[↑↓] moverse  [Enter] elegir  [Espacio] ver más  [F1] ayuda",
+  "help_bar": "[↑↓] otro proyecto  [Tab] a las opciones  [Enter] abrir  [Ctrl+K] buscar en todo",
   "help_bar_removing": "[↑↓] moverse  [Enter] quitar  [Esc] dejar de quitar  [F1] ayuda",
   "plain_remove_question": "  Número del proyecto que quieres quitar (Enter para cancelar): ",
   "add": "Agregar un proyecto",
@@ -26,5 +26,8 @@
   "missing_folder": "No encuentro su carpeta: al abrirlo te pregunto dónde está",
   "welcome_title": "Bienvenido",
   "unknown_technology": "No sé con qué está hecho",
-  "welcome_knows": "Conoce Python, Node.js, Rust, Go, Java, C#, PHP, Ruby, C++, Docker y varios más."
+  "welcome_knows": "Conoce Python, Node.js, Rust, Go, Java, C#, PHP, Ruby, C++, Docker y varios más.",
+  "section_add": "Agregar",
+  "section_list": "Tu lista",
+  "no_number": "No hay ningún proyecto {number}."
 }

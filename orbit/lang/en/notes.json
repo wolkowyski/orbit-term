@@ -4,5 +4,6 @@
   "pending": "To do",
   "done": "Done",
   "clear_done": "Clear what is done",
-  "help_bar": "[↑↓] move  [Enter] mark  [Del] delete  [Esc] back"
+  "help_bar": "[↑↓] move  [Enter] mark  [Del] delete  [Esc] back",
+  "empty": "There is nothing written down yet."
 }

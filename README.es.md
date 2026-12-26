@@ -152,16 +152,16 @@ La primera vez, elige **Buscar en una carpeta** y Orbit agrega todos los proyect
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/es/home-phone.webp">
-  <img src="docs/img/es/home.webp" alt="La primera pantalla: el logo, siete proyectos con cómo está cada uno y lo último que se hizo, las propiedades del marcado, y las opciones numeradas" width="100%">
+  <img src="docs/img/es/home.webp" alt="La primera pantalla: el logo, siete proyectos con cómo está cada uno, cómo está el marcado al lado, y debajo lo demás que se puede hacer" width="100%">
 </picture>
 
-La primera pantalla dice cómo está cada proyecto: con qué está hecho, su rama, los cambios sin guardar, los commits que no subiste, si fallaron los últimos tests y lo último que hiciste. Los que abriste último van primero. Debajo de la lista están las propiedades del marcado, y la barra espaciadora despliega el resto, con un mapa de sus últimas doce semanas. Escribe parte de un nombre o un lenguaje para filtrar, y `Ctrl+K` encuentra cualquier proyecto, acción o ajuste.
+La primera pantalla dice cómo está cada proyecto: con qué está hecho, su rama, los cambios sin guardar, los commits que no subiste y si fallaron los últimos tests. Los que abriste último van primero. Al lado de la lista está el resto del marcado: su último commit, una barra por cada una de sus últimas doce semanas, cómo arranca y dónde está. Escribe parte de un nombre o un lenguaje para filtrar, y `Ctrl+K` encuentra cualquier proyecto, acción o ajuste.
 
 ### ¿Qué puedo hacer con este?
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/es/project-phone.webp">
-  <img src="docs/img/es/project.webp" alt="El menú de un proyecto: arriba sus propiedades, y diez opciones con el comando que corre cada una" width="100%">
+  <img src="docs/img/es/project.webp" alt="El menú de un proyecto: doce opciones en tres tarjetas, para trabajar, para Git y para el proyecto, y sus propiedades" width="100%">
 </picture>
 
 Todos los proyectos abren con el mismo menú, y cada opción dice qué comando corre. Los números no cambian, así que a los pocos días `1` y `Enter` inician cualquiera. En una ventana chica el menú se acomoda en lugar de cortarse.
@@ -181,10 +181,10 @@ Entiende unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha y `node 
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/es/git-phone.webp">
-  <img src="docs/img/es/git.webp" alt="El menú de Git con lo de todos los días en cuatro grupos: cambios, historial, ramas y GitHub" width="100%">
+  <img src="docs/img/es/git.webp" alt="El menú de Git, con una pestaña para cada cosa: cambios, historial, ramas, GitHub, versiones y el repositorio" width="100%">
 </picture>
 
-No hay que acordarse de ninguno. Las opciones están escritas como lo que quieres hacer, y las que pueden hacer perder trabajo están en rojo. Lo de todos los días está a la vista, y *Ver más* muestra las otras doce: versiones, renombrar o recuperar commits, y mantenimiento.
+No hay que acordarse de ninguno. Las opciones están escritas como lo que quieres hacer, y las que pueden hacer perder trabajo están en rojo. Guardar, subir y traer cambios están en el menú del proyecto, y las demás opciones están aquí, con una pestaña para cada cosa.
 
 ### ¿Qué entra en este commit?
 
@@ -239,9 +239,9 @@ Todo se puede hacer también con el mouse.
 
 | Tecla | Qué hace |
 |---|---|
-| Flechas y `Enter`, o un número y `Enter` | elegir; izquierda y derecha pasan de una columna a otra |
+| Flechas y `Enter`, o un número y `Enter` | elegir; izquierda y derecha pasan a la otra columna o pestaña |
 | Cualquier palabra | filtrar la lista; el cuadro tiene las teclas de cualquier otro: `Ctrl` con las flechas, `Ctrl+A`, `Ctrl+Z`… |
-| `Espacio` | ver más del proyecto marcado |
+| `Tab` | ir a los botones, o a la pestaña siguiente |
 | `Ctrl+K` | encontrar cualquier acción, ajuste o proyecto |
 | `Ctrl+F` en la lista | marcar un favorito |
 | `Shift` y las flechas | mover lo que está al lado de una lista |
@@ -301,7 +301,7 @@ No. Las únicas conexiones son las que hacen Git, `gh` o tu gestor de paquetes c
 <details>
 <summary><b>¿Cómo lo actualizo o lo quito?</b></summary>
 
-Para actualizarlo, descárgalo de nuevo y reemplaza la carpeta; tu lista y tus ajustes se conservan. Con pipx, `pipx upgrade orbit-term`. Para quitarlo, borra su carpeta y la de los ajustes.
+Para actualizarlo, descárgalo de nuevo y descomprímelo en el mismo lugar; tu lista y tus ajustes se conservan. Con pipx, `pipx upgrade orbit-term`. Para quitarlo, borra su carpeta y la de los ajustes.
 
 </details>
 

@@ -105,7 +105,7 @@ class GitHubTests(GitTestCase):
         self.folder = Path(tempfile.mkdtemp(prefix="gh fake "))
         self.addCleanup(shutil.rmtree, self.folder, True)
         self.opened = []
-        patch = mock.patch.object(github.webbrowser, "open", self.opened.append)
+        patch = mock.patch.object(github, "open_page", self.opened.append)
         patch.start()
         self.addCleanup(patch.stop)
 

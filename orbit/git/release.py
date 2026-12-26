@@ -97,7 +97,7 @@ def _choose_number(current, groups, tag):
     """The number of the new version, or None."""
     options = version.next_versions(current)
     rows = [item(str(n), number, t(f"release.{kind}")) for n, (kind, number) in enumerate(options, 1)]
-    rows += [item("+", t("release.another")), back(t("common.cancel"))]
+    rows += [item("+", t("release.another"), foot=True), back(t("common.cancel"))]
     header = [
         style.head(P.current.name, t("git.option_release")),
         t("release.now", version=current or t("panel.no_version")),

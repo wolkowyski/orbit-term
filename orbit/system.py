@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import webbrowser
 from pathlib import PurePath
 
 from orbit import ui
@@ -14,7 +15,7 @@ LINE_EDITORS = ("code", "code-insiders", "codium", "cursor", "windsurf")  # they
 TERMINAL_EDITORS = ("vim", "nvim", "vi", "nano", "micro", "hx", "emacs", "kak")
 
 
-def start_quietly(command, folder=None):
+def start_quietly(command, folder=None, variables=None):
     """Starts a program that has nothing to do with Orbit's screen and goes on when Orbit closes. It must not get
     the console: it could take the keys pressed in Orbit."""
     own = (
@@ -23,7 +24,13 @@ def start_quietly(command, folder=None):
         else {"start_new_session": True}
     )
     subprocess.Popen(
-        command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **own
+        command,
+        cwd=folder,
+        env=variables,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        **own,
     )
 
 
@@ -36,6 +43,14 @@ def open_with_default_program(path):
     if not shutil.which(opener):
         raise OSError(opener)
     start_quietly([opener, str(path)])
+
+
+def open_page(address):
+    """Opens a page in the browser. On Linux Python would let it write its warnings on Orbit's screen."""
+    if sys.platform.startswith("linux") and shutil.which("xdg-open"):
+        start_quietly(["xdg-open", address])
+    else:
+        webbrowser.open(address)
 
 
 def find_editor(wanted):

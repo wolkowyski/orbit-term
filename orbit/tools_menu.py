@@ -46,7 +46,7 @@ def tools_menu():
             item("5", t("tools.terminal"), about=COMMAND),
             back(),
         ]
-        choice = ui.menu(rows, header=[style.head(t("list.tools"))], focus=focus)
+        choice = ui.menu(rows, header=[style.head(t("list.tools"))], focus=focus, numbers=True)
         if choice == "0":
             return
         focus = choice

@@ -143,7 +143,7 @@ class HistoryScreenTests(GitTestCase):
         self.act(
             history.show_history,
             key("end"),
-            on_text("Go back here"),
+            on_text("Go back to this"),
             assert_on_screen("first"),
             esc(),
             char("y"),

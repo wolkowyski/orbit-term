@@ -318,9 +318,8 @@ def recover_commits():
         for i, (full, date, subject) in enumerate(candidates, 1)
     ]
     entries.append(back(t("common.cancel")))
-    choice = ui.menu(
-        entries, header=[style.head(P.current.name, t("git.option_recover")), style.gray(t("git.recover_header")), ""]
-    )
+    header = [style.head(P.current.name, t("git.option_recover")), style.gray(t("git.recover_header")), ""]
+    choice = ui.menu(entries, header=header, numbers=True)
     if choice == "0":
         return
     commit, _, subject = candidates[int(choice) - 1]
@@ -331,6 +330,7 @@ def recover_commits():
             back(t("common.cancel")),
         ],
         header=[style.head(P.current.name, f"{commit[:7]}  {subject}")],
+        numbers=True,
     )
     if action == "2":
         delete_forever(commit)

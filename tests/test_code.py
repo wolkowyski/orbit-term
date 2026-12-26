@@ -2,6 +2,7 @@
 
 import datetime
 import os
+import shlex
 import socket
 import subprocess
 import sys
@@ -26,9 +27,10 @@ from support import (
     wait_for,
 )
 
+from orbit import ui
 from orbit.core import project as P
 from orbit.core import python, test_results
-from orbit.project import activity, clean, code, commands, files_screen, packages, runner, venvs
+from orbit.project import activity, clean, code, commands, files_screen, own_terminal, packages, runner, venvs
 from orbit.stacks import START, Task
 
 
@@ -134,6 +136,21 @@ class CleanTests(GitTestCase):
         self.assertFalse((self.repo.path / "__pycache__").exists())
         self.assertTrue((self.repo.path / "node_modules").exists())
 
+    def test_all_of_them_can_be_marked_with_a_button(self):
+        """There was only a key for it, and nothing in view said it."""
+        self.repo.write("__pycache__/a.pyc", "x" * 3000)
+        self.repo.write("node_modules/a.js", "x" * 1500)
+        self.act(
+            clean.clean,
+            on_text("Mark all"),
+            assert_on_screen("Delete what is marked (2)"),
+            on_text("Unmark all"),
+            assert_on_screen("Delete what is marked (0)"),
+            on_text("Mark all"),
+            on_text("Delete what is marked"),
+        )
+        self.assertEqual(clean.candidates(), [])
+
 
 class CommandsTests(GitTestCase):
     columns, rows = 110, 40
@@ -146,8 +163,7 @@ class CommandsTests(GitTestCase):
         self.act(
             commands.commands_menu,
             assert_on_screen("dev"),
-            char("+"),
-            enter(),
+            on_text("Add a command"),
             *text("echo hello"),
             enter(),
             ctrl("a"),
@@ -191,7 +207,7 @@ class CommandsTests(GitTestCase):
             pages.append(urllib.request.urlopen(browser.call_args[0][0], timeout=5).read())
             return [esc()]
 
-        with mock.patch("webbrowser.open") as browser:
+        with mock.patch.object(runner, "open_page") as browser:
             self.act(runner.start_program, visit)
         self.assertEqual(pages, [b"<h1>hello</h1>"])
 
@@ -204,7 +220,7 @@ class CommandsTests(GitTestCase):
     def test_the_browser_waits_for_a_server_that_takes_long(self):
         with socket.create_server(("127.0.0.1", 0)) as free:
             port = free.getsockname()[1]
-        with mock.patch("webbrowser.open") as browser:
+        with mock.patch.object(runner, "open_page") as browser:
             opener = threading.Thread(target=runner._open_when_it_answers, args=(port, "address"), daemon=True)
             opener.start()
             opener.join(0.5)
@@ -276,6 +292,70 @@ class PythonEnvironmentTests(GitTestCase):
         )
         self.assertIn(".venv", (self.repo.path / ".gitignore").read_text())
         self.assertIn("The environment is ready", said)
+
+
+class OwnTerminalTests(GitTestCase):
+    """A program that opens in a terminal of its own."""
+
+    def run_there(self, command):
+        """What is read in the new terminal, and how it ends."""
+        if os.name == "nt":
+            there, options = own_terminal._for_windows("it", command), {"creationflags": subprocess.CREATE_NO_WINDOW}
+        else:
+            there, options = ["sh", "-c", own_terminal._script("it", command, {**os.environ, "OWN": "a 'b'"})], {}
+        done = subprocess.run(there, cwd=self.repo.path, input=b"\r\n", capture_output=True, **options)
+        return done.stdout.decode("utf-8", "replace"), done.returncode
+
+    def test_it_waits_to_be_read_when_the_program_ends(self):
+        """Old: the terminal closed at once, so the error of a program that failed could not be read."""
+        self.repo.write("a b.py", "import sys; print(sys.argv[1:]); sys.exit(int(sys.argv[-1]))")
+        said, _ = self.run_there([sys.executable, "a b.py", "x&y", "<z>", "0"])
+        self.assertIn("['x&y', '<z>', '0']", said)
+        self.assertIn("It ended. Enter closes", said)
+        said, _ = self.run_there([sys.executable, "a b.py", "3"])
+        self.assertIn("It ended with an error. Enter closes", said)
+        self.assertRegex(self.run_there("echo one && echo two")[0], r"one\s+two")
+
+    @unittest.skipIf(os.name == "nt", "On Windows the variables go with the process")
+    def test_the_variables_of_the_project_go_written(self):
+        self.assertIn("a 'b'", self.run_there('echo "$OWN"')[0])
+
+    @unittest.skipIf(os.name == "nt" or sys.platform == "darwin", "Only on Linux there are many terminals")
+    def test_the_terminal_writes_nothing_on_the_screen_of_orbit(self):
+        """Old: what each terminal says of itself, its fonts and its session, was drawn over Orbit."""
+        P.current.set("separate_terminal", True)
+        P.current.set("start", "echo hello")
+        with (
+            mock.patch.object(own_terminal, "of_the_system", return_value=["kitty"]),
+            mock.patch.object(own_terminal, "start_quietly") as started,
+        ):
+            self.act(runner.start_program)
+        [command, folder, _] = started.call_args[0]
+        self.assertEqual((command[:3], folder), (["kitty", "sh", "-c"], self.repo.path))
+        self.assertEqual(ui.current().notice, "It opened in a terminal of its own")  # said in the menu, without a page
+
+    def test_on_macos_everything_goes_in_one_command(self):
+        """There the script is typed in the shell: what is left of it would be read by the program."""
+        with (
+            mock.patch.object(own_terminal.os, "name", "posix"),
+            mock.patch.object(own_terminal.sys, "platform", "darwin"),
+            mock.patch.object(own_terminal, "start_quietly") as started,
+        ):
+            own_terminal.open_terminal("/a b", "echo 'one'\nread -r _")
+        typed = started.call_args[0][0][2].partition('do script "')[2].removesuffix('"')
+        typed = typed.replace('\\"', '"').replace("\\\\", "\\")
+        self.assertEqual(shlex.split(typed), ["cd", "/a b", "&&", "exec", "sh", "-c", "echo 'one'\nread -r _"])
+
+    def test_the_terminal_that_is_being_used_goes_first(self):
+        def found(installed, **variables):
+            which = lambda name: f"/bin/{name}" if name in installed else None  # noqa: E731
+            with mock.patch.dict(os.environ, variables, clear=True), mock.patch("shutil.which", which):
+                return own_terminal.of_the_system()
+
+        self.assertEqual(found(["konsole", "kitty"], KITTY_WINDOW_ID="1"), ["/bin/kitty"])
+        self.assertEqual(found(["konsole", "kitty"], TERMINAL="st"), ["/bin/konsole", "-e"])
+        self.assertEqual(found(["konsole", "st"], TERMINAL="st"), ["/bin/st", "-e"])
+        self.assertIsNone(found([]))
 
 
 class DownloadedProgramTests(unittest.TestCase):

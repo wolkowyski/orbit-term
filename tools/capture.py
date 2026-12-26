@@ -185,7 +185,7 @@ class Recorder(Terminal):
         # The paths start with the folder of whoever makes the pictures. What takes their place is as long, so the
         # frames do not move; in a narrow terminal they are cut, and only the beginning is left.
         self.path = re.compile(re.escape(str(folder)) + r"([^\033 ]*)")
-        self.path_end = re.compile(r"…[^\033 …]*?([\\/]code[\\/][^\033 ]*)")
+        self.path_end = re.compile(r"…[^\033…]*?([\\/]code[\\/][^\033 ]*)")
         self.cut_path = re.compile(re.escape(str(Path(folder).parents[-2])) + r"[^\033…]*…?")
         self.script, self.screen = list(script), Screen(columns, rows)
         self.frames, self.shots, self.keeping = [], {}, False
@@ -306,8 +306,8 @@ def save_animation(recorder, pen, path, last=1.6):
 
 
 # The size of the terminal for each picture: (wide, phone)
-SIZES = {"stills": ((98, 30), (52, 32)), "release": ((88, 26), (50, 28)), "tour": ((98, 30), (52, 32))}
-SIZES |= {"tests": ((88, 22), (50, 22)), "home": ((112, 34), (52, 32))}
+SIZES = {"stills": ((100, 35), (52, 34)), "release": ((88, 26), (50, 28)), "tour": ((100, 35), (52, 34))}
+SIZES |= {"tests": ((88, 22), (50, 22)), "home": ((120, 34), (52, 34))}
 
 
 def pictures(folder, language, out, pen, phone):
@@ -318,17 +318,19 @@ def pictures(folder, language, out, pen, phone):
     # The list needs a moment to read every project.
     shots = record("2.5 [home]", "home").shots
     shots |= record(
-        "2.5 solar ENTER 0.6 [project] 4 ENTER 0.3 [git] 2 ENTER 0.5 [changes] ESC 0.1 5 ENTER 0.6 DOWN 0.4 "
-        "[history] ESC 0.1 ESC 0.1 5 ENTER 0.3 1 ENTER 0.4 chart 0.5 [files]",
+        "2.5 solar ENTER 0.6 [project] 8 ENTER 0.3 [git] 2 ENTER 0.5 [changes] ESC 0.1 RIGHT 0.1 1 ENTER 0.6 DOWN 0.4 "
+        "[history] ESC 0.1 ESC 0.1 9 ENTER 0.3 1 ENTER 0.4 chart 0.5 [files]",
         "stills",
     ).shots
     # The first project was left with changes; publishing asks for a clean one.
-    shots |= record("1.0 recipe ENTER 0.4 4 ENTER 0.3 16 ENTER 0.4 ENTER 0.5 [release]", "release").shots
+    shots |= record(
+        "1.0 recipe ENTER 0.4 8 ENTER 0.3 RIGHT RIGHT RIGHT RIGHT 0.1 1 ENTER 0.4 ENTER 0.5 [release]", "release"
+    ).shots
     for name, screen in shots.items():
         pen.picture(screen, PAPER).save(out / (name + end), lossless=True, quality=80, method=6)
     tour = record(
-        "KEEP 4.6 DOWN 0.4 DOWN 0.4 DOWN 0.7 solar 0.6 ENTER 2.4 4 0.3 ENTER 1.5 2 0.3 ENTER 1.6 DOWN 1.4 ESC 0.7 "
-        "5 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
+        "KEEP 4.6 DOWN 0.4 DOWN 0.4 DOWN 0.7 solar 0.6 ENTER 2.4 8 0.3 ENTER 1.5 2 0.3 ENTER 1.6 DOWN 1.4 ESC 0.7 "
+        "RIGHT 0.9 1 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
         "tour",
         splash=True,
     )
@@ -342,7 +344,7 @@ def themes(folder, out, pen):
     names = ("night", "light", "ember", "forest", "sakura", "amber")
     tiles = []
     for name in names:
-        screen = play(folder, steps("2.0 [p]"), "en", (92, 30), theme=name).shots["p"]
+        screen = play(folder, steps("2.0 [p]"), "en", (98, 30), theme=name).shots["p"]
         tiles.append(pen.picture(screen, paper_of(name)))
     width, height, gap = *tiles[0].size, 24
     sheet = Image.new("RGBA", (3 * width + 2 * gap, 2 * height + gap), (0, 0, 0, 0))

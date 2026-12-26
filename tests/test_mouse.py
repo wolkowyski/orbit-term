@@ -1,6 +1,20 @@
 """The mouse: hover lights a button, a click chooses, dragging selects text, a double click picks a word."""
 
-from support import Mouse, UITestCase, assert_on_screen, char, click, ctrl, enter, on_text, press, release
+from support import (
+    Mouse,
+    UITestCase,
+    assert_on_screen,
+    char,
+    click,
+    ctrl,
+    enter,
+    esc,
+    key,
+    on_text,
+    press,
+    release,
+    wheel,
+)
 
 from orbit.ui.menu_screen import item, section
 from orbit.ui.selection import ClickTracker
@@ -24,6 +38,44 @@ class MenuMouseTests(UITestCase):
         ui = self.session(on_text("Create a new branch", "move"), look)
         self.assertEqual(ui.menu(self.entries()), "14")  # Enter picks what the mouse marked
         self.assertTrue(lit[0] and "Create a new branch" in lit[0][0])
+
+    def test_the_option_under_the_mouse_lights_up_when_the_menu_opens(self):
+        """Old: after a click, the menu that opened did not know where the mouse was until it moved."""
+        other = [item(str(n), f"Option {n}") for n in range(9)]
+        lit = []
+        look = lambda t: lit.append([line for line in t.screen.lines() if "│▌" in line]) or []  # noqa: E731
+        ui = self.session(on_text("Create a new branch", "press"), look, esc(), look, key("down"), esc())
+        self.assertEqual(ui.menu(self.entries()), "14")
+        ui.menu([*other, item("0", "Back", foot=True)])  # the mouse is still there
+        self.assertRegex(lit[0][0], r"▌ Option \d")
+        ui.menu(self.entries())  # Esc goes back, and the mouse is still what is being used
+        self.assertIn("Create a new branch", lit[1][0])
+
+    def test_with_the_keyboard_the_mouse_that_rests_somewhere_marks_nothing(self):
+        ui = self.session(on_text("Create a new branch", "move"), enter(), assert_on_screen("▌ See branches"), enter())
+        ui.menu(self.entries())
+        self.assertEqual(ui.menu(self.entries()), "13")
+
+    def test_the_wheel_marks_what_gets_under_the_mouse(self):
+        """Old: the options moved and the mark went with them."""
+        entries = [item(str(i), f"Option {i}") for i in range(1, 41)] + [item("0", "Back", foot=True)]
+        under = []
+
+        def look(terminal):
+            line = terminal.screen.lines()[place[1]]
+            under.append("▌" in line)
+            return []
+
+        place = [0, 0]
+
+        def begin(terminal):
+            place[:] = terminal.screen.find("Option 3")
+            return [Mouse(*place, "move")]
+
+        steps = [step for _ in range(4) for step in (lambda _: [wheel(-1, *place)], look)]
+        ui = self.session(begin, look, *steps, esc(), rows=12)
+        ui.menu(entries)
+        self.assertEqual(under, [True] * 5)
 
     def test_click_outside_any_button_does_nothing(self):
         ui = self.session(click(0, 0), enter())

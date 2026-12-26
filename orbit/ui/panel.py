@@ -12,6 +12,7 @@ from orbit.ui.text import cut, pad, tail, width
 
 MAP = 2 + 3 * ACTIVITY_WEEKS - 1  # width of the map: the initial of the day and a square per week
 SMALL_MAP = 2 + 2 * ACTIVITY_WEEKS - 1  # and with less air
+SPARK = "▁▂▃▄▅▆▇"  # without the full block: it would touch the row above
 LEVELS = (("·", "gray"), ("■", "level1"), ("■", "level2"), ("■", "level3"), ("■", "level4"))
 
 
@@ -41,6 +42,18 @@ def map_rows(activity, today=None, weeks=ACTIVITY_WEEKS, gap="  "):
             + gap.join(" " if day > today else square(activity.get(day, 0)) for day in days)
         )
     return rows
+
+
+def spark(activity, today=None):
+    """One bar per week, as tall as the week's commits compared with the busiest one."""
+    start, totals = first_day(today or datetime.date.today()), [0] * ACTIVITY_WEEKS
+    for day, commits in activity.items():
+        week = (day - start).days // 7
+        if 0 <= week < ACTIVITY_WEEKS:
+            totals[week] += commits
+    top = max(totals) or 1
+    heights = [max(1, round(n / top * (len(SPARK) - 1))) if n else 0 for n in totals]
+    return "".join(style.green(SPARK[h]) if h else style.gray(SPARK[0]) for h in heights)
 
 
 def about(status):
@@ -174,16 +187,17 @@ def map_room(columns):
 
 
 def everything(status, folder, room, today=None):
-    """All that is known, in seven rows: a fact in each one and, beside them, the map of activity."""
+    """All that is known: a fact in each row and, beside them, the map of activity. If it does not fit, one more row has
+    a bar for each week."""
     side = map_room(room) if status.has_git else 0
-    rows = _facts(status, folder, room - side - 3 if side else room)
+    rows = _facts(status, folder, room - side - 3 if side else room, bars=not side)
     if not side:
         return rows
     drawing = map_rows(status.activity, today, gap="  " if side == MAP else " ")
     return [pad(row, room - side) + line for row, line in zip([*rows, *[""] * (7 - len(rows))], drawing, strict=True)]
 
 
-def _facts(status, folder, room):
+def _facts(status, folder, room, bars=False):
     rows = [("panel.tests", _tests(status))]
     rows += [("panel.starts_with", status.start)] if status.start else []
     rows.append(("panel.folder", str(folder)))
@@ -192,6 +206,7 @@ def _facts(status, folder, room):
             ("panel.changes_title", changes(status)),
             rows[0],
             ("panel.last_commit", None),
+            *([("panel.activity", spark(status.activity))] if bars else []),
             ("panel.github", _github(status)),
             ("panel.branch", style.cyan(status.branch)),
             *rows[1:],
@@ -202,21 +217,33 @@ def _facts(status, folder, room):
     return _in_rows([(n, last_commit(status, room - names) if value is None else value) for n, value in rows], room)
 
 
-def toggle(opened):
-    """What unfolds the properties, for the edge of their card."""
-    return style.color("key", t("menu.less" if opened else "menu.more"))
+def toggle(opened, lit=False):
+    """The button that unfolds the properties, for the edge of their card."""
+    return style.box(t("menu.less") + " ▲" if opened else t("menu.more") + " ▼", lit)
 
 
 class Board:
-    """How the project is, for the top of its menu. `variants` gives it from the tallest to the shortest, and the menu
+    """How the project is, for its menu. `variants` gives it from the tallest to the shortest, and the menu
     uses the first one that leaves room for the options."""
 
     def __init__(self, status, folder):
         self.status, self.folder = status, folder
-        self.opened = preferences.get("properties")
+        self.opened, self.lit = preferences.get("properties"), False  # `lit`: the mouse is on its button
 
     def unfold(self):
         self.opened = preferences.flip("properties")
+
+    def folded(self, columns):
+        return self._card(self._few(columns - cards.EDGES), columns)
+
+    def tallest(self, columns):
+        """Rows of all of it."""
+        return len(everything(self.status, self.folder, columns - cards.EDGES)) + 2
+
+    def button_place(self, columns):
+        """(first column, the one after the last) of its button."""
+        size = width(toggle(self.opened))
+        return columns - 3 - size, columns - 3
 
     def __call__(self, columns):
         """For the menu as plain text."""
@@ -224,13 +251,13 @@ class Board:
 
     def variants(self, columns):
         room = columns - cards.EDGES
-        found = [self._card(self._few(room), columns), self._few(columns), []]
+        found = [self.folded(columns), self._few(columns), []]
         if self.opened:
             found.insert(0, self._card(everything(self.status, self.folder, room), columns))
         return found
 
     def _card(self, lines, columns):
-        return cards.card(lines, columns, t("panel.properties"), toggle(self.opened))
+        return cards.card(lines, columns, t("panel.properties"), toggle(self.opened, self.lit))
 
     def _few(self, room):
         status = self.status

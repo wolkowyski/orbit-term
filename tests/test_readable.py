@@ -213,7 +213,9 @@ class SignsTests(ProgramTestCase):
         self.add_project("One")
         P.projects[0]["favorite"] = True
         store.save(P.projects)
-        terminal = FakeTerminal([enter(), *text("5"), enter(), esc(), esc(), key("right"), key("up"), enter()], 110, 40)
+        terminal = FakeTerminal(
+            [enter(), *text("6"), enter(), esc(), *text("  "), esc(), *text("exit"), enter()], 110, 40
+        )
         terminal.signs = signs.table()
         written, real = [], terminal.write
         terminal.write = lambda data: (written.append(data), real(data))
@@ -245,9 +247,27 @@ class NothingIsLostTests(ProgramTestCase):
         themes = {"terminal", "night", "light", "contrast", "ember", "phosphor", "python", "amber", "forest"}
         self.assertLessEqual(themes | {"graphite", "ocean", "sakura"}, set(style.available_themes()))
 
+    def test_every_option_of_the_version_before_is_there(self):
+        """They changed their place: Git has tabs, and what is done every day is in the menu of the project."""
+        catalog.load()
+        git = "commit changes summary stash discard history show_commit search revert rename recover delete_last "
+        git += (
+            "branches switch_branch new_branch merge delete_branch upload download github connection release tag zip "
+        )
+        git += "trash delete_repo"
+        self.assertEqual({f"git:{name}" for name in git.split()}, {o[0] for _, some in catalog.GIT_TABS for o in some})
+        project = "run:start run:tests run:commands git:menu code:menu deps:menu notes:open open:menu settings:menu"
+        found = status.Status()
+        found.has_git = True
+        P.activate(store.new_project("x", self.folder))
+        self.addCleanup(P.deactivate)
+        self.assertLessEqual(set(project.split()), {o[0] for _, some in app._options(found) for o in some})
+        home_options = {"add", "scan", "clone", "search", "activity", "tools", "settings", "take_out", "exit"}
+        self.assertEqual(set(home.OPTIONS), home_options)
+
     def test_the_tools(self):
         self.run_program(
-            *text("6"),
+            *text("tools"),
             enter(),
             lambda t: self.assertIsNotNone(t.screen.find("Run every test")) or [],
             *text("1"),
@@ -263,7 +283,7 @@ class NothingIsLostTests(ProgramTestCase):
             lambda t: self.assertIsNotNone(t.screen.find("tests/run.py")) or [],
             enter(),
             esc(),
-            *text("9"),
+            *text("exit"),
             enter(),
         )
 

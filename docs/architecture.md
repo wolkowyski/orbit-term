@@ -60,33 +60,51 @@ function, the function asks what it needs with `ui.ask`, `ui.confirm` or `ui.men
 Orbit is used in windows of 60 columns and of 200, so no screen has fixed positions. Two modules decide, from the size
 they get:
 
-- `home_look.py`, the first screen. With 84 columns or more the options are beside the projects; with fewer, under them.
-  A project takes two rows while they fit, and one if there are many. The logo has two sizes and a one-line version, and
-  gives up its place before a project does. The list scrolls inside its card, so the options are always in view.
+- `home_look.py`, the first screen. The projects and, beside them, how the marked one is; under both, always in the same
+  place, three cards with what else can be done. With fewer than 94 columns, how it is goes under the list. The list is as
+  tall as what is beside it and only grows with more projects, so one alone does not take the window. A project takes two
+  rows if there are few and one if there are many, and the list scrolls inside its card. The logo has two sizes and a
+  one-line version, and gives up its place before a project does.
 - `ui/menu_look.py`, every menu. Each section is a card. It tries several ways of placing them, from the most
   comfortable (one under the other) to the most compact (side by side, without frames), and keeps the first one in which
-  everything is in view.
+  everything is in view. The room of what can unfold, of the tallest tab and of the longest explanation is kept, so
+  nothing moves while a menu is used.
 
-`ui/cards.py` has the frames. A help line that does not fit leaves out its middle keys, and buttons that do not fit are
-shared out between rows; nothing fixed is cut. `tests/test_fits.py` walks through the program in 15 window sizes and
+`ui/cards.py` has the frames. Buttons that do not fit are shared out between rows; nothing fixed is cut. `tests/test_fits.py` walks through the program in 15 window sizes and
 two languages and fails if a row is wider than the window.
 
 ### The same language in every screen
 
-- **What is needed now is in view, and the rest unfolds.** The properties of a project show the usual until the space bar
-  asks for everything. An option with `more=True` waits behind *See more*, that is the same in every menu, and searching
-  finds it all the same.
-- **Every option has a number,** also the ones that change. Typing it lights the option up before Enter chooses it.
+- **An option is next to what it is about, and near.** What is done every day is in the menu of the project, in three
+  cards: working, Git and the project. A menu with many options has a tab for each kind of thing (`tabs=True`), so all of
+  them are one step away and only a few are in view. There is one *See more*, the one of the properties of a project.
+- **Numbers are for what is used all the time:** the projects, the menus of actions and the lists to pick one thing from
+  (`numbers=True`). Typing one lights its option up before Enter chooses it. Settings, what is marked, what is found and
+  the buttons have none.
+- **What is done with a menu goes in a row of buttons under it:** going back, applying, adding one, marking all.
 - **Only what the name does not say is explained,** and only for the marked option, in the row under the menu.
+- **The only key that is always in view is F1.** The help shows first the keys of the screen that is open (`keys_help`).
 - **There is one box to type in,** `ui/textfield.py`, with the same keys everywhere.
 - **Color means something.** Yellow is work to save, green is fine, red is a problem or a danger, and the color of the
-  theme says where you are. The keys at the bottom are the quietest thing on the screen.
+  theme says where you are.
+- **What is under the mouse is always marked,** also when a menu opens or scrolls and the mouse does not move: the loop
+  tells the screen (`_point` in `ui/screen.py`).
+
+### Other windows
+
+A program can open in a terminal of its own (`project/own_terminal.py`): the one Orbit is being used in or, if it is not
+known, the first of a list. It runs a small script there that says what it runs and waits for Enter at the end, so the
+error of a program that fails at once can be read. Whatever Orbit starts gets nowhere to write (`start_quietly`):
+terminals, editors and browsers talk about themselves, and it would be drawn over the screen.
+
+An option that fails does not close Orbit (`actions.safely`). It says what happened and leaves the details in
+`last_error.txt`, in the data folder.
 
 ### The logo
 
 It is pixel art (`ui/logo.py`). Each letter of the terminal holds two square pixels, its upper and its lower half, so
 nothing is stretched and any font can draw it. There are two drawings, each one made for its size. The satellite moves
-whole pixels around the ring, and the part of the ring behind it fades.
+whole pixels around the ring, and the part of the ring behind it fades. The logo of the README is the same, with curves.
 
 ### Colors that look the same everywhere
 
@@ -206,8 +224,11 @@ On Linux the packed program looks for libraries in its own folder. `release_libr
 Orbit starts, so Git and npm use the ones of the system.
 
 PyInstaller packs what it sees imported, and the actions are named as text, so the build lists every module of Orbit by
-itself. `tools/standalone/check.py` uses the result as a person would, and loads every action with the Python inside. The `Download` workflow runs it on Windows and Linux with
-every change, and publishes both files when a tag is pushed.
+itself. `tools/standalone/check.py` uses the result as a person would, and loads every action with the Python inside. The
+`Download` workflow runs it on Windows and Linux with every change, and publishes both files when a tag is pushed.
+
+Somebody can unpack a version over the one before, and what that one had and this one does not stays there. So nothing is
+taken from a folder without looking at it: a theme without a name is of a version before 2.3.
 
 ## How to add something
 

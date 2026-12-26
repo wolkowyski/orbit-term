@@ -27,9 +27,53 @@
 <path d="M264,174 C264,206 186,196 186,222" fill="none" stroke="#7DCFFF" stroke-width="2" class="flow"/>
 <path d="M290,174 C290,206 196,196 196,222" fill="none" stroke="#7AA2F7" stroke-width="2" class="flow"/>
 <circle cx="180" cy="262" r="40" fill="#171A24"/>
-<path d="M151.7,290.3 A40,40 0 0 1 208.3,233.7" fill="none" stroke="#7DCFFF" stroke-width="7" stroke-linecap="round"/>
-<path d="M208.3,233.7 A40,40 0 0 1 151.7,290.3" fill="none" stroke="#3D6E8C" stroke-width="7" stroke-linecap="round"/>
-<g class="turn"><circle cx="208.3" cy="233.7" r="10" fill="#0F1117"/><circle cx="208.3" cy="233.7" r="7" fill="#E0AF68"/></g>
+<mask id="gap" maskUnits="userSpaceOnUse" x="100" y="182" width="160" height="160"><rect x="100" y="182" width="160" height="160" fill="#fff"/><circle cx="208.28" cy="233.72" r="14.4"/></mask>
+<g class="turn">
+<g mask="url(#gap)" fill="none" stroke-width="7">
+<path d="M208.28,233.72 A40,40 0 0 1 192.03,300.15" stroke="#2E4658"/>
+<path d="M192.36,300.04 A40,40 0 0 1 187.92,301.21" stroke="#2F485A"/>
+<path d="M188.27,301.14 A40,40 0 0 1 183.73,301.83" stroke="#314B5E"/>
+<path d="M184.08,301.79 A40,40 0 0 1 179.49,302.00" stroke="#334F62"/>
+<path d="M179.84,302.00 A40,40 0 0 1 175.26,301.72" stroke="#355267"/>
+<path d="M175.61,301.76 A40,40 0 0 1 171.09,300.99" stroke="#37556B"/>
+<path d="M171.43,301.07 A40,40 0 0 1 167.01,299.83" stroke="#39596F"/>
+<path d="M167.34,299.94 A40,40 0 0 1 163.08,298.24" stroke="#3B5C73"/>
+<path d="M163.40,298.39 A40,40 0 0 1 159.34,296.25" stroke="#3D6077"/>
+<path d="M159.64,296.43 A40,40 0 0 1 155.83,293.87" stroke="#3F637B"/>
+<path d="M156.11,294.08 A40,40 0 0 1 152.59,291.13" stroke="#416780"/>
+<path d="M152.85,291.37 A40,40 0 0 1 149.66,288.07" stroke="#436A84"/>
+<path d="M149.89,288.33 A40,40 0 0 1 147.07,284.71" stroke="#456D88"/>
+<path d="M147.27,285.00 A40,40 0 0 1 144.86,281.10" stroke="#47718C"/>
+<path d="M145.02,281.41 A40,40 0 0 1 143.03,277.28" stroke="#497490"/>
+<path d="M143.17,277.60 A40,40 0 0 1 141.62,273.28" stroke="#4B7895"/>
+<path d="M141.72,273.61 A40,40 0 0 1 140.64,269.15" stroke="#4D7B99"/>
+<path d="M140.71,269.50 A40,40 0 0 1 140.11,264.95" stroke="#4F7F9D"/>
+<path d="M140.14,265.29 A40,40 0 0 1 140.02,260.71" stroke="#5182A1"/>
+<path d="M140.01,261.06 A40,40 0 0 1 140.38,256.48" stroke="#5385A5"/>
+<path d="M140.34,256.83 A40,40 0 0 1 141.19,252.32" stroke="#5589A9"/>
+<path d="M141.11,252.66 A40,40 0 0 1 142.43,248.27" stroke="#568CAE"/>
+<path d="M142.31,248.60 A40,40 0 0 1 144.09,244.37" stroke="#5890B2"/>
+<path d="M143.94,244.69 A40,40 0 0 1 146.16,240.67" stroke="#5A93B6"/>
+<path d="M145.98,240.97 A40,40 0 0 1 148.61,237.21" stroke="#5C96BA"/>
+<path d="M148.39,237.48 A40,40 0 0 1 151.41,234.03" stroke="#5E9ABE"/>
+<path d="M151.17,234.28 A40,40 0 0 1 154.53,231.16" stroke="#609DC2"/>
+<path d="M154.26,231.38 A40,40 0 0 1 157.94,228.63" stroke="#62A1C7"/>
+<path d="M157.65,228.83 A40,40 0 0 1 161.59,226.49" stroke="#64A4CB"/>
+<path d="M161.28,226.65 A40,40 0 0 1 165.45,224.74" stroke="#66A8CF"/>
+<path d="M165.13,224.87 A40,40 0 0 1 169.48,223.41" stroke="#68ABD3"/>
+<path d="M169.14,223.50 A40,40 0 0 1 173.62,222.51" stroke="#6AAED7"/>
+<path d="M173.28,222.57 A40,40 0 0 1 177.84,222.06" stroke="#6CB2DC"/>
+<path d="M177.49,222.08 A40,40 0 0 1 182.08,222.05" stroke="#6EB5E0"/>
+<path d="M181.73,222.04 A40,40 0 0 1 186.29,222.50" stroke="#70B9E4"/>
+<path d="M185.95,222.44 A40,40 0 0 1 190.44,223.39" stroke="#72BCE8"/>
+<path d="M190.10,223.30 A40,40 0 0 1 194.46,224.71" stroke="#74C0EC"/>
+<path d="M194.14,224.58 A40,40 0 0 1 198.33,226.45" stroke="#76C3F0"/>
+<path d="M198.02,226.29 A40,40 0 0 1 201.99,228.59" stroke="#78C6F5"/>
+<path d="M201.70,228.40 A40,40 0 0 1 205.40,231.10" stroke="#7ACAF9"/>
+<path d="M205.13,230.88 A40,40 0 0 1 208.28,233.72" stroke="#7CCDFD"/>
+</g>
+<circle cx="208.28" cy="233.72" r="9.0" fill="#E0AF68"/>
+</g>
 <path d="M171,245 L191,262 L171,279" fill="none" stroke="#E6E9F2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M166,306 V336" fill="none" stroke="#9ECE6A" stroke-width="2" class="flow"/>
 <path d="M180,306 V336" fill="none" stroke="#F7768E" stroke-width="2" class="flow"/>

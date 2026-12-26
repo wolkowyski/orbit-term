@@ -61,6 +61,7 @@ class LiveTestsScreen(Screen):
         self.hover = -1
         self.mouse_mode = False
         self.message = ""
+        self.keys_help = t("live.help_bar")
 
     # --- reading ---
 
@@ -114,8 +115,6 @@ class LiveTestsScreen(Screen):
             self.focus = (self._focused(labels) + (1 if key.name == "right" else -1)) % len(labels)
         elif key.name in ("up", "down") and self.run.failures:
             self.shown = (self.shown + (1 if key.name == "down" else -1)) % len(self.run.failures)
-        elif (number := buttons.pressed(key, labels)) is not None:
-            self.press(labels[number][0])
         elif key.name == "enter":
             self.press(labels[self._focused(labels)][0])
         elif key.name == "esc":
@@ -164,10 +163,10 @@ class LiveTestsScreen(Screen):
         lines += self._result_card(wide)
         labels = self.labels()
         lit = self.hover if self.mouse_mode else self._focused(labels)
-        boxes, places = buttons.draw(buttons.numbered([label for _, label in labels]), lit, wide)
+        boxes, places = buttons.draw([label for _, label in labels], lit, wide)
         for i, (row, start, end) in enumerate(places):
             zones[("button", i)] = (len(lines) + row, left + start, left + end)
-        lines += [*boxes, *style.key_rows(t("live.help_bar"), wide)]
+        lines += [*boxes, style.help_line()]
         top = max(0, (rows - len(lines)) // 2)
         zones = {key: (row + top, a, b) for key, (row, a, b) in zones.items()}
         frame = Frame(

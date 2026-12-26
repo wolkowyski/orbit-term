@@ -34,7 +34,7 @@ class Session:
         self.transcript = Transcript()
         self.slides = False  # the sliding transition between menus (switched on by the app, per its settings)
         self._trail = []  # the menus shown on the way here, to know if the next one goes deeper or back
-        self.notice = ""  # how the last action ended, for the first screen
+        self.notice = ""  # how the last action ended, for the menu one goes back to
         self.place = ()  # the names of where the user is, for the top of the pages of text
         self._input = input_function
         self._print = output
@@ -189,10 +189,11 @@ class Session:
         if last:
             self.transcript.mark_seen()
 
-    def menu(self, entries, header=(), shortcuts=None, esc=None, search=True, screen_class=MenuScreen, **options):
-        """A menu of buttons. Returns the chosen key."""
-        screen = screen_class(entries, header=header, shortcuts=shortcuts, esc=esc, search=search, **options)
+    def menu(self, entries, header=(), screen_class=MenuScreen, **options):
+        """A menu. Returns the chosen key."""
+        screen = screen_class(entries, header=header, **options)
         if self.full_screen:
+            screen.notice = self.take_notice()
             return self.run(screen, slide=self._direction(screen))
         for line in screen.plain_lines():
             self._print(line)
@@ -298,11 +299,11 @@ class Session:
         )
         return text if key == "ok" else None
 
-    def help(self):
-        """Every key there is."""
+    def help(self, keys=""):
+        """Every key there is, the ones of the screen that is open first."""
         from orbit.ui.help_screen import HelpScreen
 
-        self.run(HelpScreen())
+        self.run(HelpScreen(keys))
 
     # --- running programs ---
 

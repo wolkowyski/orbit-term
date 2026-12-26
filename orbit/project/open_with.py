@@ -1,15 +1,14 @@
 """Opening the project with other programs: the editor, the file explorer, a terminal or the browser."""
 
 import re
-import webbrowser
 from pathlib import Path
 
 from orbit import ui
 from orbit.core import project as P
 from orbit.git.runner import run
 from orbit.i18n import t
-from orbit.project import runner, version
-from orbit.system import edit, open_in_explorer
+from orbit.project import own_terminal, version
+from orbit.system import edit, open_in_explorer, open_page
 from orbit.ui import style
 from orbit.ui.menu_screen import back, numbered
 
@@ -23,7 +22,7 @@ def open_menu():
     if notes:
         options.append(("open.notes_file", notes, lambda: open_in_editor(P.folder() / notes)))
     rows = [*numbered((t(name), extra) for name, extra, _ in options), back()]
-    choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_open"))])
+    choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_open"))], numbers=True)
     ui.clear()
     if choice != "0":
         options[int(choice) - 1][2]()
@@ -62,7 +61,7 @@ def open_folder():
 
 
 def open_terminal():
-    if not runner.open_terminal(P.folder()):
+    if not own_terminal.open_terminal(P.folder()):
         ui.say(style.red(t("run.no_terminal")))
 
 
@@ -78,7 +77,7 @@ def web_address(remote=None):
 def open_web():
     address = web_address()
     if address:
-        webbrowser.open(address)
+        open_page(address)
         ui.say(style.green(t("open.opened", name=address)))
     else:
         ui.say(style.yellow(t("sync.not_connected")))

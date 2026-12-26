@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from orbit.constants import APP_NAME
+from orbit.i18n import t
 from orbit.ui import colors
 from orbit.ui.text import cut, pad, strip_ansi, width
 
@@ -138,12 +139,15 @@ def _bar(spec):
 
 
 def available_themes():
-    """The usual one, the dark ones, the light ones and the one of the terminal. A broken one is left out."""
+    """The usual one, the dark ones, the light ones and the one of the terminal. One that is broken is left out, and so
+    are the ones without a name: they are of a version before 2.3, still there if a new one was unpacked over it."""
     found = {}
     for path in THEMES_DIR.glob("*.json"):
         try:
-            back = (read_theme(path.stem).get("base") or {}).get("bg", "#000000")
-            found[path.stem] = (path.stem == TERMINAL_THEME, colors.light(back) > 0.18, path.stem != DEFAULT_THEME)
+            theme = read_theme(path.stem)
+            back = (theme.get("base") or {}).get("bg", "#000000")
+            if theme.get("name"):
+                found[path.stem] = (path.stem == TERMINAL_THEME, colors.light(back) > 0.18, path.stem != DEFAULT_THEME)
         except (OSError, ValueError, AttributeError):
             continue
     return sorted(found, key=lambda name: (*found[name], name))
@@ -371,41 +375,34 @@ def head(*crumbs, right=""):
 
 
 def keys(text):
-    """The help at the bottom, that has to be there without calling for attention: «[Esc] back», with the key a bit
-    lighter than what it does."""
+    """Keys and what they do, «[Esc] cancel», without calling for attention: the key a bit lighter than the rest."""
     if not _enabled:
         return text.replace("[", "").replace("]", "")
     parts = [part for part in re.split(r"(\[[^]]+\])", text) if part]
     return "".join(color("key", part[1:-1]) if part.startswith("[") else gray(part) for part in parts)
 
 
-def key_rows(text, columns):
-    """The keys of a help line, never cutting one in two: in one row if at most two of them have to be left out for it
-    (the last ones before F1), and if not in two rows of about the same length."""
-    groups = [group for group in re.split(r"\s{2,}", text.strip()) if group]
-
-    def size(some):
-        return width("  ".join(some).replace("[", "").replace("]", ""))
-
-    for left_out in range(3):
-        some = [*groups[: len(groups) - 1 - left_out], groups[-1]]
-        if len(some) >= 3 and size(some) <= columns:
-            return [keys("  ".join(some))]
-    while len(groups) > 1:
-        for first in range(-(-len(groups) // 2), len(groups)):
-            if size(groups[:first]) <= columns and size(groups[first:]) <= columns:
-                return [keys("  ".join(groups[:first])), keys("  ".join(groups[first:]))]
-        del groups[-2 if len(groups) > 2 else -1]
-    return [keys(cut(groups[0], columns))]
+def help_line():
+    """The only help that is always in view: which key has all of it."""
+    return keys(t("menu.help_line"))
 
 
 def box(label, active):
     """A button: highlighted or not. With brackets if there is no background of its own to draw it with."""
     if _enabled and (active or BOX):
-        return f"{HIGHLIGHT if active else BOX}  {label}  {RESET}"
+        back = HIGHLIGHT if active else BOX
+        label = strip_ansi(label) if active else label.replace(RESET, RESET + back)
+        return f"{back}  {label}  {RESET}"
     if _enabled:
         return f"{cyan('[')} {label} {cyan(']')}"
     return f"[ {label} ]" if active else f"  {label}  "
+
+
+def under_the_mouse(text, lit):
+    """What can be clicked and is not a button of its own, like the name of a tab."""
+    if not _enabled:
+        return text
+    return f"{BOX or INVERSE}{text}{RESET}" if lit else gray(text)
 
 
 def chip(text):

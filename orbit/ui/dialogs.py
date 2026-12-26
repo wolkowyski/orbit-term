@@ -5,7 +5,7 @@ from orbit.ui.screen import Frame, Screen, hit
 from orbit.ui.text import cut, split_rows_by_words, wrap_words
 from orbit.ui.textfield import TextField
 
-CARD = 80  # widest card
+CARD, WIDEST = 80, 100  # the usual width of the card, and up to where it grows to have its buttons in one row
 
 
 class Button:
@@ -140,7 +140,7 @@ class Dialog(Screen):
                 self.activate(self.focus)
             return
         if self.field is None and key.is_char():
-            index = self.shortcuts.get(key.char.lower(), buttons.pressed(key, self.buttons))
+            index = self.shortcuts.get(key.char.lower())
             if index is not None:
                 self.activate(index)
 
@@ -172,7 +172,9 @@ class Dialog(Screen):
 
     def render(self, columns, rows):
         usable = max(16, columns - 1)
-        card = min(CARD, usable)
+        rows_of_buttons = self.button_rows or (len(self.buttons),)
+        needs = max(buttons.size([b.label for b in self.buttons][:n]) for n in rows_of_buttons) if self.buttons else 0
+        card = min(usable, max(CARD, min(needs + 6, WIDEST)))
         left, room = (usable - card) // 2, card - 6  # inside: a border and two spaces on each side
         above, below, zones, cursor = [], [], {}, None  # what scrolls, and what is always in view
         for text, kind in self.lines:
@@ -218,10 +220,8 @@ class Dialog(Screen):
         )
 
     def _place_buttons(self, rows, zones, room):
-        """The buttons in their rows. If the ones of a row do not fit in it, they take more. With a box to type in, a
-        number is part of what is typed, so they have none."""
+        """The buttons in their rows. If the ones of a row do not fit in it, they take more."""
         labels = [button.label for button in self.buttons]
-        labels = buttons.numbered(labels) if self.field is None else labels
         indexes, groups = list(range(len(self.buttons))), []
         for count in self.button_rows or (len(self.buttons),):
             groups.append(indexes[:count])
@@ -230,7 +230,7 @@ class Dialog(Screen):
             if number:
                 rows.append("")
             lit = next((place for place, i in enumerate(group) if self.lit(i)), -1)
-            boxes, places = buttons.draw([labels[i] for i in group], lit, room)
+            boxes, places = buttons.draw([labels[i] for i in group], lit, room, air=1)
             for i, (row, start, end) in zip(group, places, strict=True):
                 zones[("b", i)] = (len(rows) + row, start, end)
             rows += boxes

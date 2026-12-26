@@ -2,11 +2,12 @@
 from here, so a new action shows up everywhere by adding a line. Actions are written as «module:function» and their
 module is only read when one runs, so having many does not make Orbit slower to open."""
 
+import traceback
 from importlib import import_module
 
-from orbit import ui
+from orbit import __version__, ui
 from orbit.core import project as P
-from orbit.core import recents
+from orbit.core import recents, store
 from orbit.i18n import about, t
 from orbit.ui import style
 
@@ -72,8 +73,7 @@ def offered():
 
 
 def run(action_id):
-    """Runs an action. An unexpected error is shown and Orbit stays open (Ctrl+C still leaves). Afterwards, if the
-    action said something that has not been seen yet, the usual pause."""
+    """Runs an action."""
     action = _registry[action_id]
     if P.current is not None and not P.folder().is_dir() and not action_id.startswith("settings:"):
         ui.say(style.yellow(t("main.folder_gone", path=P.folder())))
@@ -83,13 +83,34 @@ def run(action_id):
         recents.remember(P.current.folder_text, action_id)
     session, before = ui.current(), ui.current().place
     session.place = (*([P.current.name] if P.current else []), action.name())
+    safely(action.call)
+    session.place = before
+
+
+def safely(function):
+    """Orbit survives any failure of what it does: it says what happened, where the details are, and goes on. Then, if
+    something was said that was not seen yet, the usual pause."""
+    result = None
     try:
-        action.call()
+        result = function()
     except (KeyboardInterrupt, EOFError):
         raise
-    except Exception as error:  # noqa: BLE001 - Orbit must survive any failure of an action
+    except Exception as error:  # noqa: BLE001 - whatever it is
+        what = f"{type(error).__name__}: {error}"
         ui.say("")
-        ui.say(style.red(t("common.unexpected_error", error=error)))
-        ui.say(style.gray(t("common.still_open")))
+        ui.say(style.red(t("common.unexpected_error", error=what)))
+        if details := _keep_details():
+            ui.say(style.gray(t("common.error_details", path=details)))
     ui.pause_if_unseen()
-    session.place = before
+    return result
+
+
+def _keep_details():
+    """Leaves the last error in the data folder, to be able to tell what happened. Returns the file, or None."""
+    path = store.data_folder() / "last_error.txt"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"Orbit {__version__}\n{traceback.format_exc()}", encoding="utf-8")
+    except OSError:
+        return None
+    return path

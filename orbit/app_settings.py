@@ -13,7 +13,7 @@ from orbit.ui.menu_screen import Entry, MenuScreen, back, item, numbered, sectio
 
 
 def theme_name(name):
-    return style.read_theme(name)["name"]
+    return style.read_theme(name).get("name", name)
 
 
 def swatch(name):
@@ -115,7 +115,7 @@ def restore_backup():
             names = []
         when = time.strftime("%d/%m/%Y %H:%M", time.localtime(path.stat().st_mtime))
         rows.append(item(str(number), f"{when}  ·  {t('list.projects', n=len(names))}", ", ".join(names[:4])))
-    choice = ui.menu([*rows, back()], header=[style.head(t("list.settings"), t("main.restore_backup"))])
+    choice = ui.menu([*rows, back()], header=[style.head(t("list.settings"), t("main.restore_backup"))], numbers=True)
     if choice == "0":
         return
     ui.clear()
@@ -149,32 +149,32 @@ def app_settings():
 
         rows = [
             section(t("main.group_look")),
-            item("1", t("main.theme"), theme_name(style.theme())),
-            item("2", t("main.own_background"), yes_no("own_background"), about=i18n.about("app:background")),
-            item("3", t("main.language"), i18n.language_name(i18n.language())),
+            item("theme", t("main.theme"), theme_name(style.theme())),
+            item("background", t("main.own_background"), yes_no("own_background"), about=i18n.about("app:background")),
+            item("language", t("main.language"), i18n.language_name(i18n.language())),
             section(t("main.group_moves")),
-            item("4", t("main.moving_logo"), yes_no("moving_logo")),
-            item("5", t("main.opening_animation"), yes_no("opening_animation")),
-            item("6", t("main.transitions"), yes_no("transitions"), about=i18n.about("app:transitions")),
-            section(t("main.group_data"), more=True),
-            item("restore", t("main.restore_backup"), about=i18n.about("app:restore"), more=True),
-            item("data", t("main.open_data_folder"), about=str(store.data_folder()), more=True),
-            item("backups", t("main.open_backups_folder"), about=str(store.backups_folder()), more=True),
-            item("trash", t("main.open_trash_folder"), about=str(trash.folder()), more=True),
+            item("logo", t("main.moving_logo"), yes_no("moving_logo")),
+            item("opening", t("main.opening_animation"), yes_no("opening_animation")),
+            item("transitions", t("main.transitions"), yes_no("transitions"), about=i18n.about("app:transitions")),
+            section(t("main.group_data")),
+            item("restore", t("main.restore_backup"), about=i18n.about("app:restore")),
+            item("data", t("main.open_data_folder"), about=str(store.data_folder())),
+            item("backups", t("main.open_backups_folder"), about=str(store.backups_folder())),
+            item("trash", t("main.open_trash_folder"), about=str(trash.folder())),
             back(),
         ]
-        choice = ui.menu(rows, header=[style.head(t("list.settings"))], focus=focus)
+        choice = ui.menu(rows, header=[style.head(t("list.settings"))], focus=focus, beside=True)
         if choice == "0":
             return
         focus = choice
         ui.clear()
         {
-            "1": choose_theme,
-            "2": lambda: switch("own_background"),
-            "3": choose_language,
-            "4": lambda: switch("moving_logo"),
-            "5": lambda: switch("opening_animation"),
-            "6": lambda: switch("transitions"),
+            "theme": choose_theme,
+            "background": lambda: switch("own_background"),
+            "language": choose_language,
+            "logo": lambda: switch("moving_logo"),
+            "opening": lambda: switch("opening_animation"),
+            "transitions": lambda: switch("transitions"),
             "restore": restore_backup,
             "data": lambda: open_folder(store.data_folder()),
             "backups": lambda: open_folder(store.backups_folder()),

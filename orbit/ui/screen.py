@@ -35,8 +35,26 @@ def hit(zones, line, column):
     return next((key for key, (row, start, end) in zones.items() if row == line and start <= column < end), None)
 
 
+def closest(places, here, name):
+    """The key of the place that is next to `here` going «up», «down», «left» or «right», or None. places: {key: (line,
+    first column, column after the last)}. Up and down stay in the column if there is something in it."""
+    row, start, end = here
+    step = 1 if name in ("down", "right") else -1
+    if name in ("up", "down"):
+        ahead = {key: place for key, place in places.items() if (place[0] - row) * step > 0}
+        ahead = {key: place for key, place in ahead.items() if place[1] < end and start < place[2]} or ahead
+        return min(ahead, key=lambda key: (abs(ahead[key][0] - row), abs(ahead[key][1] - start)), default=None)
+    ahead = {key: place for key, place in places.items() if (place[1] - start) * step > 0}
+    return min(ahead, key=lambda key: (abs(ahead[key][1] - start), abs(ahead[key][0] - row)), default=None)
+
+
 class Screen:
+    """keys_help: «[Enter] open  [Esc] back», the keys of this screen, that F1 shows before the ones of all of them.
+    None: F1 is one more key."""
+
     marquee_delay = 0.0
+    keys_help = ""
+    session = None
 
     def __init__(self):
         self.done = False
@@ -68,6 +86,7 @@ class Screen:
         return self.marquee.tick(now)
 
 
+SAME = object()  # the mouse is on what it was
 SLIDE_STEPS = (8, 5, 3, 1)  # columns away from its place in each frame of the sliding transition
 SLIDE_FRAME = 0.022  # seconds per frame: the whole slide takes less than a tenth of a second
 
@@ -80,15 +99,14 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
     painter.invalidate()
     if slide:
         _slide_in(screen, terminal, painter, viewport, slide)
+    pressed = False
+    under = None  # what the mouse was on, if it may be on another thing now: the screen is new, or it scrolled
     while not screen.done:
         columns, rows = terminal.size()
-        frame = screen.render(columns, rows)
-        viewport.header, viewport.footer = frame.header, frame.footer
-        viewport.stick_to_end = frame.stick_to_end
-        visible, offset = viewport.visible(frame.lines, rows, frame.focus)
-        if frame.decorate:
-            visible = [frame.decorate(viewport.line_at(row), text) for row, text in enumerate(visible)]
-        _say_what_is_out(frame, viewport, visible, rows)
+        frame, visible, offset = _look(screen, viewport, columns, rows)
+        if under is not SAME and _point(screen, frame, viewport, painter.pointer, under):
+            frame, visible, offset = _look(screen, viewport, columns, rows)
+        under = SAME
         painter.paint(visible, _window_cursor(frame, viewport, offset, rows))
         now = clock()
         changed, wake = screen.tick(now)
@@ -97,8 +115,13 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
         if event is None:
             continue
         if isinstance(event, Key):
+            if event.name != "esc":  # going back with Esc, the mouse is still what is being used
+                painter.pointer = None
             viewport.follow = True
-            screen.on_key(event)
+            if event.name == "f1" and screen.session is not None and screen.keys_help is not None:
+                screen.session.help(screen.keys_help)
+            else:
+                screen.on_key(event)
         elif isinstance(event, Paste):
             screen.on_paste(event.text)
         elif isinstance(event, Resize):
@@ -107,12 +130,42 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
             style.learn(*event)
             painter.invalidate()
         elif isinstance(event, Mouse):
+            painter.pointer = event.x, event.y
             if event.kind == "wheel":
+                under = SAME if pressed else hit(frame.zones, viewport.line_at(event.y), event.x)
                 viewport.wheel(event.wheel)
-            elif not viewport.stick_to_end:
-                viewport.follow = False  # with the mouse the view does not move by itself
+            else:
+                pressed = event.kind in ("press", "drag")
+                if not viewport.stick_to_end:
+                    viewport.follow = False  # with the mouse the view does not move by itself
             screen.on_mouse(event, viewport.line_at(event.y), frame)
     return screen.result
+
+
+def _look(screen, viewport, columns, rows):
+    """(what the screen draws, the rows of it that are in view, how far it is scrolled)."""
+    frame = screen.render(columns, rows)
+    viewport.header, viewport.footer = frame.header, frame.footer
+    viewport.stick_to_end = frame.stick_to_end
+    visible, offset = viewport.visible(frame.lines, rows, frame.focus)
+    if frame.decorate:
+        visible = [frame.decorate(viewport.line_at(row), text) for row, text in enumerate(visible)]
+    _say_what_is_out(frame, viewport, visible, rows)
+    return frame, visible, offset
+
+
+def _point(screen, frame, viewport, pointer, before=None):
+    """Tells the screen what is under the mouse without waiting for it to move, if it is not what was there `before`.
+    False if there was nothing to tell."""
+    if pointer is None:
+        return False
+    x, y = pointer
+    line = viewport.line_at(y)
+    if hit(frame.zones, line, x) == before:
+        return False
+    viewport.follow = False
+    screen.on_mouse(Mouse(x, y, "move"), line, frame)
+    return True
 
 
 def _say_what_is_out(frame, viewport, visible, rows):
@@ -129,10 +182,9 @@ def _say_what_is_out(frame, viewport, visible, rows):
 
 def _slide_in(screen, terminal, painter, viewport, direction):
     columns, rows = terminal.size()
-    frame = screen.render(columns, rows)
-    viewport.header, viewport.footer = frame.header, frame.footer
-    visible, _ = viewport.visible(frame.lines, rows, frame.focus)
-    _say_what_is_out(frame, viewport, visible, rows)
+    frame, visible, _ = _look(screen, viewport, columns, rows)
+    if _point(screen, frame, viewport, painter.pointer):
+        _, visible, _ = _look(screen, viewport, columns, rows)
     for step in SLIDE_STEPS:
         painter.paint(visible, None, shift=step * direction)
         time.sleep(SLIDE_FRAME)

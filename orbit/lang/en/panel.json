@@ -27,5 +27,6 @@
   "branch": "branch",
   "git": "Git",
   "starts_with": "starts with",
-  "properties": "Properties"
+  "properties": "Properties",
+  "activity": "activity"
 }

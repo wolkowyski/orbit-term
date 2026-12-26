@@ -22,21 +22,22 @@ class ProjectScreensTests(ProgramTestCase):
             "test_one.py", "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): self.fail('x' * 200)\n"
         )
         self.add_project("With Git", repo.path)
-        script = [enter(), *text("4"), enter()]
-        for number in ("2", "3", "6", "7", "16"):
-            script += [*text(number), enter(), key("down"), esc()]
-        script += [*text("1"), enter(), esc(), esc(), esc(), *text("5"), enter()]  # the second one closes «Cancelled»
-        script += [*text("1"), enter(), key("down"), esc(), *text("4"), enter(), esc(), esc()]
-        script += [*text("2"), enter(), wait_for("Run all again"), esc(), esc()]
-        script += [*text("6"), enter(), key("left"), esc(), *text("10"), enter()]
+        choose = lambda name: [*text(name), enter()]  # noqa: E731
+        script = [enter(), *choose("git menu")]
+        for name in ("pick the changes", "changes aside", "see the history", "earlier commit", "switch branch"):
+            script += [*choose(name), key("down"), esc()]
+        script += [*choose("everything"), esc(), esc(), esc(), *choose("code")]  # the second one closes «Cancelled»
+        script += [*choose("browse"), key("down"), esc(), *choose("statistics"), esc(), esc()]
+        script += [*choose("tests"), wait_for("Run all again"), esc(), esc()]
+        script += [*choose("your activity"), key("left"), esc(), *choose("exit")]
         for columns in (60, 80, 100, 120, 200):
             for rows in (20, 30):
                 with Inspector() as inspector:
                     terminal = FakeTerminal(list(script), columns, rows)
                     app.main(terminal_factory=lambda t=terminal: t)
                 self.assertEqual(inspector.too_wide()[:1], [], (columns, rows))
-                keys = [frame for _, frame in inspector.frames if "Esc" in strip_ansi("".join(frame[-3:]))]
-                self.assertGreater(len(keys), 15, (columns, rows))  # what goes out of each screen is always said
+                helps = [frame for _, frame in inspector.frames if "F1 help" in strip_ansi("".join(frame[-3:]))]
+                self.assertGreater(len(helps), 15, (columns, rows))  # where the keys of each screen are is always said
 
 
 if __name__ == "__main__":

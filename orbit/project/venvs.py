@@ -54,7 +54,7 @@ def for_task(task):
     if len(found) < 2 or task.kind not in (stacks.START, stacks.TEST):
         return found[0] if found else None
     rows = [*numbered((e["name"], e["folder"]) for e in found), back(t("common.cancel"))]
-    choice = ui.menu(rows, header=[style.head(P.current.name, t("venv.which"))])
+    choice = ui.menu(rows, header=[style.head(P.current.name, t("venv.which"))], numbers=True)
     ui.clear()
     return CANCELLED if choice == "0" else found[int(choice) - 1]
 
@@ -101,6 +101,7 @@ def create_and_register():
     choice = ui.menu(
         [*numbered(f"Python {version}" for version in pythons), back(t("common.cancel"))],
         header=[style.head(P.current.name, t("venv.which_python"))],
+        numbers=True,
     )
     if choice == "0":
         return None
@@ -175,9 +176,9 @@ def environments_menu():
     while True:
         ui.clear()
         saved = [dict(e) for e in P.current.environments]
-        rows = [*numbered((e["name"], _state(e)) for e in saved), item("+", t("venv.create_new")), back()]
+        rows = [*numbered((e["name"], _state(e)) for e in saved), item("+", t("venv.create_new"), foot=True), back()]
         header = [style.head(P.current.name, t("settings.environments")), style.gray(t("venv.menu_intro")), ""]
-        choice = ui.menu(rows, header=header)
+        choice = ui.menu(rows, header=header, numbers=True)
         if choice == "0":
             return
         ui.clear()

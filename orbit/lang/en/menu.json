@@ -1,14 +1,18 @@
 {
   "matches": "{n} {n:result|results}. Enter chooses the highlighted one.",
   "no_matches": "No option has «{query}». Esc clears the search.",
-  "help_bar": "[↑↓] move  [Enter] choose  [Esc] back  [F1] help",
-  "type_here": "Type to search, or a number",
-  "type_number": "Type a number",
+  "type_here": "Type to search",
   "which_ones": "  Which ones? (numbers, or Enter for the marked ones): ",
   "nothing_marked": "Nothing is marked.",
   "more_below": "… and {n} more",
-  "help_bar_checklist": "[Space] mark  [Ctrl+A] all  [Enter] go on  [Esc] cancel",
+  "help_bar_checklist": "[Space] mark  [Ctrl+A] mark all  [Enter] go on  [Esc] cancel",
   "more": "See more",
   "less": "See less",
-  "no_number": "There is no option {number}."
+  "no_number": "There is no option {number}.",
+  "help_line": "[F1] help",
+  "type_or_number": "Type to search, or a number",
+  "results": "Results",
+  "mark_all": "Mark all",
+  "unmark_all": "Unmark all",
+  "help_bar_tabs": "[←→] another tab  [↑↓] move  [Enter] choose  [Esc] back"
 }

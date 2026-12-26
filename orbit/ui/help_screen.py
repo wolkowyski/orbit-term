@@ -1,4 +1,7 @@
-"""The help (F1): every key, in a card for each kind of thing one wants to do."""
+"""The help (F1): the keys of the screen that is open and then every other one, in a card for each kind of thing one
+wants to do."""
+
+import re
 
 from orbit.i18n import raw, t
 from orbit.ui import buttons, cards, style
@@ -11,9 +14,15 @@ WIDEST = 124
 
 
 class HelpScreen(Screen):
-    def __init__(self):
+    """`keys`: the ones of the screen that was open, «[Enter] open  [Esc] back»."""
+
+    keys_help = None
+
+    def __init__(self, keys=""):
         super().__init__()
         self.groups = [(group["title"], group["keys"]) for group in raw("help.groups")]
+        if own := re.findall(r"\[([^]]+)\] (.+?)(?=\s{2,}\[|$)", keys):
+            self.groups.insert(0, (t("help.this_screen"), own))
         self.lit = True
 
     def on_key(self, key):
@@ -43,20 +52,18 @@ class HelpScreen(Screen):
         return frame
 
     def _cards(self, wide):
+        """In a wide window in two columns, each card in the one that is shorter so far."""
         if wide < TWO_COLUMNS:
             return [row for group in self.groups for row in self._card(*group, wide)]
         half = (wide - cards.GAP) // 2
-        rows = []
-        for first in range(0, len(self.groups), 2):
-            pair = self.groups[first : first + 2]
-            tall = max(len(keys) for _, keys in pair) + 2
-            blocks = [(self._card(*group, half, tall), half) for group in pair]
-            rows += cards.beside(*blocks)
-        return rows
+        columns = [], []
+        for title, keys in self.groups:
+            min(columns, key=len).extend(self._card(title, keys, half))
+        return cards.beside(*((rows, half) for rows in columns))
 
     @staticmethod
-    def _card(title, keys, columns, height=0):
+    def _card(title, keys, columns):
         """«  Ctrl+K   search everything»: each key as a small button, all of them in a column."""
         names = max(width(key) for key, _ in keys) + 2
         rows = [f"{pad(style.chip(key), names)}  {cut(what, columns - cards.EDGES - names - 2)}" for key, what in keys]
-        return cards.card(rows, columns, title, height=height)
+        return cards.card(rows, columns, title)

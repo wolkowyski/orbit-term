@@ -2,7 +2,6 @@
 
 import json
 import subprocess
-import webbrowser
 from datetime import datetime
 
 from orbit import ui
@@ -12,6 +11,7 @@ from orbit.git.runner import run
 from orbit.i18n import about, t
 from orbit.project.open_with import web_address
 from orbit.project.status import ago
+from orbit.system import open_page
 from orbit.ui import style
 from orbit.ui.menu_screen import back, item
 
@@ -56,12 +56,13 @@ def github_menu():
             [*rows, back()],
             header=[style.head(P.current.name, "GitHub", right=style.green(repo.current_branch()))],
             focus=focus,
+            numbers=True,
         )
         if choice == "0":
             return
         focus = choice
         ui.clear()
-        {"1": pulls, "2": issues, "3": checks, "4": new_pull, "5": lambda: webbrowser.open(web_address())}[choice]()
+        {"1": pulls, "2": issues, "3": checks, "4": new_pull, "5": lambda: open_page(web_address())}[choice]()
         ui.pause_if_unseen()
 
 
@@ -86,7 +87,7 @@ def _browse(rows, title):
         )
         if focus == "0":
             return
-        webbrowser.open(rows[int(focus) - 1][2])
+        open_page(rows[int(focus) - 1][2])
 
 
 def pulls():
@@ -169,5 +170,5 @@ def new_pull():
     if not run("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}").ok:
         ui.say(style.yellow(t("sync.branch_not_there", branch=branch)))
         return
-    webbrowser.open(f"{web_address()}/compare/{branch}?expand=1")
+    open_page(f"{web_address()}/compare/{branch}?expand=1")
     ui.say(style.green(t("open.opened", name=t("github.pull_of", branch=branch))))

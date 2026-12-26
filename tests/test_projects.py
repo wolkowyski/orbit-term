@@ -9,7 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from support import UITestCase, assert_on_screen, char, ctrl, enter, esc, on_text, text
+import support
+from support import UITestCase, assert_on_screen, char, ctrl, enter, esc, key, on_text, text
 
 from orbit import constants as C
 from orbit import system
@@ -180,7 +181,6 @@ class SettingsTests(UITestCase):
 
     def test_text_value_is_typed_in_its_row_and_saved(self):
         self.install(
-            char("1"),
             enter(),
             assert_on_screen("Enter saves"),
             ctrl("a"),
@@ -194,12 +194,12 @@ class SettingsTests(UITestCase):
             assert_on_screen("automatic"),
             esc(),
         )
-        settings_menu.settings_group("settings.group_version")
+        settings_menu.settings_menu("settings.group_version")
         self.assertEqual(P.current.version_file, "")
 
     def test_an_invalid_value_says_why_and_can_be_corrected(self):
         self.install(
-            char("2"),
+            key("down"),
             enter(),
             *text("1abc"),
             enter(),
@@ -209,19 +209,27 @@ class SettingsTests(UITestCase):
             enter(),
             esc(),
         )
-        settings_menu.settings_group("settings.group_version")
+        settings_menu.settings_menu("settings.group_version")
         self.assertEqual(P.current.version_variable, "VERSION")
+
+    def test_every_setting_is_one_step_away(self):
+        """They were two menus away: first the topic and then the setting."""
+        self.install(
+            assert_on_screen("Name"), key("right"), assert_on_screen("Version file"), *text("colors"), enter(), esc()
+        )
+        settings_menu.settings_menu()
+        self.assertFalse(P.current.use_colors)
 
     def test_yes_no_switches_with_one_click(self):
         self.install(on_text("Use colors"), esc())
-        settings_menu.settings_group("settings.group_editor")
+        settings_menu.settings_menu("settings.group_editor")
         self.assertFalse(P.current.use_colors)
 
     def test_the_command_to_start_can_be_found_chosen_or_typed(self):
         choose = lambda *keys: (self.install(*keys), settings_menu.choose_command("start", "start"))  # noqa: E731
         choose(assert_on_screen("npm run dev"), char("3"), enter())
         self.assertEqual(P.current.start, "npm run test")
-        choose(char("5"), enter(), ctrl("a"), *text("make run"), enter())
+        choose(on_text("Type a command"), ctrl("a"), *text("make run"), enter())
         self.assertEqual(P.current.start, "make run")
         choose(char("1"), enter())
         self.assertEqual(P.current.start, "")
@@ -229,13 +237,11 @@ class SettingsTests(UITestCase):
     def test_what_is_left_out_is_kept_as_git_writes_it(self):
         """Old: «docs\\notes.md» was saved with the backslash and did not leave anything out."""
         self.install(
-            char("+"),
-            enter(),
+            on_text("Add a file"),
             *text(str(self.folder / "docs" / "notes.md")),
             enter(),
             assert_on_screen("docs/notes.md"),
-            char("+"),
-            enter(),
+            on_text("Add a file"),
             *text("../outside"),
             enter(),
             assert_on_screen("inside the project"),
@@ -334,6 +340,7 @@ class OpeningTests(unittest.TestCase):
             mock.patch.object(system.shutil, "which", lambda name: f"/bin/{name}" if name in installed else None),
             mock.patch.dict(system.os.environ, {"VISUAL": "", "EDITOR": ""}),
             mock.patch.object(system, "start_quietly", lambda command, *_: started.append(command)),
+            mock.patch.object(system, "open_with_default_program", support.open_with_default_program),
         ):
             system.edit("notes.md", line, editor)
         return started[0]

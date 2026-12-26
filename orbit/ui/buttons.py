@@ -7,15 +7,9 @@ from orbit.ui.text import columns_to_index, cut, slide_offset, width
 GAP, PADDING = 2, 4  # space between boxes, two spaces inside each side
 
 
-def numbered(labels):
-    """The labels with the number that presses each one, when there is something to choose from."""
-    return [f"{n} {label}" for n, label in enumerate(labels, 1)] if 1 < len(labels) < 10 else list(labels)
-
-
-def pressed(key, labels):
-    """The position of the button whose number was typed, or None."""
-    number = int(key.char) if key.is_char() and key.char in "123456789" else 0
-    return number - 1 if 1 < len(labels) < 10 and 0 < number <= len(labels) else None
+def size(labels):
+    """Columns that they need to be in one row."""
+    return sum(width(label) + PADDING + GAP for label in labels) - GAP if labels else 0
 
 
 def layout(labels, columns):
@@ -47,14 +41,16 @@ def _shown(label, letters, step):
     return cut(label, letters).removesuffix(style.RESET)
 
 
-def draw(labels, lit, columns, step=None):
+def draw(labels, lit, columns, step=None, air=0):
     """(lines, places) of the boxes. `lit` is the index of the lit one (-1 for none) and `places` has the
-    (line, start, end) of each one, to know which was pressed."""
+    (line, start, end) of each one, to know which was pressed. `air`: blank lines between their rows, if they need more
+    than one."""
     places, lines = layout(labels, columns) if labels else [], []
+    places = [(row * (1 + air), start, end) for row, start, end in places]
     for i, (row, start, end) in enumerate(places):
         box = style.box(_shown(labels[i], end - start - PADDING, step if i == lit else None), i == lit)
-        if row == len(lines):
-            lines.append(box)
+        if row >= len(lines):
+            lines += [""] * (row - len(lines)) + [box]
         else:
             lines[row] += " " * GAP + box
     return lines, places

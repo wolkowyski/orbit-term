@@ -27,5 +27,6 @@
   "branch": "rama",
   "git": "Git",
   "starts_with": "arranca con",
-  "properties": "Propiedades"
+  "properties": "Propiedades",
+  "activity": "actividad"
 }

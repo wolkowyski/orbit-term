@@ -111,9 +111,12 @@ def a_page(orbit, folder):
 
 
 def the_screen(orbit):
-    """It opens on a real terminal, draws the list and closes with the keyboard."""
+    """It opens on a real terminal, draws the list, goes into the settings and the themes and closes with the keyboard.
+    One of the themes is of an older version, as when a new one is unpacked over it."""
     import pty
 
+    left = Path(orbit.path).parent / "_internal/orbit/themes/left_over.json"
+    left.write_text('{"base": {"fg": "#FFFFFF", "bg": "#000000"}, "colors": {}}', encoding="utf-8")
     pid, terminal = pty.fork()
     if pid == 0:
         os.execve(orbit.path, [orbit.path], {**orbit.environment, "TERM": "xterm-256color", "COLUMNS": "", "LINES": ""})
@@ -130,6 +133,12 @@ def the_screen(orbit):
                 time.sleep(0.05)
 
     wait_for(b"python-app")
+    for name, then in ((b"settings", b"Opening animation"), (b"theme", b"Phosphor")):
+        os.write(terminal, name)
+        time.sleep(0.5)
+        os.write(terminal, b"\r")
+        wait_for(then)
+    left.unlink()
     os.write(terminal, b"\x03")  # Ctrl+C
     try:
         while time.monotonic() < limit:

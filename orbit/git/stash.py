@@ -30,11 +30,13 @@ def stash_menu():
     while True:
         ui.clear()
         found, pending = kept(), len(changes.read())
-        rows = [item("+", t("stash.put_aside"), t("changes.files", n=pending) if pending else t("stash.nothing"))]
-        if found:
-            rows.append(section(t("stash.title")))
-            rows += [item(str(n), name, ago(when)) for n, (_, when, name) in enumerate(found, 1)]
-        choice = ui.menu([*rows, back()], header=[style.head(P.current.name, t("git.option_stash"))])
+        about = t("changes.files", n=pending) if pending else t("stash.nothing")
+        rows = [section(t("stash.title"))] if found else []
+        rows += [item(str(n), name, ago(when)) for n, (_, when, name) in enumerate(found, 1)]
+        rows += [item("+", t("stash.put_aside"), about=about, gray=not pending, foot=True), back()]
+        header = [style.head(P.current.name, t("git.option_stash"))]
+        header += [] if found else [style.gray(t("stash.empty"))]
+        choice = ui.menu(rows, header=header, numbers=True)
         if choice == "0":
             return
         ui.clear()

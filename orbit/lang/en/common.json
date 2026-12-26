@@ -31,8 +31,8 @@
   "nothing_to_paste": "There is no text to paste.",
   "paste_too_long": "That text is too long.",
   "unexpected_error": "Something went wrong: {error}",
-  "still_open": "The program is still open; check the message and try again.",
   "open_explorer_failed": "Couldn't open the file explorer.",
   "breadcrumb_separator": " › ",
-  "language_name": "English"
+  "language_name": "English",
+  "error_details": "{app} is still open. The details are in {path}"
 }
