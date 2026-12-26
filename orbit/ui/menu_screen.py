@@ -37,11 +37,6 @@ class Entry:
     foot: under the options and apart from them, and always there, even when searching (going back, applying...).
     more: only seen after «see more», or by searching."""
 
-    __slots__ = (
-        *("key", "label", "extra", "number", "sign", "title", "danger", "gray", "full", "keywords", "foot", "about"),
-        "more",
-    )
-
     def __init__(
         self,
         key=None,

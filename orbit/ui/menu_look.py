@@ -82,7 +82,7 @@ def shared(groups, columns, frame):
 
 class MenuLook:
     def __init__(self, menu, columns, rows):
-        self.menu, self.rows = menu, rows
+        self.menu, self.columns, self.rows = menu, columns, rows
         entries = menu.shown_entries()
         self.digits = max((len(e.number) for e in entries if e.number), default=1)
         self.groups = groups_of(entries, self.digits)
@@ -95,8 +95,7 @@ class MenuLook:
                 *(-(-width(entry.about) // 2) + 8 for entry in entries),  # it has two rows
                 NARROWEST,
             )
-            self.columns, self.narrow = columns, min(WIDEST, needs)
-            self.left, self.wide = block_of(columns, self.narrow)
+            self.left, self.wide = block_of(columns, min(WIDEST, needs))
         self.lit = menu.lit()
         self.zones, self.cuts, self.edit_cursor, self.cursor = {}, {}, None, None
 
