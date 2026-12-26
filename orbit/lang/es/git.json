@@ -151,7 +151,7 @@
   "rename_annotated": "Etiquetas anotadas que NO se mueven (tendrás que moverlas a mano): {names}",
   "rename_branches_kept": "Estas ramas tienen commits propios sobre ese historial y NO se actualizarán: {names}",
   "rename_body_kept": "El resto del mensaje (las líneas después de la primera) se mantiene igual.",
-  "rename_published": "Este commit ya está subido a GitHub ({names}). Después de renombrarlo, para subirlo vas a tener que «Subir cambios» forzando, y quien ya lo tenga descargado verá el historial distinto.",
+  "rename_published": "Este commit ya está subido a GitHub ({names}). Después de renombrarlo, para subirlo vas a tener que «Subir mis commits» forzando, y quien ya lo tenga descargado verá el historial distinto.",
   "rename_title_one": "Renombrar commit",
   "rename_title_many": "Renombrar commits",
   "rename_move_branches": "¿Mover también estas ramas al historial nuevo: {names}?",

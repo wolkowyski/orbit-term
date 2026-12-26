@@ -155,7 +155,7 @@ class Pen:
                     draw.rectangle(box, fill=ink)
         else:
             font = self.letters[bold]
-            if bytes(font.getmask(letter)) == self.missing or letter in "◍★✘◆":
+            if bytes(font.getmask(letter)) == self.missing or letter in "★✘◆":
                 font = self.symbols
             draw.text((x + width / 2, y + height * 0.5), letter, fill=ink, font=font, anchor="mm")
 
@@ -185,6 +185,7 @@ class Recorder(Terminal):
         # The paths start with the folder of whoever makes the pictures. What takes their place is as long, so the
         # frames do not move; in a narrow terminal they are cut, and only the beginning is left.
         self.path = re.compile(re.escape(str(folder)) + r"([^\033 ]*)")
+        self.path_end = re.compile(r"…[^\033 …]*?([\\/]code[\\/][^\033 ]*)")
         self.cut_path = re.compile(re.escape(str(Path(folder).parents[-2])) + r"[^\033…]*…?")
         self.script, self.screen = list(script), Screen(columns, rows)
         self.frames, self.shots, self.keeping = [], {}, False
@@ -201,6 +202,7 @@ class Recorder(Terminal):
 
     def write(self, data):
         data = self.path.sub(lambda m: f"~{m[1]}".ljust(len(m[0])), data)
+        data = self.path_end.sub(lambda m: f"…{m[1]}".ljust(len(m[0])), data)
         self.screen.feed(self.cut_path.sub(lambda m: r"~\code\solar-dashboard".ljust(len(m[0]))[: len(m[0])], data))
 
     def flush(self):
@@ -305,7 +307,7 @@ def save_animation(recorder, pen, path, last=1.6):
 
 # The size of the terminal for each picture: (wide, phone)
 SIZES = {"stills": ((98, 30), (52, 32)), "release": ((88, 26), (50, 28)), "tour": ((98, 30), (52, 32))}
-SIZES |= {"tests": ((88, 22), (50, 22))}
+SIZES |= {"tests": ((88, 22), (50, 22)), "home": ((112, 34), (52, 32))}
 
 
 def pictures(folder, language, out, pen, phone):
@@ -314,18 +316,19 @@ def pictures(folder, language, out, pen, phone):
 
     end = "-phone.webp" if phone else ".webp"
     # The list needs a moment to read every project.
-    shots = record(
-        "2.5 [home] solar ENTER 0.6 [project] 4 ENTER 0.3 [git] 2 ENTER 0.5 [changes] ESC 0.1 6 ENTER 0.6 DOWN 0.4 "
+    shots = record("2.5 [home]", "home").shots
+    shots |= record(
+        "2.5 solar ENTER 0.6 [project] 4 ENTER 0.3 [git] 2 ENTER 0.5 [changes] ESC 0.1 5 ENTER 0.6 DOWN 0.4 "
         "[history] ESC 0.1 ESC 0.1 5 ENTER 0.3 1 ENTER 0.4 chart 0.5 [files]",
         "stills",
     ).shots
     # The first project was left with changes; publishing asks for a clean one.
-    shots |= record("1.0 recipe ENTER 0.4 4 ENTER 0.3 13 ENTER 0.4 ENTER 0.5 [release]", "release").shots
+    shots |= record("1.0 recipe ENTER 0.4 4 ENTER 0.3 16 ENTER 0.4 ENTER 0.5 [release]", "release").shots
     for name, screen in shots.items():
         pen.picture(screen, PAPER).save(out / (name + end), lossless=True, quality=80, method=6)
     tour = record(
         "KEEP 4.6 DOWN 0.4 DOWN 0.4 DOWN 0.7 solar 0.6 ENTER 2.4 4 0.3 ENTER 1.5 2 0.3 ENTER 1.6 DOWN 1.4 ESC 0.7 "
-        "6 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
+        "5 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
         "tour",
         splash=True,
     )

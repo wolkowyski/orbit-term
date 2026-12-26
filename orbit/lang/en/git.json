@@ -151,7 +151,7 @@
   "rename_annotated": "Annotated tags that will NOT move (you'll have to move them by hand): {names}",
   "rename_branches_kept": "These branches have their own commits on that history and will NOT be updated: {names}",
   "rename_body_kept": "The rest of the message (the lines after the first one) stays the same.",
-  "rename_published": "This commit is already on GitHub ({names}). After renaming it, uploading will need «Upload changes» with force, and anyone who already downloaded it will see a different history.",
+  "rename_published": "This commit is already on GitHub ({names}). After renaming it, uploading will need «Upload my commits» with force, and anyone who already downloaded it will see a different history.",
   "rename_title_one": "Rename commit",
   "rename_title_many": "Rename commits",
   "rename_move_branches": "Move these branches to the new history too: {names}?",
