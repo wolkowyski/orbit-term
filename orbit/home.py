@@ -1,5 +1,6 @@
-"""The first screen: every project with its state, read in the background so that the list appears at once. Typing
-filters, Enter opens; what can be done with the list itself is in the buttons at the bottom."""
+"""The first screen: the logo, every project with its state, and what else can be done, numbered one after the other.
+The states are read in the background, so the list appears at once. Typing filters it and Enter opens. How it is laid
+out in each window is in home_look.py."""
 
 import datetime
 import queue
@@ -8,18 +9,17 @@ import time
 from pathlib import Path
 
 from orbit import ui
-from orbit.core import recents
+from orbit.constants import env
+from orbit.core import preferences, recents
 from orbit.i18n import t
-from orbit.ui import buttons, style
-from orbit.ui.marquee import fit
-from orbit.ui.menu_screen import PROMPT
-from orbit.ui.screen import Frame, Screen, hit
-from orbit.ui.text import clip, cut, fold, pad, strip_ansi, width
+from orbit.ui import logo, style
+from orbit.ui.screen import Screen, hit
+from orbit.ui.text import fold
 from orbit.ui.textfield import TextField
 
-WIDEST = 118
 READERS = 4  # projects read at the same time
-BUTTONS = ("add", "scan", "clone", "activity", "settings", "exit")
+OPTIONS = ("add", "scan", "clone", "search", "activity", "tools", "settings", "take_out", "exit")
+LOGO_RESTS = 120  # seconds without a key after which the logo stops moving
 SPARK = "▁▂▃▄▅▆▇"  # without the full block: it would touch the row above
 
 FRESH = 20  # seconds during which a state is not read again
@@ -71,6 +71,11 @@ class Reader:
         return self.left != before
 
 
+def known(project):
+    """The state of a project, if it was already read."""
+    return _known.get(project["carpeta"])
+
+
 def in_order(projects):
     """The favorites first, and then the ones opened last."""
     opened = recents.last_opened()
@@ -92,7 +97,7 @@ def spark(activity, today=None):
 
 
 class HomeScreen(Screen):
-    """Finishes with (what to do, project or None): "open", "remove", "favorite", "search" or one of BUTTONS."""
+    """Finishes with (what to do, project or None): "open", "remove", "favorite" or one of OPTIONS."""
 
     def __init__(self, projects, focus=None):
         super().__init__()
@@ -103,10 +108,16 @@ class HomeScreen(Screen):
         self.message = ""
         places = [i for i, p in enumerate(self.projects) if p is focus]
         self.focus = places[0] if places else 0  # position in the list
-        self.button = None if projects else 0  # the button with the keyboard focus, if any
+        self.option = None if projects else 0  # the option with the keyboard; None: it is in the list
+        self.removing = False  # choosing a project takes it out of the list instead of opening it
         self.hover, self.mouse_mode = None, False
         self.session = None
-        self._cut = False
+        self.top, self.follow = 0, True  # first project in view, and whether the view goes after the marked one
+        self.grid = 1  # options in each row, as they were last drawn; 1 is a column beside the list
+        self.page = 10
+        self.sliding = False  # the folder of the marked project does not fit
+        self.logo_moves = preferences.get("logo_animado") and not env("NO_SPLASH")
+        self._last_key = self._logo_step = None
 
     # --- which projects are shown ---
 
@@ -121,7 +132,7 @@ class HomeScreen(Screen):
 
     @staticmethod
     def _words(project):
-        status = _known.get(project["carpeta"])
+        status = known(project)
         more = f"{status.stack.name if status.stack else ''} {status.branch}" if status else ""
         return fold(f"{project['nombre']} {more}")
 
@@ -132,240 +143,176 @@ class HomeScreen(Screen):
         self.focus = max(0, min(self.focus, len(shown) - 1))
         return shown[self.focus][1]
 
+    def lit(self):
+        """("project", position) or ("option", position): what is marked, with the mouse or with the keyboard."""
+        if self.mouse_mode and self.hover:
+            return self.hover
+        return ("project", self.focus) if self.option is None else ("option", self.option)
+
     def pick(self, what, project=None):
         self.reader.stop()
         self.finish((what, project))
+
+    def _choose_project(self, project):
+        self.pick("remove" if self.removing else "open", project)
+
+    def _choose_option(self, position):
+        if OPTIONS[position] != "take_out":
+            self.pick(OPTIONS[position])
+        elif self.projects:
+            self.removing, self.option = not self.removing, None
 
     # --- keys and mouse ---
 
     def tick(self, now):
         changed = self.reader.collect()
         moved, wake = self.marquee.tick(now)
-        if self.reader.left:
-            wake = min(wake, now + 0.05) if wake is not None else now + 0.05
-        return changed or moved, wake
+        waits = [wake, now + 0.05 if self.reader.left else None]
+        if self._last_key is None:
+            self._last_key = now
+        if self.logo_moves and now - self._last_key < LOGO_RESTS:
+            step = logo.next_step(now)
+            moved = moved or step != self._logo_step
+            self._logo_step = step
+            waits.append(step)
+        return changed or moved, min((w for w in waits if w is not None), default=None)
 
     def on_key(self, key):
-        self.mouse_mode, self.message = False, ""
+        self.mouse_mode, self.message, self.follow, self._last_key = False, "", True, None
         spec, project = key.spec(), self.current()
         if key.is_ctrl("c"):
             raise KeyboardInterrupt
-        if spec == "ctrl+k":
-            self.pick("search")
+        direct = {"ctrl+k": "search", "ctrl+n": "add"}
+        if spec in direct:
+            self.pick(direct[spec])
         elif spec == "f1" or (spec == "?" and not self.field.text):
             self.session.help()
         elif spec == "f5":
             self.reader = Reader(self.projects)
-        elif spec == "ctrl+n":
-            self.pick("add")
-        elif project and self.button is None and (spec == "ctrl+f" or (spec == "delete" and not self.field.text)):
+        elif project and self.option is None and (spec == "ctrl+f" or (spec == "delete" and not self.field.text)):
             self.pick("favorite" if spec == "ctrl+f" else "remove", project)
         elif key.name in ("tab", "left", "right"):
-            self._move_button(-1 if key.name == "left" or key.shift else 1, key.name == "tab")
+            self._sideways(key.name)
         elif key.name in ("up", "down", "pageup", "pagedown", "home", "end"):
             self._move(key.name)
         elif key.name == "enter":
             self._enter()
         elif key.name == "esc":
-            self.button = None if self.projects else 0
+            self.option, self.removing = None if self.projects else 0, False
             self.field.set("")
         else:
-            self.button = None if self.projects else 0
+            self.option = None if self.projects else 0
             self.field.key(key)
             if self.field.text and not self.field.text.isdigit():
                 self.focus = 0
 
     def _move(self, name):
-        last = len(self.shown()) - 1
+        """Up and down go around the list, or around the options. With the options under the list, one goes on from the
+        end of the other."""
         if self.field.text.isdigit():
             self.field.set("")
-        if last < 0:
-            return
-        self.button = None
-        if name in ("up", "down"):
-            self.focus = (self.focus + (1 if name == "down" else -1)) % (last + 1)
+        last = len(self.shown()) - 1
+        step = 1 if name == "down" else -1
+        if name in ("pageup", "pagedown", "home", "end"):
+            if last >= 0:
+                jump = {"pageup": -self.page, "pagedown": self.page, "home": -last, "end": last}[name]
+                self.option, self.focus = None, max(0, min(last, self.focus + jump))
+        elif self.option is None:
+            if self.grid > 1 and not 0 <= self.focus + step <= last:
+                self.option = 0 if step > 0 else (len(OPTIONS) - 1) // self.grid * self.grid
+            else:
+                self.focus = (self.focus + step) % (last + 1)
         else:
-            step = {"pageup": -10, "pagedown": 10, "home": -last, "end": last}[name]
-            self.focus = max(0, min(last, self.focus + step))
+            target = self.option + step * self.grid
+            if 0 <= target < len(OPTIONS):
+                self.option = target
+            elif self.grid > 1 and last >= 0:
+                self.option, self.focus = None, 0 if step > 0 else last
+            else:
+                self.option = target % len(OPTIONS)
 
-    def _move_button(self, step, switch):
-        if self.button is None:
-            self.button = 0 if step > 0 else len(BUTTONS) - 1
-        elif switch and self.projects:
-            self.button = None
-        else:
-            self.button = (self.button + step) % len(BUTTONS)
+    def _sideways(self, name):
+        """Tab goes from the list to the options and back. The arrows do too when they are side by side, and go along
+        a row of options when they are under the list."""
+        step = -1 if name == "left" else 1
+        if self.option is None:
+            self.option = 0
+        elif name != "tab" and self.grid > 1:
+            self.option = (self.option + step) % len(OPTIONS)
+        elif self.projects:
+            self.option = None
 
     def _enter(self):
         typed = self.field.text.strip()
-        if self.button is not None:
-            self.pick(BUTTONS[self.button])
-        elif typed.isdigit():
+        if typed.isdigit():
             self.field.set("")
-            if 1 <= int(typed) <= len(self.projects):
-                self.pick("open", self.projects[int(typed) - 1])
+            number = int(typed) - 1
+            if 0 <= number < len(self.projects):
+                self._choose_project(self.projects[number])
+            elif 0 <= number - len(self.projects) < len(OPTIONS):
+                self._choose_option(number - len(self.projects))
             else:
                 self.message = t("common.invalid_option")
+        elif self.option is not None:
+            self._choose_option(self.option)
         elif self.current():
-            self.pick("open", self.current())
+            self._choose_project(self.current())
 
     def on_mouse(self, mouse, line, frame):
+        self._last_key = None
         if mouse.kind == "wheel":
+            self.top, self.follow = self.top - mouse.wheel, False  # the drawing keeps it inside the list
             return
-        self.mouse_mode = True
+        self.mouse_mode, self.follow = True, False
         self.hover = hit(frame.zones, line, mouse.x)
         kind, value = self.hover or (None, None)
-        self.marquee.point(value if kind == "project" and self._cut else None, self.now())
+        self.marquee.point(value if kind == "project" and self.sliding else None, self.now())
         if kind == "project":
-            self.focus, self.button = value, None
+            self.focus, self.option = value, None
             if mouse.kind == "press":
-                self.pick("open", self.current())
-        elif kind == "button" and mouse.kind == "press":
-            self.pick(BUTTONS[value])
-
-    # --- drawing ---
-
-    def _columns(self, wide, shown):
-        """Widths of the columns that fit: (name, technology, branch, state, when, activity)."""
-        name = max([12, *(width(p["nombre"]) for _, p in shown)]) if shown else 12
-        states = [s for _, p in shown if (s := _known.get(p["carpeta"]))]
-        branch = min(20, max([6, *(width(s.branch) for s in states)]))
-        optional = [("activity", 12), ("tech", 10), ("branch", branch), ("when", 12)]
-        room = wide - 8 - 18 - min(name, 28)
-        fits = {}
-        for key, size in sorted(optional, key=lambda c: ("when", "tech", "branch", "activity").index(c[0])):
-            if room >= size + 2:
-                fits[key] = size
-                room -= size + 2
-        return min(name + 2, 28 + max(0, room)), fits
-
-    def _row(self, number, project, name_room, fits, chosen):
-        status = _known.get(project["carpeta"])
-        star = "★" if project["favorito"] else " "
-        cells = [f"{number:>3}  ", pad(cut(project["nombre"], name_room), name_room) + "  "]
-        if status is None:
-            cells.append(style.gray("…"))
-        elif not status.exists:
-            cells.append(style.red(t("list.missing")))
-        else:
-            if "tech" in fits:
-                tech = status.stack
-                cells.append(style.color(tech.color, pad(cut(tech.name, 10), 10)) if tech else " " * 10)
-                cells.append("  ")
-            if "branch" in fits:
-                cells.append(style.gray(pad(cut(status.branch, fits["branch"]), fits["branch"])) + "  ")
-            cells.append(pad(self._state(status), 18))
-            if "when" in fits:
-                from orbit.project.status import ago
-
-                when = ago(status.commit_time) if status.commit_time else ""
-                cells.append("  " + style.gray(pad(cut(when, 12), 12)))
-            if "activity" in fits:
-                cells.append("  " + (spark(status.activity) if status.has_git else ""))
-        line = "".join(cells)
-        if not chosen:
-            return style.yellow(star) + style.gray(line[:5]) + line[5:]
-        return style.HIGHLIGHT + star + strip_ansi(line) if style.enabled() else ">" + line
-
-    @staticmethod
-    def _state(status):
-        if not status.has_git:
-            return style.gray(t("main.no_git"))
-        parts = [style.yellow(f"● {status.changes}")] if status.changes else []
-        parts += [style.cyan(f"↑{status.ahead}")] if status.ahead else []
-        parts += [style.red(f"↓{status.behind}")] if status.behind else []
-        if status.tests and not status.tests[0]:
-            parts.append(style.red("✘ tests"))
-        return "  ".join(parts) or style.green("✔")
-
-    def _totals(self):
-        states = [s for p in self.projects if (s := _known.get(p["carpeta"])) and s.exists]
-        parts = [t("list.projects", n=len(self.projects))]
-        for key, n in (
-            ("list.with_changes", sum(1 for s in states if s.changes)),
-            ("list.to_upload", sum(1 for s in states if s.ahead)),
-        ):
-            if n:
-                parts.append(t(key, n=n))
-        return style.gray(" · ".join(parts)) if self.projects else ""
-
-    def _detail(self, project, room):
-        """Under the list: where the marked project is and its last commit."""
-        if project is None:
-            return style.red(t("menu.no_matches", query=self.field.text)) if self.projects else ""
-        status = _known.get(project["carpeta"])
-        text = style.gray(project["carpeta"])
-        if status and status.subject:
-            text += style.gray("  ·  ") + status.subject
-        drawn, self._cut = fit(text, room, self.marquee.step_for(self.focus) if self.mouse_mode else None)
-        return drawn
+                self._choose_project(self.current())
+        elif kind == "option":
+            self.option = value
+            if mouse.kind == "press":
+                self._choose_option(value)
 
     def render(self, columns, rows):
-        usable = max(20, columns - 1)
-        wide = min(WIDEST, usable - 2) if usable > 40 else usable
-        left = (usable - wide) // 2
-        margin, shown, current = " " * left, self.shown(), self.current()
-        lines = [margin + line for line in style.head(right=self._totals())(wide)]
-        header, zones, focus = len(lines), {}, None
-        name_room, fits = self._columns(wide, shown)
-        for position, (number, project) in enumerate(shown):
-            chosen = position == self.focus and self.button is None
-            row = self._row(number, project, name_room, fits, chosen)
-            if chosen and style.enabled():
-                row = pad(clip(row, wide), wide) + style.RESET
-                focus = len(lines)
-            zones[("project", position)] = (len(lines), left, left + wide)
-            lines.append(margin + clip(row, wide))
-        if not self.projects:
-            lines += [
-                margin + line for line in (style.title(t("list.welcome")), "", t("list.welcome_1"), t("list.welcome_2"))
-            ]
-        first_footer = len(lines)
-        lines += ["", margin + (style.red(self.message) if self.message else self._detail(current, wide)), ""]
-        lit = (
-            self.hover[1]
-            if self.mouse_mode and self.hover and self.hover[0] == "button"
-            else self.button
-            if self.button is not None and not self.mouse_mode
-            else -1
-        )
-        labels = [t(f"list.{key}") for key in BUTTONS]
-        boxes, places = buttons.draw(labels, lit, wide)
-        for i, (row, start, end) in enumerate(places):
-            zones[("button", i)] = (len(lines) + row, left + start, left + end)
-        lines += [*(margin + line for line in boxes), ""]
-        drawn, column = self.field.render(max(4, wide - len(PROMPT)), boxed=False)
-        cursor = (len(lines), left + len(PROMPT) + column)
-        hint = "" if self.field.text else style.gray(t("menu.type_here"))
-        lines.append(margin + style.cyan(PROMPT) + drawn + cut(hint, wide - len(PROMPT)))
-        lines.append(margin + clip(style.keys(t("list.help_bar")), wide))
-        top = 1 if len(lines) < rows else 0
-        lines = [""] * top + lines
-        zones = {k: (r + top, a, b) for k, (r, a, b) in zones.items()}
-        return Frame(
-            lines,
-            zones,
-            cursor=(cursor[0] + top, cursor[1]),
-            focus=None if focus is None else focus + top,
-            header=header if not top else 0,
-            footer=len(lines) - top - first_footer,
-        )
+        from orbit.home_look import draw
+
+        return draw(self, columns, rows)
 
 
 def plain_home(screen):
     """The same list without a full screen: a number opens a project and a letter does the rest."""
     say, ask = ui.current()._print, ui.current()._input
-    letters = dict(zip("nbgact", BUTTONS, strict=False), q="exit")
+    letters = {
+        "n": "add",
+        "b": "scan",
+        "g": "clone",
+        "a": "activity",
+        "h": "tools",
+        "c": "settings",
+        "r": "take_out",
+        "q": "exit",
+    }
     for number, project in enumerate(screen.projects, 1):
         say(f"  {style.cyan(str(number).rjust(3))}  {project['nombre']}   {style.gray(project['carpeta'])}")
     for letter, what in letters.items():
-        if what != "exit" or letter == "q":
-            say(f"  {style.cyan(letter.rjust(3))}  {t(f'list.{what}')}")
+        say(f"  {style.cyan(letter.rjust(3))}  {t(f'list.{what}')}")
+
+    def project_of(answer):
+        found = answer.isdigit() and 1 <= int(answer) <= len(screen.projects)
+        return screen.projects[int(answer) - 1] if found else None
+
     while True:
         answer = ask(t("common.choose_option")).strip().lower()
-        if answer in letters:
+        if letters.get(answer) == "take_out":
+            project = project_of(ask(t("list.plain_remove_question")).strip())
+            if project:
+                return "remove", project
+        elif answer in letters:
             return letters[answer], None
-        if answer.isdigit() and 1 <= int(answer) <= len(screen.projects):
-            return "open", screen.projects[int(answer) - 1]
-        if answer:
+        elif project_of(answer):
+            return "open", project_of(answer)
+        elif answer:
             say(style.red(t("common.invalid_option")))

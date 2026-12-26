@@ -1,9 +1,9 @@
-"""The menu's own settings (not a project's): theme, language, the opening animation and the transitions. They live in
-ajustes.json, beside proyectos.json. A missing or broken file just means the defaults."""
+"""The menu's own settings (not a project's): theme, language and what moves on the screen. They live in ajustes.json,
+beside proyectos.json. A missing or broken file just means the defaults."""
 
 from orbit.core import files, store
 
-DEFAULTS = {"tema": "", "idioma": "", "inicio_animado": True, "transiciones": True}
+DEFAULTS = {"tema": "", "idioma": "", "inicio_animado": True, "transiciones": True, "logo_animado": True}
 
 _values = None
 

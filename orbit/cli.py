@@ -133,15 +133,16 @@ def _print_list():
     from concurrent.futures import ThreadPoolExecutor
 
     from orbit.core import project as P
-    from orbit.home import HomeScreen, in_order
+    from orbit.home import in_order
     from orbit.project import status
+    from orbit.ui import panel
     from orbit.ui.text import pad, width
 
     projects = in_order(P.projects)
     names = max((width(p["nombre"]) for p in projects), default=0)
     with ThreadPoolExecutor(4) as readers:
         for project, state in zip(projects, readers.map(status.read, projects), strict=True):
-            what = HomeScreen._state(state) if state.exists else i18n.t("list.missing")
+            what = panel.brief(state) if state.exists else i18n.t("list.missing")
             tech = state.stack.name if state.stack else ""
             print(f"{pad(project['nombre'], names)}  {pad(tech, 10)}  {pad(what, 16)}  {project['carpeta']}")
 
