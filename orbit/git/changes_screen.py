@@ -6,8 +6,8 @@ from orbit.core import project as P
 from orbit.git import changes, versions
 from orbit.git.runner import text_lines
 from orbit.i18n import t
-from orbit.system import edit
-from orbit.ui import style
+from orbit.project.open_with import open_in_editor
+from orbit.ui import buttons, style
 from orbit.ui.split import SplitScreen, paint_diff
 from orbit.ui.text import tail
 
@@ -32,11 +32,13 @@ class ChangesScreen(SplitScreen):
         return key
 
     def options(self):
+        count, total = len(self.marked), len(self.files)
+        every, none = t("menu.mark_all"), t("menu.unmark_all")
         return [
-            ("commit", t("changes.commit", n=len(self.marked))),
-            ("mark_all", t("menu.unmark_all" if len(self.marked) == len(self.files) else "menu.mark_all")),
+            ("commit", buttons.steady(t("changes.commit", n=count), t("changes.commit", n=total))),
+            ("mark_all", buttons.steady(none if count == total else every, every, none)),
             ("edit", t("live.open_in_editor")),
-            ("discard", t("changes.discard", n=len(self.marked))),
+            ("discard", buttons.steady(t("changes.discard", n=count), t("changes.discard", n=total))),
         ]
 
     def rows(self):
@@ -95,6 +97,7 @@ def show():
             return
         names = {name for name, _ in files}
         screen = ChangesScreen(files, selected, None if marked is None else marked & names)
+        screen.message = ui.current().take_notice()
         result = ui.current().run(screen)
         if result is None:
             return
@@ -107,9 +110,6 @@ def show():
         elif action == "discard":
             changes.discard_files(value, dict(files))
         else:
-            try:
-                edit(P.folder() / value, None, P.current.editor, P.folder())
-            except OSError as error:
-                ui.say(style.red(t("live.open_failed", error=error)))
+            open_in_editor(P.folder() / value)
         ui.pause_if_unseen()
         ui.clear()

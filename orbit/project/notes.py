@@ -6,7 +6,7 @@ from orbit import ui
 from orbit.core import notes as N
 from orbit.core import project as P
 from orbit.i18n import t
-from orbit.ui import style
+from orbit.ui import buttons, style
 from orbit.ui.menu_screen import Entry, MenuScreen, back, item, section
 
 
@@ -36,8 +36,9 @@ def notes_menu():
         done = sum(1 for n in notes if n.get("done"))
         rows.append(item("+", t("notes.add"), foot=True))
         if notes:
-            rows.append(item("*", t("menu.unmark_all" if done == len(notes) else "menu.mark_all"), foot=True))
-            rows.append(item("-", t("notes.clear_done"), gray=not done, foot=True))
+            every, none = t("menu.mark_all"), t("menu.unmark_all")
+            rows.append(item("*", buttons.steady(none if done == len(notes) else every, every, none), foot=True))
+            rows.append(item("-", t("notes.clear_done"), off=not done, about=t("menu.nothing_marked"), foot=True))
         else:
             header.append(style.gray(t("notes.empty")))
         rows.append(back())

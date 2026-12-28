@@ -9,7 +9,7 @@ import signal
 import sys
 
 from orbit.term.answers import QUESTIONS, Answers
-from orbit.term.base import Terminal, TerminalUnavailable
+from orbit.term.base import X11_SHAPES, Terminal, TerminalUnavailable
 from orbit.term.events import Key, Mouse, Paste, Resize
 from orbit.ui import signs
 
@@ -156,8 +156,9 @@ class InputParser:
         except ValueError:
             return None
         x, y = x - 1, y - 1
-        if button & 64:
-            return Mouse(x, y, "wheel", wheel=-1 if button & 1 else 1)
+        if button & 64:  # 64 and 65 are the wheel; 66 and 67, the same one pushed to a side
+            sideways = button & 2 or button & 4  # 4: with Shift
+            return Mouse(x, y, "tilt" if sideways else "wheel", wheel=-1 if button & 1 else 1)
         which = button & 3
         if final == "m":
             return Mouse(x, y, "release") if which == 0 else None
@@ -182,6 +183,9 @@ class PosixTerminal(Terminal):
             raise TerminalUnavailable(str(error)) from None
         if os.environ.get("TERM") == "linux":
             self.signs = signs.table(corners=False)
+        self.draws_shapes = os.environ.get("TERM") not in SILENT
+        if os.environ.get("XTERM_VERSION"):
+            self.shape_names = X11_SHAPES
         erase = self._saved[6][termios.VERASE]
         self.parser = InputParser("\x08" if erase == b"\x08" else "\x7f")
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
@@ -215,6 +219,7 @@ class PosixTerminal(Terminal):
         self.started = True
 
     def stop(self):
+        self.point("")
         self.write(LEAVE)
         self.flush()
         self._termios.tcsetattr(self.fd, self._termios.TCSAFLUSH, self._saved)

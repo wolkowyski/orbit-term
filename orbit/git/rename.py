@@ -59,19 +59,23 @@ def branch_tips():
 
 def rename_commit():
     """Option 10: rename a commit, or undo an earlier rename (back to the backup)."""
-    action = ui.menu(
-        [
-            item("1", t("git.rename_one")),
-            item("2", t("git.rename_undo"), danger=True),
-            back(t("common.cancel")),
-        ],
-        header=[style.head(P.current.name, t("git.option_rename"))],
-        numbers=True,
-    )
-    if action == "1":
-        rename_one()
-    elif action == "2":
-        restore_backup()
+    action = None
+    while True:
+        action = ui.menu(
+            [
+                item("1", t("git.rename_one")),
+                item("2", t("git.rename_undo"), danger=True),
+                back(),
+            ],
+            header=[style.head(P.current.name, t("git.option_rename"))],
+            focus=action,
+            numbers=True,
+        )
+        if action == "0":
+            return
+        ui.clear()
+        rename_one() if action == "1" else restore_backup()
+        ui.pause_if_unseen()
 
 
 class Plan(NamedTuple):

@@ -10,8 +10,11 @@ DEFAULTS = {
     "opening_animation": True,
     "opening_waits": True,  # and it does not go in until a key is pressed
     "transitions": True,
+    "logo": True,  # on every screen with room for it, and when Orbit opens
     "moving_logo": True,
+    "pointer_shapes": True,  # the pointer of the mouse says what is under it, where the terminal can change it
     "explanations": True,  # what the marked option is for, under the menus
+    "hints": True,  # the gray texts that explain a screen
     "properties": False,  # everything about a project is in view, and not only the usual
 }
 

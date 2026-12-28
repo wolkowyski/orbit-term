@@ -407,10 +407,10 @@ class Inspector:
         self.frames = []
         real = Painter.paint
 
-        def paint(painter, rows, cursor=None, shift=0):
+        def paint(painter, rows, cursor=None, shift=0, rest=None):
             if not shift:
                 self.frames.append((painter.terminal.size(), list(rows)))
-            return real(painter, rows, cursor, shift)
+            return real(painter, rows, cursor, shift, rest)
 
         self.patch = mock.patch.object(Painter, "paint", paint)
 

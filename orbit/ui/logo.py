@@ -6,13 +6,16 @@ stretched and any font can draw it. There is one drawing for each size, made for
 import math
 from functools import lru_cache
 
+from orbit.core import preferences
 from orbit.ui import colors, style
 from orbit.ui.text import width
 
 TURN = 9.0  # seconds of a whole turn
 STEPS = 32  # drawings in a turn: about a pixel of the ring in each one
 TONES = 8  # colors of the tail; with more of them there is more to write in each drawing, and it looks the same
-RESTS = 120  # seconds without a key after which it stops moving
+ZONE = "@logo"  # a click on it makes it spin
+SPIN, SPIN_TURNS = 1.6, 2  # seconds that it takes, and the turns that it does besides its own
+SPIN_FRAME = 1 / 30
 ARRIVALS = 30  # drawings while the ring becomes the logo
 TAIL = 1.35 * math.pi  # how far behind the satellite the ring is still lit
 
@@ -166,26 +169,44 @@ def columns(size):
     return width(rows(size)[0])
 
 
+def place(size, wide):
+    """(first column, the one after the last) of the logo in the middle of `wide` columns."""
+    start = max(0, (wide - columns(size)) // 2)
+    return start, start + columns(size)
+
+
 class Clock:
-    """When a screen with the logo has to be drawn again. It rests if nobody touches a key for a while."""
+    """Whether a screen has the logo, how far it has turned, and when to draw it again."""
 
-    def __init__(self, moves):
-        self.moves = moves
-        self.shown = False  # the screen says if there was room for the logo
-        self._touched = self._step = None
+    def __init__(self, moves=True):
+        self.wanted = preferences.get("logo")
+        self.moves = moves and preferences.get("moving_logo")
+        self.shown = False  # the screen says if there was room for it
+        self._spun = None  # when it was made to spin
+        self._step = None
 
-    def touch(self):
-        self._touched = None
+    def spin(self, now):
+        if self.moves:
+            self._spun = now
+
+    def _spinning(self, now):
+        return self._spun is not None and now - self._spun < SPIN
 
     def moment(self, now):
-        return now if self.moves else 0.0
+        if not self.moves:
+            return 0.0
+        if self._spinning(now):  # fast at first, and it ends at its own pace
+            left = 1 - (now - self._spun) / SPIN
+            return now + SPIN_TURNS * TURN * (1 - left**3)
+        return now
 
     def tick(self, now):
         """(draw again now, when to look again or None)."""
-        if self._touched is None:
-            self._touched = now
-        if not (self.moves and self.shown) or now - self._touched > RESTS:
+        if not (self.moves and self.shown):
             return False, None
+        if self._spinning(now):
+            self._step = None
+            return True, now + SPIN_FRAME
         step = int(now / TURN * STEPS) + 1
         changed, self._step = step != self._step, step
         return changed, step * TURN / STEPS

@@ -52,6 +52,8 @@ class WindowsTranslationTests(unittest.TestCase):
         down = (0x10000 - 120) << 16
         self.assertEqual(wheel_direction(up), 1)
         self.assertEqual(mouse.translate(0, 0, down, 0x0004), Mouse(0, 0, "wheel", wheel=-1))
+        self.assertEqual(mouse.translate(0, 0, up, 0x0008), Mouse(0, 0, "tilt", wheel=-1))  # to the right
+        self.assertEqual(mouse.translate(0, 0, down, 0x0004, 0x0010), Mouse(0, 0, "tilt", wheel=-1))  # with Shift
 
 
 class ColorAnswersTests(unittest.TestCase):
@@ -132,6 +134,11 @@ class PosixParsingTests(unittest.TestCase):
                 Mouse(0, 0, "wheel", wheel=-1),
             ],
         )
+
+    def test_the_wheel_to_a_side(self):
+        """Old: to the left went up, and to the right went down."""
+        events = self.parser.feed("\033[<66;1;1M\033[<67;1;1M\033[<69;1;1M")
+        self.assertEqual([(e.kind, e.wheel) for e in events], [("tilt", 1), ("tilt", -1), ("tilt", -1)])
 
     def test_escape_alone_and_split_codes(self):
         self.assertEqual(self.parser.feed("\033"), [])

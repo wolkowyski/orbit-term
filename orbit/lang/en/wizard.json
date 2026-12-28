@@ -28,5 +28,6 @@
   "other_editor": "Another one",
   "system_editor": "The one the system uses",
   "window_here": "Inside {app}",
-  "window_other": "In a terminal of its own"
+  "window_other": "In a terminal of its own",
+  "looking": "Looking for projects…"
 }

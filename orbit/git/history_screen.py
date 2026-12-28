@@ -132,7 +132,17 @@ class HistoryScreen(SplitScreen):
 
     def select(self, position):
         super().select(position)
-        if self.has_more and self.selected == len(self._choosable) - 1:
+        if self.selected == len(self._choosable) - 1:
+            self._read_more()
+
+    def scroll_to(self, top):
+        super().scroll_to(top)
+        total, shown = self._list_size
+        if self.top >= total - shown:
+            self._read_more()
+
+    def _read_more(self):
+        if self.has_more:
             marked = self.current()
             self._read(self.limit + BATCH)
             self.selected = self._choosable.index(marked)  # older commits can move the rows of other branches

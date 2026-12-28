@@ -185,7 +185,7 @@ def _editor(project, _look, header):
     rows += [item("system", t("wizard.system_editor")), item("type", t("wizard.other_editor")), back()]
     choice = ui.menu(rows, header=header, focus=project["editor"] or "system")
     if choice == "type":
-        choice = ui.ask_text(t("settings.editor"), t("settings.editor"), [(t("settings.editor_help"), "gray")]) or "0"
+        choice = ui.ask_text(t("settings.editor"), t("settings.editor"), [(t("settings.editor_help"), "hint")]) or "0"
     if choice == "0":
         return BACK
     project["editor"] = "" if choice == "system" else choice
@@ -237,7 +237,7 @@ def scan_folder():
     """Finds every project of a folder and lets the user choose which ones to add. Returns the first one, or None."""
     key, root = ui.dialog(
         t("list.scan"),
-        [t("wizard.scan_question"), (t("wizard.scan_hint"), "gray")],
+        [t("wizard.scan_question"), (t("wizard.scan_hint"), "hint")],
         [Button(t("wizard.scan"), "ok", True), Button(t("common.cancel"), "no")],
         field=t("wizard.folder_field"),
         value=suggested_folder(),
@@ -246,11 +246,12 @@ def scan_folder():
     )
     if key != "ok":
         return None
-    found = find_projects(root)
-    if not found:
-        ui.say(t("wizard.nothing_found", folder=root))
+    looked = ui.wait(t("wizard.looking"), lambda: [(path, stacks.look(path).main()) for path in find_projects(root)])
+    if not looked:
+        if looked is not None:
+            ui.say(t("wizard.nothing_found", folder=root))
         return None
-    stack_names = [look.main().name if look.main() else "" for look in map(stacks.look, found)]
+    found, stack_names = [path for path, _ in looked], [stack.name if stack else "" for _, stack in looked]
     chosen = ui.check(
         [(folder.relative_to(root).as_posix(), stack) for folder, stack in zip(found, stack_names, strict=True)],
         lambda n: t("wizard.add_these", n=n),

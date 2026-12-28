@@ -162,6 +162,8 @@ class LiveTestsScreen(Screen):
         header = [head.line(wide), *([""] if rows > 20 else []), cards.top(wide, self.title, count, **edge)]
         lines = [*header, *(cards.inside(row, wide, **edge) for row in body), cards.bottom(wide, **edge)]
         for n, group in enumerate(groups):
+            if not group.failed():
+                continue
             zones[("group", group.key)] = (len(header) + first_group + n, left, left + wide)
         first_footer = len(lines) - 1
         lines += self._result_card(wide)
@@ -215,8 +217,9 @@ class LiveTestsScreen(Screen):
         return lines
 
 
-def watch(process, title, run, open_failure=None):
-    """Shows a running test program live. Returns the screen's result and the run (with its output)."""
+def watch(process, title, run, open_failure=None, details=None):
+    """Shows a running test program live. details: shows all that it wrote, and then the results are there again.
+    Returns the screen's result and the run (with its output)."""
     source = programs.read_output(process)
     screen = LiveTestsScreen(title, source, run, open_failure)
     session = ui.current()
@@ -224,6 +227,10 @@ def watch(process, title, run, open_failure=None):
         return _plain(source, run, title)
     try:
         result = session.run(screen)
+        while result[0] == "details":
+            details(run)
+            screen.done = False
+            result = session.run(screen)
     finally:
         source.closed = True
     if result[0] == "stopped":

@@ -123,6 +123,21 @@ class ReadableTests(ProgramTestCase):
                     style.use_theme(name)
                     self.check()
 
+    def test_what_is_selected_is_seen_in_every_theme(self):
+        """Old: in some of them it was a gray over almost the same gray."""
+        for depth in (24, 8):
+            style.set_depth(depth)
+            for name in style.available_themes():
+                if name == "terminal":
+                    style.learn("#E9DDBF", "#12100E", {})
+                style.use_theme(name)
+                [chosen], [box] = (
+                    {c[2] for c in cells(f"{bar}x{style.RESET}", style.base())}
+                    for bar in (style.SELECTION, style.FIELD)
+                )
+                for behind in filter(None, (box, style.tone("back"))):
+                    self.assertGreaterEqual(colors.contrast(chosen, behind), 2, f"{name}, {depth}: {chosen} {behind}")
+
     def test_the_classic_theme_over_the_colors_of_anybody(self):
         """In a terminal painted in beige, the letters of the buttons were beige over beige."""
         style.use_theme("terminal")
@@ -288,8 +303,12 @@ class NothingIsLostTests(ProgramTestCase):
         )
 
     def test_the_groups_of_tests_are_the_files(self):
-        with mock.patch.object(tools_menu.ui, "menu", return_value="1") as asked:
-            self.assertEqual(tools_menu.choose_group(), ["test_branches"])
+        with (
+            mock.patch.object(tools_menu.ui, "menu", side_effect=["1", "0"]) as asked,
+            mock.patch.object(tools_menu, "run_tests") as ran,
+        ):
+            tools_menu.run_groups()
+        ran.assert_called_once_with(["test_branches"])
         self.assertGreater(len(asked.call_args[0][0]), 20)
         files = {path.stem.removeprefix("test_") for path in tools_menu.TESTS.glob("test_*.py")}
         self.assertEqual({name for name in files if not i18n.has(f"tests.{name}")}, set())

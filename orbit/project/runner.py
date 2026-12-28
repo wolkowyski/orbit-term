@@ -14,7 +14,7 @@ from orbit.i18n import t
 from orbit.project import launch_screen, live_tests, venvs
 from orbit.project.live_run import LiveRun
 from orbit.stacks import START, TEST
-from orbit.system import edit, open_page
+from orbit.system import edit, instead_of, open_page
 from orbit.ui import programs, style
 from orbit.ui.dialogs import Button
 
@@ -198,7 +198,7 @@ def _start_another(program):
     found = next((task for task in stacks.look(P.folder()).tasks if task.kind == START), None)
     buttons = [Button(t("run.use_found", command=shown(found)), "found")] if found else []
     buttons += [Button(t("run.choose_another"), "another"), Button(t("common.back"), "no")]
-    said = [t("run.not_there", program=program), (t("run.not_there_hint"), "gray")]
+    said = [t("run.not_there", program=program), (t("run.not_there_hint"), "hint")]
     key, _ = ui.dialog(t("main.option_start"), said, buttons, esc="no")
     if key == "found":
         P.current.set("start", "")
@@ -271,7 +271,11 @@ def _run_live(task, only):
     title = shown(task) if not only else ", ".join(only) if isinstance(only, list) else t("live.single")
     try:
         (action, value), run = live_tests.watch(
-            process, title, LiveRun(task.live, _go_module(folder)), lambda failure: _open_failure(folder, failure)
+            process,
+            title,
+            LiveRun(task.live, _go_module(folder)),
+            lambda failure: _open_failure(folder, failure),
+            lambda run: ui.view([color_test_output(line) for line in run.output]),
         )
         process.wait()
     except KeyboardInterrupt:
@@ -285,10 +289,6 @@ def _run_live(task, only):
         test_results.remember(P.current.folder_text, process.returncode == 0, failures=failures)
     elif only:
         test_results.remember_repeated(P.current.folder_text, only if isinstance(only, list) else [only], failures)
-    if action == "details":
-        ui.clear()
-        ui.view([color_test_output(line) for line in run.output])
-        return False, None
     return action == "again", value
 
 
@@ -313,8 +313,11 @@ def color_test_output(text):
 
 def _open_failure(folder, failure):
     """Opens the file of a failing test in the project's editor, at its line when the editor can."""
+    editor = P.current.editor
     try:
-        edit(folder / failure["file"], failure["line"], P.current.editor, folder)
+        edit(folder / failure["file"], failure["line"], editor, folder)
     except OSError as error:
         return t("live.open_failed", error=error)
+    if other := instead_of(editor):
+        return t("open.instead", editor=editor, name=failure["file"], other=other)
     return t("live.opened", file=failure["file"])

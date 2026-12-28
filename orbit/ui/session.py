@@ -5,7 +5,7 @@ import threading
 
 from orbit.i18n import raw, t
 from orbit.term.factory import colors_wanted, plain_text_has_colors
-from orbit.ui import style
+from orbit.ui import buttons, style
 from orbit.ui.console import (
     ButtonsPrompt,
     ChoicePrompt,
@@ -25,7 +25,7 @@ from orbit.ui.text import sanitize
 
 
 class Session:
-    patience = 0.4  # seconds a silent program can take before the screen says what is happening
+    patience = 0.12  # seconds that something can take before the screen says what is happening
 
     def __init__(self, terminal=None, input_function=input, output=print):
         self.terminal = terminal
@@ -108,12 +108,14 @@ class Session:
         if not self.full_screen:
             self._print(text)
 
-    def tell(self, text):
-        """How something ended, in the screen one goes back to: there is no need of another one only to say it."""
+    def tell(self, text, warn=False):
+        """How something ended, in the screen one goes back to: there is no need of another one only to say it. `warn`:
+        it is not exactly what was asked."""
+        text = style.yellow(text) if warn else style.green("✓ " + text)
         if self.full_screen:
             self.notice = text
         else:
-            self.say(style.green("✓ " + text))
+            self.say(text)
 
     def take_notice(self):
         text, self.notice = self.notice, ""
@@ -369,7 +371,8 @@ class Session:
             screen.finish(bool(stopped))
 
         def labels():
-            return [t("console.back_to_menu") if screen.finished else t("console.stop_process")]
+            names = t("console.back_to_menu"), t("console.stop_process")
+            return [buttons.steady(names[not screen.finished], *names)]
 
         for line in header:
             self.transcript.add(line)
@@ -422,18 +425,31 @@ class Session:
                 self.terminal.start()
 
     def wait_process(self, process, text):
-        """Waits for a program that shows nothing by itself (Git talking to a server). If it takes more than a
-        moment the screen says `text`, with a button to give up. Returns its (output, errors) as bytes, or None if
-        the user did not want to wait."""
-        ended = []
-        reader = threading.Thread(target=lambda: ended.append(process.communicate()), daemon=True)
-        reader.start()
-        reader.join(self.patience if self.full_screen else None)
-        if reader.is_alive():
-            self.run(WaitScreen(self.transcript.lines, text, lambda: not reader.is_alive(), header=self._head()))
-        if reader.is_alive():
+        """Waits for a program that shows nothing by itself (Git talking to a server). Returns its (output, errors) as
+        bytes, or None if the user did not want to wait: then it is stopped."""
+        written = self.wait(text, process.communicate)
+        if written is None:
             from orbit.ui import programs
 
             programs.stop(process)
-            return None
-        return ended[0]
+        return written
+
+    def wait(self, text, function, *args):
+        """What a function that may take a while returns. The screen goes on meanwhile, saying `text`, with a button to
+        give up: then it is None, and the function ends by itself."""
+        ended, failed = [], []
+
+        def work():
+            try:
+                ended.append(function(*args))
+            except Exception as error:  # noqa: BLE001 - it is raised again where it was asked for
+                failed.append(error)
+
+        worker = threading.Thread(target=work, daemon=True)
+        worker.start()
+        worker.join(self.patience if self.full_screen else None)
+        if worker.is_alive():
+            self.run(WaitScreen(self.transcript.lines, text, lambda: not worker.is_alive(), header=self._head()))
+        if failed:
+            raise failed[0]
+        return ended[0] if ended else None

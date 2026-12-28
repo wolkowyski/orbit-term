@@ -108,7 +108,7 @@ def connect():
     """Asks its address and saves it. True if connected."""
     key, url = ui.dialog(
         t("sync.connect_title"),
-        [t("sync.connect_intro"), "", (t("sync.connect_hint"), "gray")],
+        [t("sync.connect_intro"), "", (t("sync.connect_hint"), "hint")],
         [Button(t("common.save"), "ok", True), Button(t("common.cancel"), "no")],
         field=t("sync.url_field"),
         validate=valid_url,
@@ -303,7 +303,7 @@ def clone(parent):
     None."""
     key, url = ui.dialog(
         t("sync.clone_title"),
-        [t("sync.clone_intro"), "", (t("sync.connect_hint"), "gray")],
+        [t("sync.clone_intro"), "", (t("sync.connect_hint"), "hint")],
         [Button(t("common.continue"), "ok", True), Button(t("common.cancel"), "no")],
         field=t("sync.url_field"),
         validate=valid_url,

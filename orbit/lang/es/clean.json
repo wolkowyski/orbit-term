@@ -6,5 +6,6 @@
   "nothing": "No hay nada para limpiar.",
   "alone": "se rehace solo",
   "install": "vuelve al instalar",
-  "build": "vuelve al compilar"
+  "build": "vuelve al compilar",
+  "looking": "Mirando cuánto ocupa cada carpeta…"
 }

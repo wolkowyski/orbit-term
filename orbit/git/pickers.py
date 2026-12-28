@@ -12,12 +12,12 @@ from orbit.ui.menu_screen import Entry, back, item
 SUBJECT_ROOM = 48  # longest subject shown whole, so the label does not cover the date
 
 
-def choose_commit(title, branch_only=False, note=None):
+def choose_commit(title, branch_only=False, note=None, marked=None):
     """The latest commits as buttons. Returns the full hash of the chosen one, or None.
 
     branch_only: only this branch's commits can be chosen (see repo.branch_own_commits); the others are gray
     and without a number. Otherwise every branch is listed; other branches' commits are gray but can be chosen
-    (to look at them)."""
+    (to look at them). marked: the one that is marked at first."""
     scope = ["HEAD"] if branch_only else repo.EVERY_BRANCH
     result = run("log", *scope, f"-{C.COMMIT_LIMIT}", "--format=%H\t%h\t%ad\t%s\t%D", C.GIT_DATE)
     if not result.lines:
@@ -54,8 +54,9 @@ def choose_commit(title, branch_only=False, note=None):
     entries.append(back(t("common.cancel")))
     header = [style.head(P.current.name, title)]
     if note:
-        header += [style.gray(note), ""]
-    choice = ui.menu(entries, header=header, numbers=True, asks=True)
+        header += ui.hint(note)
+    focus = str(choosable.index(marked) + 1) if marked in choosable else None
+    choice = ui.menu(entries, header=header, focus=focus, numbers=True, asks=True)
     return None if choice == "0" else choosable[int(choice) - 1]
 
 

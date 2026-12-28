@@ -118,13 +118,14 @@ class MouseTranslator:
     def __init__(self):
         self.down = False
 
-    def translate(self, x, y, buttons, flags):
+    def translate(self, x, y, buttons, flags, state=0):
         left = bool(buttons & LEFT_BUTTON)
-        if flags & MOUSE_HWHEELED:
-            return None
-        if flags & MOUSE_WHEELED:
+        if flags & (MOUSE_WHEELED | MOUSE_HWHEELED):
             direction = wheel_direction(buttons)
-            return Mouse(x, y, "wheel", wheel=direction) if direction else None
+            if flags & MOUSE_HWHEELED:
+                direction = -direction  # to the right is positive here, and up in the usual one
+            kind = "tilt" if flags & MOUSE_HWHEELED or state & SHIFT_STATE else "wheel"
+            return Mouse(x, y, kind, wheel=direction) if direction else None
         was_down, self.down = self.down, left
         if flags & DOUBLE_CLICK:
             return Mouse(x, y, "press", double=True) if left else None
@@ -140,6 +141,8 @@ class MouseTranslator:
 
 
 class WindowsConsole(Terminal):
+    draws_shapes = True
+
     def __init__(self):
         super().__init__()
         if os.name != "nt":
@@ -273,6 +276,7 @@ class WindowsConsole(Terminal):
         self.started = True
 
     def stop(self):
+        self.point("")
         self.write("\033[0m\033[?25h\033[?1049l")
         self.flush()
         self._k32.SetConsoleMode(self.input, self._saved_input.value)
@@ -330,7 +334,11 @@ class WindowsConsole(Terminal):
             mouse = record.Event.Mouse
             left, top, _, _ = self._window()  # the console gives buffer positions; the menu wants window ones
             return self.mouse.translate(
-                mouse.dwMousePosition.X - left, mouse.dwMousePosition.Y - top, mouse.dwButtonState, mouse.dwEventFlags
+                mouse.dwMousePosition.X - left,
+                mouse.dwMousePosition.Y - top,
+                mouse.dwButtonState,
+                mouse.dwEventFlags,
+                mouse.dwControlKeyState,
             )
         if record.EventType == WINDOW_BUFFER_SIZE_EVENT:
             return Resize()

@@ -20,7 +20,8 @@ class Frame:
     `decorate` = function (line number, text) -> text, called only for the lines in view: what is costly or changes
     all the time (cutting, a selection, a sliding text) goes there, so a text of any length is as fast.
     cuts: {what: place} of the texts that do not fit, like the zones.  edge: the column of the edge of the card, where
-    the bar goes if there are more lines than rows.  bars: the ones of the lists that scroll by themselves."""
+    the bar goes if there are more lines than rows.  bars: the ones of the lists that scroll by themselves.  off: the
+    zones that do nothing now.  reading: (first, last) line of a text that can be selected with the mouse."""
 
     def __init__(
         self,
@@ -35,10 +36,13 @@ class Frame:
         cuts=None,
         edge=None,
         bars=(),
+        off=(),
+        reading=None,
     ):
         self.lines, self.zones, self.cursor, self.focus = lines, zones or {}, cursor, focus
         self.header, self.footer, self.stick_to_end, self.decorate = header, footer, stick_to_end, decorate
         self.cuts, self.edge, self.bars = cuts or {}, edge, list(bars)
+        self.off, self.reading = off, reading
         self.way, self.way_line = [], None
 
     def with_way(self, head, line, left, columns):
@@ -73,10 +77,13 @@ def closest(places, here, name):
 
 class Screen:
     """keys_help: «[Enter] open  [Esc] back», the keys of this screen, that F1 shows before the ones of all of them.
-    None: F1 is one more key."""
+    None: F1 is one more key.
+    links: the addresses that it shows can be opened.  anywhere: a click on any place does the same.  waiting: it is
+    there until something ends."""
 
     marquee_delay = 0.0
     keys_help = ""
+    links, anywhere, waiting = True, False, False
     session = None
 
     def __init__(self):
@@ -121,6 +128,9 @@ class Screen:
     def on_mouse(self, mouse, line, frame):
         pass
 
+    def on_tilt(self, step):
+        """The wheel went sideways: 1 to the right, -1 to the left."""
+
     def on_paste(self, text):
         pass
 
@@ -137,56 +147,89 @@ SLIDE_FRAME = 0.022  # seconds per frame: the whole slide takes less than a tent
 def run(screen, terminal, painter, clock=time.monotonic, slide=0):
     """Shows `screen` until it finishes and returns its result. `slide`: 1 makes the screen come in from the
     right (going deeper), -1 from the left (going back), 0 just appears."""
-    viewport = Viewport()
-    pointer = Pointer(screen, viewport)
     screen.clock = clock
+    shown = _Shown(screen, terminal, painter)
     painter.invalidate()
     if slide:
-        _slide_in(screen, terminal, painter, viewport, slide)
-    pressed = False
-    under = None  # what the mouse was on, if it may be on another thing now: the screen is new, or it scrolled
+        _slide_in(screen, terminal, painter, shown.viewport, slide)
     while not screen.done:
-        columns, rows = terminal.size()
-        frame, visible, offset = _look(screen, viewport, columns, rows)
-        if under is not SAME and _point(screen, frame, viewport, painter.pointer, under):
-            frame, visible, offset = _look(screen, viewport, columns, rows)
-        under = SAME
-        pointer.draw(frame, visible, painter.pointer)
-        painter.paint(visible, _window_cursor(frame, offset, rows))
+        frame = shown.draw()
         now = clock()
         changed, wake = screen.tick(now)
+        wake = min((at for at in (wake, painter.parks_at) if at is not None), default=None)
         # Keys and clicks are attended also while the screen keeps changing (a program that never stops writing).
         event = terminal.read(0 if changed else None if wake is None else max(0.0, wake - now))
-        if event is None:
-            continue
+        if event is not None:
+            shown.attend(event, frame)
+    return screen.result
+
+
+class _Shown:
+    """A screen while it is the one that is seen."""
+
+    def __init__(self, screen, terminal, painter):
+        self.screen, self.terminal, self.painter = screen, terminal, painter
+        self.viewport = Viewport()
+        self.pointer = Pointer(screen, self.viewport)
+        self.pressed = False
+        # What the mouse was on, if it may be on another thing now: the screen is new, or it scrolled.
+        self.under = None
+
+    def draw(self):
+        columns, rows = self.terminal.size()
+        painter, viewport = self.painter, self.viewport
+        frame, visible, offset = _look(self.screen, viewport, columns, rows)
+        if self.under is not SAME and _point(self.screen, frame, viewport, painter.pointer, self.under):
+            frame, visible, offset = _look(self.screen, viewport, columns, rows)
+        self.under = SAME
+        self.pointer.draw(frame, visible, painter.pointer)
+        # The cursor will be seen where one types, so it waits in the box to search, if there is one.
+        rest = frame.zones.get("input", (None,))[:2]
+        cursor, rest = (_in_the_window(frame, offset, rows, place) for place in (frame.cursor, rest))
+        painter.paint(visible, cursor, rest=rest)
+        if painter.pointer is not None:
+            self.terminal.point(self.pointer.shape(frame, *painter.pointer))
+        return frame
+
+    def attend(self, event, frame):
         if isinstance(event, Key):
-            if event.name != "esc":  # going back with Esc, the mouse is still what is being used
-                painter.pointer = None
-            viewport.follow = True
-            if event.name == "f1" and screen.session is not None and screen.keys_help is not None:
-                screen.session.help(screen.keys_help)
-            else:
-                screen.on_key(event)
+            self._key(event)
         elif isinstance(event, Paste):
-            screen.on_paste(event.text)
+            self.screen.on_paste(event.text)
         elif isinstance(event, Resize):
-            painter.invalidate()
+            self.painter.invalidate()
         elif isinstance(event, Colors):
             style.learn(*event)
-            painter.invalidate()
+            self.painter.invalidate()
         elif isinstance(event, Mouse):
-            painter.pointer = event.x, event.y
-            if pointer.takes(event, frame):
-                continue
-            if event.kind == "wheel":
-                under = SAME if pressed else hit(frame.zones, viewport.line_at(event.y), event.x)
-                viewport.wheel(event.wheel)
-            else:
-                pressed = event.kind in ("press", "drag")
-                if not viewport.stick_to_end:
-                    viewport.follow = False  # with the mouse the view does not move by itself
-            screen.on_mouse(event, viewport.line_at(event.y), frame)
-    return screen.result
+            self._mouse(event, frame)
+
+    def _key(self, key):
+        screen = self.screen
+        if key.name != "esc":  # going back with Esc, the mouse is still what is being used
+            self.painter.pointer = None
+        self.viewport.follow = True
+        if key.name == "f1" and screen.session is not None and screen.keys_help is not None:
+            screen.session.help(screen.keys_help)
+        else:
+            screen.on_key(key)
+
+    def _mouse(self, mouse, frame):
+        viewport = self.viewport
+        self.painter.pointer = mouse.x, mouse.y
+        if mouse.kind == "tilt":
+            self.screen.on_tilt(-mouse.wheel)
+            return
+        if self.pointer.takes(mouse, frame):
+            return
+        if mouse.kind == "wheel":
+            self.under = SAME if self.pressed else hit(frame.zones, viewport.line_at(mouse.y), mouse.x)
+            viewport.wheel(mouse.wheel)
+        else:
+            self.pressed = mouse.kind in ("press", "drag")
+            if not viewport.stick_to_end:
+                viewport.follow = False  # with the mouse the view does not move by itself
+        self.screen.on_mouse(mouse, viewport.line_at(mouse.y), frame)
 
 
 def _look(screen, viewport, columns, rows):
@@ -226,16 +269,17 @@ def _slide_in(screen, terminal, painter, viewport, direction):
     painter.invalidate()
 
 
-def _window_cursor(frame, offset, rows):
-    if frame.cursor is None:
+def _in_the_window(frame, offset, rows, place):
+    """The row of the window and the column of a (line, column) of the frame, or None."""
+    if not place or place[0] is None:
         return None
-    line, column = frame.cursor
+    line, column = place
     total = len(frame.lines)
     if total <= rows:
-        return frame.cursor
+        return place
     capacity = max(1, rows - frame.header - frame.footer)
     if line < frame.header:
-        return frame.cursor
+        return place
     if line >= total - frame.footer:
         return frame.header + capacity + line - (total - frame.footer), column
     row = line - offset

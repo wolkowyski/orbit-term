@@ -214,12 +214,14 @@ class MenuLook:
         menu, left = self.menu, self.left
         most, least = tall
         self._own_rows = len(lines)
-        menu.logo.shown = self.rows - most >= LOGO_FROM and self.wide > logo.columns("small")
+        menu.logo.shown = menu.logo.wanted and self.rows - most >= LOGO_FROM and self.wide > logo.columns("small")
         if menu.logo.shown:
             brand = [cards.centered(row, self.wide) for row in logo.rows("small", menu.logo.moment(menu.now()))]
             brand += ["", ""] if self.rows - most > LOGO_FROM else [""]
             lines = brand + lines
             self._down(len(brand))
+            start, end = logo.place("small", self.wide)
+            self.zones |= {(logo.ZONE, row): (row, start, end) for row in range(5)}
             most, least = most + len(brand), least + len(brand)
         top = max(0, min((self.rows - least) // 2, self.rows - most))
         margin = " " * left
@@ -237,6 +239,7 @@ class MenuLook:
             footer=footer,
             cuts={key: (row + top, a + left, b + left) for key, (row, a, b) in self.cuts.items()},
             edge=left + self.wide - 1,
+            off={entry.key for entry in menu.entries if entry.off},
         )
         if self.head_row is None:
             return frame

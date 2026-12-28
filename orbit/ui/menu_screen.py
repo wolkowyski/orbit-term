@@ -6,7 +6,6 @@ are used all the time; its sections as tabs, when they are too many to be in vie
 
 import re
 
-from orbit.core import preferences
 from orbit.i18n import t
 from orbit.ui import logo, style
 from orbit.ui.menu_look import MenuLook
@@ -35,6 +34,7 @@ class Entry:
     danger: drawn in red.  gray: the whole line in gray (it may still be chosen).
     keywords: more words that the search should find.
     foot: a button under the options, always there, even when searching (going back, applying...).
+    off: it does nothing now, and its line under the menu says what is missing.
     hidden: only seen by searching it."""
 
     def __init__(
@@ -51,9 +51,11 @@ class Entry:
         foot=False,
         about="",
         hidden=False,
+        off=False,
     ):
         self.key, self.label, self.extra, self.sign, self.title = key, label, extra, sign, title
-        self.danger, self.gray, self.full, self.keywords, self.foot = danger, gray, full or label, keywords, foot
+        self.danger, self.gray, self.full, self.keywords, self.foot = danger, gray or off, full or label, keywords, foot
+        self.off = off
         self.about, self.hidden = about, hidden
         self.number, self.tab, self.section = "", 0, 0  # the menu says them
 
@@ -122,9 +124,8 @@ class MenuScreen(Screen):
         self.shortcuts = dict(shortcuts or {})
         self.esc = esc if esc is not None else ("0" if any(e.key == "0" for e in self.entries) else None)
         self.keys_help = keys_help or ""
-        some = any(e.number for e in self.entries)
-        self.field = SearchBox(t("menu.type_or_number" if some else "menu.type_here"))
-        self.logo = logo.Clock(preferences.get("moving_logo"))
+        self.field = SearchBox(t("menu.type_here"))
+        self.logo = logo.Clock()
         self.message = ""
         self.notice = ""  # how what was done before ended
         self.mouse_mode = False
@@ -284,12 +285,13 @@ class MenuScreen(Screen):
                     part.unfold()
         elif isinstance(key, tuple):
             self.show_tab(key[1])
+        elif entry := next((e for e in self.entries if e.key == key and e.off), None):
+            self.message = entry.about
         else:
             self.choose(key)
 
     def on_key(self, key):
         self.mouse_mode = False
-        self.logo.touch()
         if self.editing:
             self._edit_key(key)
             return
@@ -402,7 +404,6 @@ class MenuScreen(Screen):
     # --- mouse ---
 
     def on_mouse(self, mouse, line, frame):
-        self.logo.touch()
         if mouse.kind == "wheel":
             return
         self.mouse_mode = True
@@ -411,6 +412,10 @@ class MenuScreen(Screen):
             self._mouse_on_the_value(mouse, target, frame.zones.get("edit"))
         elif not self.field.takes(mouse, frame.zones["input"], target == "input"):
             self.hover = target if target != "input" else None
+            if isinstance(target, tuple) and target[0] == logo.ZONE:
+                self.hover = None
+                if mouse.kind == "press":
+                    self.logo.spin(self.now())
             if self.hover in self.selectable_keys():
                 self._focus_key = self.hover
             if mouse.kind == "press" and self.hover is not None:
@@ -455,7 +460,7 @@ class MenuScreen(Screen):
         if query:
             found = self.match_count()
             return style.gray(t("menu.matches", n=found)) if found else style.red(t("menu.no_matches", query=query))
-        return style.green("✓ " + self.notice) if self.notice else ""
+        return self.notice
 
     def signature(self):
         """What makes this menu the same menu when it is drawn again: where it is (its options can change)."""

@@ -82,7 +82,7 @@ def _browse(rows, title):
     while True:
         focus = ui.menu(
             [*(item(str(n), text, extra) for n, (text, extra, _) in enumerate(rows, 1)), back()],
-            header=[style.head(P.current.name, "GitHub", title), style.gray(t("github.opens")), ""],
+            header=[style.head(P.current.name, "GitHub", title), *ui.hint(t("github.opens"))],
             focus=focus,
         )
         if focus == "0":
@@ -171,4 +171,4 @@ def new_pull():
         ui.say(style.yellow(t("sync.branch_not_there", branch=branch)))
         return
     open_page(f"{web_address()}/compare/{branch}?expand=1")
-    ui.say(style.green(t("open.opened", name=t("github.pull_of", branch=branch))))
+    ui.tell(t("open.opened", name=t("github.pull_of", branch=branch)))

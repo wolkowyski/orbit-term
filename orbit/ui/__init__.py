@@ -44,4 +44,16 @@ ask_text = _delegate("ask_text")
 help = _delegate("help")
 watch_process = _delegate("watch_process")
 wait_process = _delegate("wait_process")
+wait = _delegate("wait")
+tell = _delegate("tell")
+
+
+def hint(text):
+    """[the gray text that explains a screen, a blank line], or nothing if the settings leave them out."""
+    from orbit.core import preferences
+    from orbit.ui import style
+
+    return [style.gray(text), ""] if preferences.get("hints") else []
+
+
 run = _delegate("run")

@@ -1,5 +1,6 @@
 """A question on a card in the middle of the screen: some text, an optional box to type in, and buttons."""
 
+from orbit.core import preferences
 from orbit.ui import buttons, cards, style
 from orbit.ui.screen import Frame, Screen
 from orbit.ui.text import cut, split_rows_by_words, wrap_words
@@ -20,7 +21,11 @@ class Dialog(Screen):
     buttons: Button objects (or (label, key, validates) tuples). A validating button checks the box first.
     field: placeholder of the box (None = no box).  validate: returns the final value or raises ValueError.
     esc: what Esc returns (None = Esc does nothing).  enter_button: the button Enter presses from the box.
-    shortcuts: {letter: button index}, only without a box.  hint: a gray line under the buttons."""
+    shortcuts: {letter: button index}, only without a box.  hint: a gray line under the buttons.
+    A line of the kind "hint" explains how, and the settings can leave it out. The addresses that it shows are examples
+    or what is being asked, so they are not to be opened."""
+
+    links = False
 
     def __init__(
         self,
@@ -38,7 +43,10 @@ class Dialog(Screen):
     ):
         super().__init__()
         self.title = title
-        self.lines = [(x, "normal") if isinstance(x, str) else x for x in lines]
+        lines = [(x, "normal") if isinstance(x, str) else x for x in lines]
+        self.lines = [line for line in lines if line[1] != "hint" or preferences.get("hints")]
+        while self.lines and not self.lines[-1][0]:
+            self.lines.pop()  # what was between the text and a hint that is not there
         self.buttons = [b if isinstance(b, Button) else Button(*b) for b in buttons]
         self.field = TextField(value, placeholder=field) if field is not None else None
         self.validate = validate

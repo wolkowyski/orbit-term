@@ -32,8 +32,8 @@
   "git:tag": "Le pone nombre a este commit, por ejemplo v1.2.0",
   "git:trash": "Archivos, commits y ramas que se borraron desde {app}",
   "git:delete_repo": "Borra todo el historial. No se puede deshacer",
-  "app:transitions": "Los menús entran deslizando",
-  "app:restore": "Se guarda una copia cada vez que cambia",
+  "app:transitions": "Las pantallas entran deslizando",
+  "app:restore": "Se guarda una copia cada vez que la lista de tus proyectos cambia",
   "settings:group:settings.group_general": "Nombre, carpeta y qué corre «Iniciar» y «Tests»",
   "settings:group:settings.group_version": "Dónde está la versión, los zips y las notas",
   "settings:group:settings.group_python": "Entornos virtuales, tests y Qt",
@@ -43,7 +43,12 @@
   "github:issues": "Lo que hay para arreglar o hacer",
   "github:checks": "Cómo salieron las últimas corridas",
   "github:new_pull": "Lo abre en el navegador con la rama puesta",
-  "app:background": "Apagado, se ve el fondo de tu terminal",
   "app:explanations": "Lo que dice esta línea sobre la opción marcada",
-  "app:waits": "Al abrir, el logo se queda hasta que presiones una"
+  "app:own_background": "Con No se ve el fondo de tu terminal",
+  "app:hints": "Los textos grises que explican para qué es una pantalla",
+  "app:opening_waits": "El logo se queda hasta que presiones una tecla o hagas clic",
+  "app:opening_animation": "El anillo gira y se convierte en el logo",
+  "app:logo": "En la pantalla principal, en los menús y al abrir {app}",
+  "app:moving_logo": "El satélite gira alrededor. Con un clic en el logo, gira más rápido",
+  "app:pointer_shapes": "Una mano en lo que se puede presionar, una barra donde se escribe. Depende de tu terminal"
 }

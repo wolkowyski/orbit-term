@@ -70,6 +70,17 @@ def snap(color):
     return of_number(nearest(color))
 
 
+def apart(color, *backs, least=2.0, only256=False):
+    """`color`, or the closest one to it that is told from every one of `backs` at a glance."""
+    limit = "#FFFFFF" if sum(map(light, backs)) / len(backs) < 0.18 else "#000000"
+    for step in range(21):
+        found = mix(color, limit, step / 20)
+        found = snap(found) if only256 else found
+        if all(contrast(found, back) >= least for back in backs):
+            return found
+    return limit
+
+
 def readable(color, *backs, least=LEAST, only256=False):
     """`color`, or the closest one to it that can be read on every one of `backs`."""
     limit = "#FFFFFF" if sum(map(light, backs)) / len(backs) < 0.18 else "#000000"

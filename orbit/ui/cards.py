@@ -56,6 +56,12 @@ def marked(line, columns, active=False, danger=False):
     return f"{side}{style.mark(clip(line, columns - EDGES), columns - 2)}{side}"
 
 
+def pointed(line, columns, active=False, danger=False):
+    """The row that something else of the card is about, when it is not the marked one."""
+    side = edge("│", active, danger)
+    return f"{side}{style.soft_mark(clip(line, columns - EDGES), columns - 2)}{side}"
+
+
 def card(lines, columns, title="", right="", foot="", height=0, active=False, danger=False):
     """A whole card. `height`: rows it has to have, with its frame, so it ends where the one beside it does."""
     lines = [*lines, *[""] * (height - 2 - len(lines))]

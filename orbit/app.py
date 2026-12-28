@@ -1,6 +1,6 @@
 """The program: the list of projects, each project's menu and the general search."""
 
-from orbit import actions, catalog, i18n, ui
+from orbit import actions, app_settings, catalog, i18n, ui
 from orbit.constants import env
 from orbit.core import preferences, recents
 from orbit.core import project as P
@@ -9,7 +9,7 @@ from orbit.i18n import t
 from orbit.ui import style
 from orbit.ui.menu_screen import Entry, back, item, section
 
-NO_SPLASH, NO_TRANSITIONS = "NO_SPLASH", "NO_TRANSITIONS"  # ORBIT_NO_SPLASH, ORBIT_NO_TRANSITIONS
+NO_SPLASH = "NO_SPLASH"  # ORBIT_NO_SPLASH
 
 
 def search_everything():
@@ -162,7 +162,7 @@ def main_loop(first=None, warning=""):
 
 def _run_from_home(choice, project):
     """Returns the project to mark afterwards, if it is another one."""
-    from orbit import app_settings, tools_menu
+    from orbit import tools_menu
     from orbit.project import activity, wizard
 
     do = {
@@ -218,12 +218,11 @@ def main(terminal_factory=None, first=None):
     preferences.load()
     i18n.load(env("LANG") or preferences.get("language") or None)
     style.set_depth(style.color_depth())
-    style.set_own_background(preferences.get("own_background"))
     style.use_theme(preferences.get("theme") or None)
     terminal = (terminal_factory or open_terminal)()
     session = Session(terminal)
-    session.slides = preferences.get("transitions") and not env(NO_TRANSITIONS)
     ui.use(session)
+    app_settings.apply()
     style.set_enabled(session.colors)
     if terminal is not None:
         terminal.start()
@@ -231,7 +230,8 @@ def main(terminal_factory=None, first=None):
             style.learn(*found)
     warning = P.load()
     try:
-        if session.full_screen and preferences.get("opening_animation") and not env(NO_SPLASH):
+        opens = preferences.get("logo") and preferences.get("opening_animation") and not env(NO_SPLASH)
+        if session.full_screen and opens:
             from orbit.ui.splash import Splash
 
             session.run(Splash(Reader(in_order(P.projects)), preferences.get("opening_waits")))

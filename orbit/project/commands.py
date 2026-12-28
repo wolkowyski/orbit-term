@@ -71,7 +71,7 @@ def _ask(title, value=""):
     """A command and its name. Returns {"name", "command", "folder"} or None."""
     key, command = ui.dialog(
         title,
-        [t("commands.question"), (t("commands.question_hint"), "gray")],
+        [t("commands.question"), (t("commands.question_hint"), "hint")],
         [Button(t("common.continue"), "ok", True), Button(t("common.cancel"), "no")],
         field=t("commands.field"),
         value=value,
@@ -82,7 +82,7 @@ def _ask(title, value=""):
         return None
     key, name = ui.dialog(
         title,
-        [t("commands.name_question"), (t("commands.name_hint"), "gray")],
+        [t("commands.name_question"), (t("commands.name_hint"), "hint")],
         [Button(t("common.save"), "ok", True), Button(t("common.cancel"), "no")],
         field=t("commands.name_field"),
         value=command.split()[0],
@@ -118,13 +118,18 @@ def add_command():
 
 
 def edit_commands():
-    """Changing or deleting one of the user's own commands."""
+    """Changing or deleting the user's own commands."""
+    while P.current.commands and _edit_one():
+        ui.clear()
+
+
+def _edit_one():
     saved = list(P.current.commands)
     rows = [item(str(n), c["name"], c["command"]) for n, c in enumerate(saved, 1)]
     header = [style.head(P.current.name, t("commands.edit"))]
     choice = ui.menu([*rows, back()], header=header, numbers=True, values=True)
     if choice == "0":
-        return
+        return False
     position = int(choice) - 1
     ui.clear()
     what = ui.choose(
@@ -140,3 +145,4 @@ def edit_commands():
     elif what == 1:
         del saved[position]
         _save(saved)
+    return True

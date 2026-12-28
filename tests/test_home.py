@@ -246,7 +246,8 @@ class ListTests(ProgramTestCase):
         self.run_program(*text("exi"), assert_on_screen("▌ Exit"), assert_on_screen("Demo"), enter())
 
     def test_the_properties_of_the_marked_project_are_in_the_same_card(self):
-        under = lambda name: assert_on_screen(f"├─ Properties of {name} ─")  # noqa: E731
+        folder = {"Demo": self.folder.name, "Zeta": self.other.name}
+        under = lambda name: assert_on_screen(folder[name])  # noqa: E731
         self.run_program(
             wait_for("Folder"),
             under("Demo"),
@@ -258,12 +259,16 @@ class ListTests(ProgramTestCase):
         )
 
     def test_the_mouse_on_the_properties_neither_marks_nor_opens(self):
-        """Old: a click on them opened the project."""
+        """Old: a click on them opened the project. And a button stayed lit after the mouse had left it."""
+        nothing_lit = lambda t: self.assertIsNone(t.screen.find("▌")) or []  # noqa: E731
         self.run_program(
             wait_for("Folder"),
             on_text("Exit", "move"),
-            on_text("Folder"),
             assert_on_screen("▌ Exit"),
+            assert_on_screen("▎ 1    Demo"),  # whose the properties are
+            on_text("Folder"),
+            nothing_lit,
+            assert_on_screen("▎ 1    Demo"),
             assert_on_screen("Your projects"),
             LEAVE,
         )

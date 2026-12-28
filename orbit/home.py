@@ -9,7 +9,7 @@ from pathlib import Path
 
 from orbit import ui
 from orbit.constants import env
-from orbit.core import preferences, recents
+from orbit.core import recents
 from orbit.i18n import t
 from orbit.ui import logo, style
 from orbit.ui.screen import Screen, closest
@@ -105,7 +105,7 @@ class HomeScreen(Screen):
         self.top, self.follow = 0, True  # first project in view, and whether the view goes after the marked one
         self.places = {}  # where each option was drawn, to go from one to the one beside it
         self.page = 10
-        self.logo = logo.Clock(preferences.get("moving_logo") and not env("NO_SPLASH"))
+        self.logo = logo.Clock(moves=not env("NO_SPLASH"))
 
     @property
     def keys_help(self):
@@ -138,10 +138,10 @@ class HomeScreen(Screen):
         return shown[self.focus][1]
 
     def lit(self):
-        """("project", position) or ("option", position): what is marked, with the mouse or with the keyboard. A number
-        that nothing has marks nothing."""
-        if self.mouse_mode and self.hover:
-            return self.hover
+        """("project", position) or ("option", position): what is marked, with the mouse or with the keyboard. With the
+        mouse, only what is under it. A number that nothing has marks nothing."""
+        if self.mouse_mode:
+            return self.hover or (None, None)
         if self.field.text.strip().isdigit() and self.numbered() is None:
             return None, None
         return ("project", self.focus) if self.option is None else ("option", self.option)
@@ -183,7 +183,6 @@ class HomeScreen(Screen):
 
     def on_key(self, key):
         self.mouse_mode, self.message, self.notice, self.follow = False, "", "", True
-        self.logo.touch()
         spec, project = key.spec(), self.current()
         if key.is_ctrl("c") and not self.field.selection():
             raise KeyboardInterrupt
@@ -277,7 +276,6 @@ class HomeScreen(Screen):
             self._choose_project(self.current())
 
     def on_mouse(self, mouse, line, frame):
-        self.logo.touch()
         if mouse.kind == "wheel":
             self.scroll_to(self.top - mouse.wheel)
             return
@@ -286,7 +284,13 @@ class HomeScreen(Screen):
         if self.field.takes(mouse, frame.zones["input"], target == "input"):
             return
         kind, value = target if isinstance(target, tuple) else (None, None)
+        if kind == logo.ZONE:
+            if mouse.kind == "press":
+                self.logo.spin(self.now())
+            kind = None
         self.hover = target if kind else None
+        if self.projects and kind is None:  # it left the options: the keyboard goes on from the project in view
+            self.option = None
         if kind == "project":
             self.focus, self.option = value, None
             if mouse.kind == "press":

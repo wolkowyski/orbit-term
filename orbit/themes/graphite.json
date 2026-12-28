@@ -21,8 +21,8 @@
       "bg": "#2E2E32"
     },
     "selection": {
-      "fg": "#D6D6D6",
-      "bg": "#2E2E32"
+      "fg": "#FFFFFF",
+      "bg": "#2F6FBE"
     },
     "field": {
       "fg": "#1B1B1D",
