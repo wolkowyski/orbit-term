@@ -425,9 +425,10 @@ class OwnTerminalTests(GitTestCase):
 
     @unittest.skipIf(os.name == "nt", "On Windows its window is closed")
     def test_a_program_that_does_not_want_to_end_is_closed(self):
-        launched = mock.Mock(asked=0.0, process=None, seconds=None, started=0.0)
+        launched = mock.Mock(asked=0.0, closed=False, process=None, seconds=None, started=0.0)
         launched._read.return_value = ""
-        self.assertEqual(own_terminal.Launched.state(launched), "stopped")
+        for _ in range(2):
+            self.assertEqual(own_terminal.Launched.state(launched), "stopped")
         launched._signal.assert_called_once_with(signal.SIGKILL)
 
     def test_the_screen_that_follows_says_how_it_goes(self):

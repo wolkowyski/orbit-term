@@ -59,7 +59,7 @@ class Launched:
         self.folder = Path(tempfile.mkdtemp(prefix="orbit-"))
         self.process = None  # the one of the window, only on Windows
         self.started, self.seconds = time.monotonic(), None  # how long it took, once it ends
-        self.asked = None  # when it was asked to end
+        self.asked, self.closed = None, False  # when it was asked to end, and if it had to be closed
         if os.name == "nt":
             self.process = subprocess.Popen(
                 _for_windows(shown, command, self.folder / "end"),
@@ -78,10 +78,11 @@ class Launched:
         if not found and self.process is not None and self.process.poll() is not None:
             found = self._read("end") or "closed"
         if self.asked is not None:
-            if not found and self.process is None and time.monotonic() - self.asked > PATIENCE:
+            late = self.process is None and time.monotonic() - self.asked > PATIENCE
+            if late and not (found or self.closed):
                 self._signal(signal.SIGKILL)  # it takes no notice: its terminal goes with it
-                found = "stopped"
-            found = found and "stopped"
+                self.closed = True
+            found = (found or self.closed) and "stopped"
         if found and self.seconds is None:
             self.seconds = time.monotonic() - self.started
         return found or "running"
