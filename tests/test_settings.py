@@ -14,12 +14,13 @@ from support import (
     on_text,
 )
 
-from orbit import system, ui
+from orbit import app_settings, i18n, system, ui
 from orbit.core import preferences
 from orbit.core import project as P
 from orbit.project import open_with
 from orbit.ui import buttons, logo, style
-from orbit.ui.text import width
+from orbit.ui.menu_screen import MenuScreen
+from orbit.ui.text import strip_ansi, width
 
 LOGO = "▀█▄"
 
@@ -53,6 +54,20 @@ class SettingsTests(ProgramTestCase):
             LEAVE,
         )
         self.assertEqual((preferences.get("logo"), preferences.get("moving_logo")), (False, True))
+
+    def test_every_name_is_whole_in_a_window_of_any_width(self):
+        """Old: beside a card with longer names and nothing after them, a short name was cut."""
+        keys = [key for group in app_settings.SWITCHES.values() for key in group]
+        with mock.patch.object(app_settings.ui, "menu", return_value="0") as menu:
+            for language in ("es", "en"):
+                i18n.load(language)
+                app_settings.app_settings()
+                screen = MenuScreen(menu.call_args[0][0], **menu.call_args[1])
+                for columns in range(64, 200):
+                    said = strip_ansi("\n".join(screen.render(columns, 34).lines))
+                    self.assertEqual(
+                        [k for k in keys if i18n.t(f"main.{k}") + ":" not in said], [], (language, columns)
+                    )
 
     def test_each_kind_of_help_has_its_own_setting(self):
         intro = "Choose one to see it"

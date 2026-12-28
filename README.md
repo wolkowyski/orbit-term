@@ -229,7 +229,7 @@ Orbit proposes the number from your commits, writes it where the project keeps i
   <img src="docs/img/en/files.webp" alt="The file explorer with a file found by typing, and its code beside it" width="100%">
 </picture>
 
-A few letters of the path are enough. The code appears beside the list, and `Enter` opens it in your editor. The same menu searches a text in the whole project and lists the TODOs.
+A few letters of the path are enough. The code appears beside the list, in the colors of its language, and `Enter` opens it in your editor. The same menu searches a text in the whole project and lists the TODOs.
 
 ### And also
 
@@ -237,7 +237,7 @@ A few letters of the path are enough. The code appears beside the list, and `Ent
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Keys
 
-Everything can be done with the mouse too: the bars are dragged, a click on a name of the top line goes back to that place, and a click on an address opens it in the browser, after asking.
+Everything can be done with the mouse too: the bars are dragged (slowly, line by line), a click on a name of the top line goes back to that place, and a click on an address opens it in the browser, after asking.
 
 | Key | What it does |
 |---|---|
@@ -246,7 +246,7 @@ Everything can be done with the mouse too: the bars are dragged, a click on a na
 | `Tab` | go to the buttons, or to the next tab |
 | `Ctrl+K` | find any action, setting or project |
 | `Ctrl+F` on the list | mark a favorite |
-| `Shift` and the arrows | scroll what is beside a list |
+| `Shift` and the arrows, or the wheel | scroll what is beside a list |
 | `Esc` | clear what you typed, or go back |
 | `F1` | all the keys |
 
@@ -267,7 +267,7 @@ orbit --add              # add this folder
 
 <img src="docs/img/themes.webp" alt="The first screen in six themes: Graphite, Night, Light, Ember, Forest and Sakura" width="100%">
 
-There are twelve. Choosing one shows it on the whole screen, and *Apply* keeps it. They look the same in every terminal, because Orbit paints its own colors and its own background; if you prefer to see yours behind, that can be turned off in the settings, and the Terminal theme uses the colors of your terminal. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. If yours shows odd colors, `ORBIT_COLORS=256` uses fewer. A theme is a file of colors, so you can write your own.
+There are twelve. Choosing one shows it on the whole screen, and *Apply* keeps it. They look the same in every terminal, because Orbit paints its own colors and its own background; if you prefer to see yours behind, that can be turned off in the settings, and the Terminal theme uses the colors of your terminal. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. If yours shows odd colors, `ORBIT_COLORS=256` uses fewer. A theme is a file of colors, so you can write your own.<br><br>The settings can also leave out the logo, the animations or the help texts.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26" align="absmiddle"></picture> How it is made
 

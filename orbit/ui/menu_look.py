@@ -423,7 +423,7 @@ class MenuLook:
         room -= group.lead
         side = group.extra if names else 0
         if side and names + BESIDE + side > room:
-            side = max(12, room - names - BESIDE)
+            side = min(side, max(12, room - names - BESIDE))
         side = min(side, max(0, room - 8))
         names = min(names or group.label, room - (BESIDE + side if side else 0))
         if self._is_edited(entry):

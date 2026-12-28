@@ -85,16 +85,22 @@ window.
 - **What is done with a menu goes in a row of buttons under it:** going back, applying, adding one, marking all.
 - **A name and its value are written the same everywhere:** «Theme: Graphite» (`values=True` in a menu, `panel.grid` for
   what is known of a project). A word alone, like the name of a language, says nothing.
-- **Only what the name does not say is explained,** and only for the marked option, in the last row. A setting turns it
-  off.
+- **Only what the name does not say is explained,** and only for the marked option, in the last row. The gray text that
+  explains a whole screen goes through `ui.hint`. Each of the two has its setting.
+- **A button never changes its size,** also the ones that change their name (`buttons.steady`).
+- **What may take a while never stops the screen.** `ui.wait` runs it apart and, after a moment, says what is being done
+  with a button to give up.
+- **After opening or doing something one is where one was,** and the screen says how it went in its last row (`ui.tell`),
+  instead of asking to press a key.
 - **The only key that is always in view is F1,** at the end of the box to search or of the row of buttons, and it can be
   clicked. The help shows first the keys of the screen that is open (`keys_help`).
 - **There is one box to type in,** `ui/textfield.py`, with the same keys everywhere. The one to search
   (`ui/searchbox.py`) lights up when something is typed or with a click, and a click outside lets it go.
 - **Color means something.** Yellow is work to save, green is fine, red is a problem or a danger, and the color of the
   theme says where you are.
-- **What is under the mouse is always marked,** also when a menu opens or scrolls and the mouse does not move: the loop
-  tells the screen (`_point` in `ui/screen.py`).
+- **What is under the mouse is always marked, and nothing else,** also when a menu opens or scrolls and the mouse does
+  not move: the loop tells the screen (`_point` in `ui/screen.py`). On the first screen the project that the properties
+  are about keeps a softer mark.
 
 ### What the mouse does in all of them
 
@@ -106,7 +112,12 @@ are:
 | `edge`, `bars` | drags the bar (`ui/scrollbar.py`): the one of a screen longer than the window, or the ones of its lists |
 | `with_way` | a click on a name of the top line goes back to that place |
 | `cuts` | a text that does not fit slides while the mouse is on it |
+| `zones`, `off`, `reading` | has the shape of what is under it: a hand, a bar to write, a sign that it does nothing now |
 | nothing | an address on the screen is a link: it asks, and opens it in the browser |
+
+A place of a bar can be worth many lines. Moving fast goes through all of them; staying a moment before the next one
+moves a single line (`Grip`), so a bar can stop wherever the wheel can. The shape of the pointer is asked with OSC 22:
+kitty, foot, Ghostty, iTerm2 and xterm know it, and the others, like Windows Terminal, take no notice.
 
 Going back several places needs no global state either. The session keeps where one is going (`Session.go_to`), and each
 screen that would open on the way closes at once with `leave()`, as if one had pressed Esc, until the menu of that place
@@ -117,8 +128,10 @@ is reached.
 A program can open in a terminal of its own (`project/own_terminal.py`): the one Orbit is being used in or, if it is not
 known, the first of a list. It runs a small script there that says what it runs and waits for Enter at the end, so the
 error of a program that fails at once can be read. The script also leaves how it ended in a temporary file, and that is
-what `project/launch_screen.py` shows meanwhile: that it is running, for how long, and how it ended. Whatever Orbit starts gets nowhere to write (`start_quietly`):
-terminals, editors and browsers talk about themselves, and it would be drawn over the screen.
+what `project/launch_screen.py` shows meanwhile: that it is running, for how long, and how it ended. It is stopped with
+the signal that asks a program to end, and not with the one of Ctrl+C, that a program with a window shows as an error.
+Whatever Orbit starts gets nowhere to write (`start_quietly`): terminals, editors and browsers talk about themselves,
+and it would be drawn over the screen.
 
 An option that fails does not close Orbit (`actions.safely`). It says what happened and leaves the details in
 `last_error.txt`, in the data folder.
@@ -174,9 +187,13 @@ sequenceDiagram
 also cuts every row to the width of the window, counting an emoji as two columns, and removes any code that is not a
 color, because file names, commits and the output of programs can hold codes that would move the cursor.
 
+Some terminals draw the cursor of the text flying from one place to the next, also from where it was hidden. So a
+drawing never leaves it where the last row was written. While nobody types it waits, hidden, in the box to search, and
+everything between two drawings is seen at once (synchronized output). `tests/test_cursor.py` follows it.
+
 The loop sleeps until there is a key, or until the moment the screen asked for. With nothing to animate it uses no
-processor. The satellite of the logo moves three or four times a second, which takes less than 1 % of one core, and it
-stops after two minutes without a key. The settings can turn it off.
+processor. The satellite of the logo moves three or four times a second, which takes less than 1 % of one core. The
+settings can stop it, or leave the logo out of every screen.
 
 ## How it knows a project
 
@@ -211,7 +228,7 @@ In `%APPDATA%\Orbit` on Windows and `~/.config/Orbit` on Linux and macOS, or whe
 | File | What it has |
 |---|---|
 | `projects.json` | the projects and their settings, with the last 30 copies in `backups/` |
-| `settings.json` | theme, language, what moves |
+| `settings.json` | theme, language, the logo, what moves, the help texts |
 | `recent.json`, `opened.json` | last actions of each project, and when each one was opened |
 | `test_results.json` | how the last tests ended, and which ones failed |
 | `to_do.json` | the to-do lists |
