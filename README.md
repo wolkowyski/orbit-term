@@ -152,10 +152,10 @@ The first time, choose **Search a folder** and Orbit adds every project it finds
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/en/home-phone.webp">
-  <img src="docs/img/en/home.webp" alt="The first screen: the logo, seven projects with how each one is, how the marked one is beside them, and what else can be done under them" width="100%">
+  <img src="docs/img/en/home.webp" alt="The first screen: the logo, seven projects with how each one is, the properties of the marked one under them, and what else can be done" width="100%">
 </picture>
 
-The first screen says how each project is: what it is made with, its branch, the changes without a commit, the commits you have not uploaded and whether the last tests failed. The ones you opened last go first. Beside the list is the rest of the marked one: its last commit, a bar for each of its last twelve weeks, how it starts and where it is. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
+The first screen says how each project is: what it is made with, its branch, the changes without a commit, the commits you have not uploaded and whether the last tests failed. The ones you opened last go first. Under the list are the properties of the marked one: its last commit, a bar for each of its last twelve weeks, how it starts and where it is. Type part of a name or a language to filter, and `Ctrl+K` finds any project, action or setting.
 
 ### What can I do with this one?
 
@@ -165,6 +165,8 @@ The first screen says how each project is: what it is made with, its branch, the
 </picture>
 
 Every project opens with the same menu, and each option says which command it runs. The numbers do not change, so after a few days `1` and `Enter` start any of them. In a small window the menu rearranges itself instead of being cut.
+
+A program can also open in a terminal of its own. Orbit then says whether it is running, for how long and how it ended, and you can go back or close Orbit without stopping it.
 
 ### Which test failed, and where?
 
@@ -235,7 +237,7 @@ A few letters of the path are enough. The code appears beside the list, and `Ent
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Keys
 
-Everything can be done with the mouse too.
+Everything can be done with the mouse too: the bars are dragged, a click on a name of the top line goes back to that place, and a click on an address opens it in the browser, after asking.
 
 | Key | What it does |
 |---|---|
@@ -263,7 +265,7 @@ orbit --add              # add this folder
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/themes-dark.svg"><img src="docs/img/icons/themes-light.svg" alt="" width="26" align="absmiddle"></picture> Themes
 
-<img src="docs/img/themes.webp" alt="The first screen in six themes: Night, Light, Ember, Forest, Sakura and Amber" width="100%">
+<img src="docs/img/themes.webp" alt="The first screen in six themes: Graphite, Night, Light, Ember, Forest and Sakura" width="100%">
 
 There are twelve. Choosing one shows it on the whole screen, and *Apply* keeps it. They look the same in every terminal, because Orbit paints its own colors and its own background; if you prefer to see yours behind, that can be turned off in the settings, and the Terminal theme uses the colors of your terminal. All have a contrast of 4.5 or more, and `NO_COLOR` is respected. If yours shows odd colors, `ORBIT_COLORS=256` uses fewer. A theme is a file of colors, so you can write your own.
 
