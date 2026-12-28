@@ -22,7 +22,7 @@ def open_menu():
     if notes:
         options.append(("open.notes_file", notes, lambda: open_in_editor(P.folder() / notes)))
     rows = [*numbered((t(name), extra) for name, extra, _ in options), back()]
-    choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_open"))], numbers=True)
+    choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_open"))], numbers=True, values=True)
     ui.clear()
     if choice != "0":
         options[int(choice) - 1][2]()

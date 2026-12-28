@@ -37,5 +37,7 @@
   "commit": "Guardar (commit)",
   "upload": "Subir",
   "download": "Traer",
-  "start_git": "Empezar a usar Git"
+  "start_git": "Empezar a usar Git",
+  "opening_waits": "Esperar una tecla",
+  "explanations": "Textos de ayuda"
 }

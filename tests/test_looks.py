@@ -57,11 +57,11 @@ class ThemeTests(TempDataMixin, unittest.TestCase):
                     self.assertRegex(getattr(style, bar.upper()), r"^\033\[[0-9;]+m$", f"{name}: {bar}")
 
     def test_unknown_or_broken_theme_falls_back_to_the_usual_one(self):
-        self.assertEqual(style.use_theme("not there"), "night")
+        self.assertEqual(style.use_theme("not there"), style.DEFAULT_THEME)
         broken = style.THEMES_DIR / "broken on purpose.json"
         broken.write_text("{ this is not json", encoding="utf-8")
         self.addCleanup(broken.unlink)
-        self.assertEqual(style.use_theme("broken on purpose"), "night")
+        self.assertEqual(style.use_theme("broken on purpose"), style.DEFAULT_THEME)
         self.assertNotIn("broken on purpose", style.available_themes())
 
     def test_the_themes_that_an_older_version_left_are_not_offered(self):
@@ -231,12 +231,28 @@ class SplashTests(TempDataMixin, UITestCase):
         run(splash, terminal, Painter(terminal), clock=lambda: clock[0])
         return terminal, clock[0]
 
-    def test_it_finishes_by_itself_showing_the_logo_and_the_tagline(self):
-        terminal, ended = self.play(Splash())
-        self.assertLess(ended, 3.0)
+    def test_the_ring_becomes_the_logo_and_waits_for_a_key(self):
+        seen = []
+        splash = Splash()
+        draw, splash.render = splash.render, lambda *size: seen.append(draw(*size)) or seen[-1]
+        terminal, ended = self.play(splash, events=[(9.0, char("x"))], seconds=10)
+        self.assertGreater(ended, 8.9)
         self.assertIsNotNone(terminal.screen.find(i18n.t("splash.tagline")))
-        self.assertIsNotNone(terminal.screen.find(i18n.t("splash.boot_ok")))
-        self.assertIn("█", terminal.screen.text())
+        self.assertIsNotNone(terminal.screen.find(i18n.t("splash.any_key")))
+        inked = lambda frame: sum(len(strip_ansi(line).strip()) for line in frame.lines[:15])  # noqa: E731
+        self.assertLess(inked(seen[0]) * 2, inked(seen[-1]))  # at first there is only the ring
+
+    def test_it_closes_by_itself_if_the_settings_say_so(self):
+        _, ended = self.play(Splash(waits=False), seconds=5)
+        self.assertLess(ended, 4.0)
+
+    def test_it_waits_for_the_projects_to_be_read_but_not_for_ever(self):
+        class Slow:
+            left = 3
+            collect = stop = lambda self: None
+
+        terminal, ended = self.play(Splash(Slow(), waits=False), seconds=9)
+        self.assertGreater(ended, 5.0)
 
     def test_any_key_or_a_click_skips_it(self):
         terminal, ended = self.play(Splash(), events=[(0.2, char("x"))])
@@ -245,7 +261,7 @@ class SplashTests(TempDataMixin, UITestCase):
         self.assertLess(ended, 0.4)
 
     def test_it_fits_in_a_small_window(self):
-        terminal, _ = self.play(Splash(), columns=40, rows=10)
+        terminal, _ = self.play(Splash(waits=False), seconds=5, columns=40, rows=10)
         self.assertEqual(terminal.screen.scrolled, 0)
 
     def test_the_menu_opens_with_it_unless_it_is_switched_off(self):
@@ -352,7 +368,7 @@ class BoardTests(TempDataMixin, UITestCase):
         self.assertIn("make run", "\n".join(self.drawn()))
 
     def test_a_short_window_folds_the_board(self):
-        self.assertEqual([len(self.drawn(size=size)) for size in range(4)], [9, 4, 2, 0])
+        self.assertEqual([len(self.drawn(size=size)) for size in range(3)], [9, 4, 0])
 
     def test_the_activity_map_counts_commits_per_day(self):
         today = datetime.date(2026, 12, 19)  # a Saturday
@@ -397,7 +413,7 @@ class BoardTests(TempDataMixin, UITestCase):
         plain = Path(tempfile.mkdtemp(prefix="no git "))
         self.addCleanup(shutil.rmtree, plain, True)
         self.project = store.new_project("Demo", plain)
-        self.assertIn("doesn't use Git yet", "\n".join(self.drawn()))
+        self.assertRegex("\n".join(self.drawn()), r"Git: +not used yet")
         self.assertFalse(status.read(store.new_project("Nothing", plain / "not there")).exists)
 
     def test_time_ago_in_plain_words(self):

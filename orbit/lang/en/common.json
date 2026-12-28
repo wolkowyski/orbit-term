@@ -34,5 +34,6 @@
   "open_explorer_failed": "Couldn't open the file explorer.",
   "breadcrumb_separator": " › ",
   "language_name": "English",
-  "error_details": "{app} is still open. The details are in {path}"
+  "error_details": "{app} is still open. The details are in {path}",
+  "open_link": "Open in the browser?"
 }

@@ -25,7 +25,7 @@
   "goodbye": "Hasta luego.",
   "copied": "Copiado al portapapeles.",
   "nothing_to_copy": "Nada que copiar.",
-  "clipboard_unavailable": "No encontré cómo copiar al portapapeles en este equipo.",
+  "clipboard_unavailable": "No encontré cómo copiar al portapapeles en esta computadora.",
   "copy_failed": "No se pudo copiar al portapapeles.",
   "nothing_to_paste": "No hay texto para pegar.",
   "paste_too_long": "Ese texto es demasiado largo.",
@@ -35,5 +35,6 @@
   "language_name": "Español",
   "yes_key": "s",
   "no_key": "n",
-  "error_details": "{app} sigue abierto. Los detalles quedaron en {path}"
+  "error_details": "{app} sigue abierto. Los detalles quedaron en {path}",
+  "open_link": "¿Abrir en el navegador?"
 }

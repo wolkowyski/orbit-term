@@ -12,7 +12,8 @@ from orbit.git.runner import run
 from orbit.i18n import t
 from orbit.ui import buttons, cards, panel, style
 from orbit.ui.menu_look import block_of
-from orbit.ui.screen import Frame, Screen, hit
+from orbit.ui.screen import Frame, Screen
+from orbit.ui.scrollbar import Bar
 from orbit.ui.text import cut, pad, width
 
 READERS, BACK = 4, "back"
@@ -60,6 +61,7 @@ class ActivityScreen(Screen):
         self.commits = {}  # {date: [(time, project, subject, short hash)]}
         self.keys_help = t("activity.help_bar")
         self.on_back = False  # the mouse is on the button
+        self.top = 0  # the first commit of the day that is in view
         self.waiting, self.ready = queue.SimpleQueue(), queue.SimpleQueue()
         self.left = len(projects)
         self.since = self.today - datetime.timedelta(days=self.today.weekday() + 7 * 52)
@@ -91,7 +93,8 @@ class ActivityScreen(Screen):
                 same_day = self.commits.setdefault(day, [])
                 if all(commit[3] != other[3] for other in same_day):  # two copies of the same repository
                     same_day.append(commit)
-        return changed, now + 0.05 if self.left else None
+        moved, wake = self.marquee.tick(now)
+        return changed or moved, now + 0.05 if self.left else wake
 
     def on_key(self, key):
         super().on_key(key)
@@ -104,15 +107,21 @@ class ActivityScreen(Screen):
             self._mark(self.day + datetime.timedelta(days=steps[key.name]))
 
     def _mark(self, day):
-        self.day = max(self.since, min(self.today, day))
+        self.day, self.top = max(self.since, min(self.today, day)), 0
 
     def on_mouse(self, mouse, line, frame):
-        target = hit(frame.zones, line, mouse.x)
+        if mouse.kind == "wheel":
+            self.scroll_to(self.top - mouse.wheel)
+            return
+        target = frame.zone_at(line, mouse.x)
         self.on_back = target == BACK
         if mouse.kind == "press" and self.on_back:
             self.finish()
-        elif mouse.kind == "press" and target:
+        elif mouse.kind == "press" and isinstance(target, datetime.date):
             self._mark(target)
+
+    def scroll_to(self, top):
+        self.top = top  # the drawing keeps it inside the list
 
     def render(self, columns, rows):
         left, wide = block_of(columns)
@@ -121,36 +130,52 @@ class ActivityScreen(Screen):
         first = self.today - datetime.timedelta(days=self.today.weekday() + 7 * (weeks - 1))
         total = sum(map(len, self.commits.values()))
         right = style.gray(t("activity.reading", n=self.left) if self.left else t("git.commits", n=total))
-        head = [style.head(t("list.activity"), right=right).line(wide), *([""] if rows > 22 else [])]
-        year = cards.card(self._map(first, weeks, room), wide, t("activity.year"), foot=self._facts(room))
+        head, air = style.head(t("list.activity"), right=right), [""] if rows > 22 else []
+        [back], [place], zones = buttons.footer([t("common.back")], 0 if self.on_back else -1, wide)
+        above = [
+            head.line(wide),
+            *air,
+            *cards.card(self._map(first, weeks, room), wide, t("activity.year"), foot=self._facts(room)),
+            *air,
+        ]
         today = sorted(self.commits.get(self.day, ()))
-        height = max(3, min(rows - len(head) - len(year) - 2, max(len(today) + 2, 10)))
-        shown = height - 2
-        names = min(26, max((width(project) for _, project, _, _ in today), default=0))
-        list_of_day = [
-            f"{style.gray(time)}  {style.cyan(pad(cut(project, names), names))}  {subject}"
-            for time, project, subject, _ in today[:shown]
-        ] or [style.gray(t("activity.nothing"))]
-        hidden = style.gray(t("menu.more_below", n=len(today) - shown)) if len(today) > shown else ""
-        day = cards.card(
-            [cut(line, room) for line in list_of_day],
-            wide,
-            self._name_of_day(),
-            foot=hidden,
-            height=height,
-            active=True,
-        )
-        [back], [(_, start, end)] = buttons.draw([t("common.back")], 0 if self.on_back else -1, wide)
-        lines = [*head, *year, *day, back, style.help_line()]
-        top = max(0, (rows - len(lines)) // 2)
-        zones = {BACK: (top + len(lines) - 2, left + start, left + end)}
+        most = max(1, rows - len(above) - len(air) - 3)
+        listed, cuts = self._commits_of(today, min(most, len(today)), room)
+        day = cards.card(listed, wide, self._name_of_day(), active=True)
+        lines = [*above, *day, *air, back]
+        # The room for a busy day is always kept, so nothing moves when going from one to the next.
+        top = max(0, (rows - max(len(lines), len(above) + min(most, 10) + 3 + len(air))) // 2)
+        zones = {BACK: place, **zones}
+        zones = {key: (top + len(lines) - 1, left + a, left + b) for key, (_, a, b) in zones.items()}
         for weekday in range(7):
             for week in range(weeks):
                 date = first + datetime.timedelta(days=7 * week + weekday)
                 if date <= self.today:
                     start = left + 4 + week * 2
-                    zones[date] = (top + len(head) + 2 + weekday, start, start + 2)
-        return Frame([""] * top + [" " * left + line for line in lines], zones, footer=2)
+                    zones[date] = (top + 1 + len(air) + 2 + weekday, start, start + 2)
+        row = top + len(above) + 1
+        return Frame(
+            [""] * top + [" " * left + line for line in lines],
+            zones,
+            footer=1,
+            cuts={key: (row + line, left + a, left + b) for key, (line, a, b) in cuts.items()},
+            bars=[Bar(left + wide - 1, row, len(listed), len(today), len(listed), self.top, self.scroll_to)],
+        ).with_way(head, top, left, wide)
+
+    def _commits_of(self, today, shown, room):
+        """(the rows in view of the commits of the marked day, the places of the ones that do not fit)."""
+        if not today:
+            return [style.gray(t("activity.nothing"))], {}
+        self.top = max(0, min(self.top, len(today) - shown))
+        names = min(26, max(width(project) for _, project, _, _ in today))
+        rows, cuts = [], {}
+        for number, (time, project, subject, _) in enumerate(today[self.top : self.top + shown]):
+            start = 10 + names
+            subject, was_cut = self.fitted(self.top + number, subject, room - start)
+            if was_cut:
+                cuts[self.top + number] = (number, 0, room + cards.EDGES)
+            rows.append(f"{style.gray(time)}  {style.cyan(pad(cut(project, names), names))}   {subject}")
+        return rows, cuts
 
     def _map(self, first, weeks, room):
         """The months, and a row for each day of the week."""

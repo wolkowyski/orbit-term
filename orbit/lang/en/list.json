@@ -13,7 +13,6 @@
   "clone": "Bring from GitHub",
   "activity": "Your activity",
   "settings": "Settings",
-  "remove": "Remove from the list",
   "projects": "{n} {n:project|projects}",
   "with_changes": "{n} with changes",
   "to_upload": "{n} to upload",
@@ -25,9 +24,9 @@
   "stop_removing": "Stop removing",
   "missing_folder": "I can't find its folder: open it and I will ask where it is",
   "welcome_title": "Welcome",
-  "unknown_technology": "I do not know what it is made with",
   "welcome_knows": "It knows Python, Node.js, Rust, Go, Java, C#, PHP, Ruby, C++, Docker and several more.",
-  "section_add": "Add",
-  "section_list": "Your list",
-  "no_number": "There is no project {number}."
+  "section_add": "Add projects",
+  "section_list": "Find and organize",
+  "no_number": "There is no project {number}.",
+  "remove": "Remove from the list"
 }

@@ -60,18 +60,19 @@ function, the function asks what it needs with `ui.ask`, `ui.confirm` or `ui.men
 Orbit is used in windows of 60 columns and of 200, so no screen has fixed positions. Two modules decide, from the size
 they get:
 
-- `home_look.py`, the first screen. The projects and, beside them, how the marked one is; under both, always in the same
-  place, three cards with what else can be done. With fewer than 94 columns, how it is goes under the list. The list is as
-  tall as what is beside it and only grows with more projects, so one alone does not take the window. A project takes two
-  rows if there are few and one if there are many, and the list scrolls inside its card. The logo has two sizes and a
-  one-line version, and gives up its place before a project does.
-- `ui/menu_look.py`, every menu. Each section is a card. It tries several ways of placing them, from the most
-  comfortable (one under the other) to the most compact (side by side, without frames), and keeps the first one in which
-  everything is in view. The room of what can unfold, of the tallest tab and of the longest explanation is kept, so
-  nothing moves while a menu is used.
+- `home_look.py`, the first screen. One card has the projects, a row for each one, and under them the properties of the
+  marked one, in one or two columns. Then three cards with what else can be done, always in the same place. A card is as
+  tall as what is in it, so one project does not take the window, and a list with many scrolls by itself. The logo has
+  two sizes and a one-line version.
+- `ui/menu_look.py`, every menu. Each section is a card that ends where its options do. It tries several ways of placing
+  them, from the most comfortable (one under the other) to the most compact (side by side and, in a window of less than
+  24 rows, without frames), and keeps the first one in which everything is in view. A longer list keeps its frame and
+  gets a bar. The room of what can unfold, of the tallest tab and of the longest explanation is kept, so nothing jumps
+  while a menu is used.
 
-`ui/cards.py` has the frames. Buttons that do not fit are shared out between rows; nothing fixed is cut. `tests/test_fits.py` walks through the program in 15 window sizes and
-two languages and fails if a row is wider than the window.
+`ui/cards.py` has the frames. Buttons that do not fit are shared out between rows; nothing fixed is cut.
+`tests/test_fits.py` walks through the program in 15 window sizes and two languages and fails if a row is wider than the
+window.
 
 ### The same language in every screen
 
@@ -82,19 +83,41 @@ two languages and fails if a row is wider than the window.
   (`numbers=True`). Typing one lights its option up before Enter chooses it. Settings, what is marked, what is found and
   the buttons have none.
 - **What is done with a menu goes in a row of buttons under it:** going back, applying, adding one, marking all.
-- **Only what the name does not say is explained,** and only for the marked option, in the row under the menu.
-- **The only key that is always in view is F1.** The help shows first the keys of the screen that is open (`keys_help`).
-- **There is one box to type in,** `ui/textfield.py`, with the same keys everywhere.
+- **A name and its value are written the same everywhere:** «Theme: Graphite» (`values=True` in a menu, `panel.grid` for
+  what is known of a project). A word alone, like the name of a language, says nothing.
+- **Only what the name does not say is explained,** and only for the marked option, in the last row. A setting turns it
+  off.
+- **The only key that is always in view is F1,** at the end of the box to search or of the row of buttons, and it can be
+  clicked. The help shows first the keys of the screen that is open (`keys_help`).
+- **There is one box to type in,** `ui/textfield.py`, with the same keys everywhere. The one to search
+  (`ui/searchbox.py`) lights up when something is typed or with a click, and a click outside lets it go.
 - **Color means something.** Yellow is work to save, green is fine, red is a problem or a danger, and the color of the
   theme says where you are.
 - **What is under the mouse is always marked,** also when a menu opens or scrolls and the mouse does not move: the loop
   tells the screen (`_point` in `ui/screen.py`).
 
+### What the mouse does in all of them
+
+`ui/pointer.py` works for every screen, and none of them knows about it. A screen only says in its `Frame` where things
+are:
+
+| In the `Frame` | What the mouse does |
+|---|---|
+| `edge`, `bars` | drags the bar (`ui/scrollbar.py`): the one of a screen longer than the window, or the ones of its lists |
+| `with_way` | a click on a name of the top line goes back to that place |
+| `cuts` | a text that does not fit slides while the mouse is on it |
+| nothing | an address on the screen is a link: it asks, and opens it in the browser |
+
+Going back several places needs no global state either. The session keeps where one is going (`Session.go_to`), and each
+screen that would open on the way closes at once with `leave()`, as if one had pressed Esc, until the menu of that place
+is reached.
+
 ### Other windows
 
 A program can open in a terminal of its own (`project/own_terminal.py`): the one Orbit is being used in or, if it is not
 known, the first of a list. It runs a small script there that says what it runs and waits for Enter at the end, so the
-error of a program that fails at once can be read. Whatever Orbit starts gets nowhere to write (`start_quietly`):
+error of a program that fails at once can be read. The script also leaves how it ended in a temporary file, and that is
+what `project/launch_screen.py` shows meanwhile: that it is running, for how long, and how it ended. Whatever Orbit starts gets nowhere to write (`start_quietly`):
 terminals, editors and browsers talk about themselves, and it would be drawn over the screen.
 
 An option that fails does not close Orbit (`actions.safely`). It says what happened and leaves the details in
@@ -105,6 +128,9 @@ An option that fails does not close Orbit (`actions.safely`). It says what happe
 It is pixel art (`ui/logo.py`). Each letter of the terminal holds two square pixels, its upper and its lower half, so
 nothing is stretched and any font can draw it. There are two drawings, each one made for its size. The satellite moves
 whole pixels around the ring, and the part of the ring behind it fades. The logo of the README is the same, with curves.
+
+When Orbit opens (`ui/splash.py`) the ring turns alone in the middle while the projects are read, and then it goes to its
+place and the letters come out of it: `rows(size, moment, arrived)` draws every step between the two.
 
 ### Colors that look the same everywhere
 

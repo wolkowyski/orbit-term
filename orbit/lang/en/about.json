@@ -43,5 +43,7 @@
   "github:issues": "What there is to fix or to do",
   "github:checks": "How the last runs went",
   "github:new_pull": "Opens it in the browser with the branch set",
-  "app:background": "When it is off, the one of your terminal is seen"
+  "app:background": "When it is off, the one of your terminal is seen",
+  "app:explanations": "What this line says of the marked option",
+  "app:waits": "When it opens, the logo stays until you press one"
 }

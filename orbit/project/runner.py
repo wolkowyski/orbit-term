@@ -3,7 +3,6 @@
 import os
 import re
 import shutil
-import subprocess
 import time
 from pathlib import Path
 
@@ -12,11 +11,12 @@ from orbit import stacks, ui
 from orbit.core import project as P
 from orbit.core import python, test_results
 from orbit.i18n import t
-from orbit.project import live_tests, own_terminal, venvs
+from orbit.project import launch_screen, live_tests, venvs
 from orbit.project.live_run import LiveRun
-from orbit.stacks import START, TEST, Task
+from orbit.stacks import START, TEST
 from orbit.system import edit, open_page
 from orbit.ui import programs, style
+from orbit.ui.dialogs import Button
 
 UNITTEST_HELPER = Path(__file__).resolve().parent / "unittest_live.py"
 PYTEST_PLUGIN = Path(__file__).resolve().parent / "pytest_live"
@@ -25,39 +25,34 @@ PYTEST_PLUGIN = Path(__file__).resolve().parent / "pytest_live"
 # --------------------------------------------------------------------------- which task
 
 
-def own_tasks():
-    """The commands the user added to the project."""
-    return [
-        Task(c["name"], c["command"], stacks.kind_of(c["name"]), c["folder"], t("commands.yours"))
-        for c in P.current.commands
-    ]
-
-
 def all_tasks(found=None):
-    return own_tasks() + (stacks.look(P.folder()).tasks if found is None else found)
-
-
-def _chosen(setting, kind, found):
-    """The task the settings say, or the first one of its kind."""
-    if setting:
-        return Task(setting, setting, kind)
-    return next((task for task in all_tasks(found) if task.kind == kind), None)
+    """The commands the user added to the project, and the ones that Orbit found in its files."""
+    own = [task._replace(source=t("commands.yours")) for task in stacks.own_tasks(P.current.data)]
+    return own + (stacks.look(P.folder()).tasks if found is None else found)
 
 
 def start_task(found=None):
-    return _chosen(P.current.start, START, found)
+    return _chosen("start", START, found)
 
 
 def tests_task(found=None):
-    return _chosen(P.current.tests_command, TEST, found)
+    return _chosen("tests_command", TEST, found)
+
+
+def _chosen(setting, kind, found):
+    return stacks.chosen(P.current.data, setting, kind, stacks.look(P.folder()).tasks if found is None else found)
 
 
 def shown(task):
-    """How a task is written beside a menu: the command, and where it runs if it is not the project's folder."""
-    if task is None:
-        return ""
-    command = task.command if isinstance(task.command, str) else subprocess.list2cmdline(task.command)
-    return f"{command}  ({task.folder}/)" if task.folder else command
+    return stacks.written(task) if task else ""
+
+
+def beside(task, with_folder=True):
+    """What is said beside the option that runs a task: its command, or that its program is not in the computer."""
+    program = stacks.missing(task, P.current.data) if task else ""
+    if program:
+        return style.red(t("commands.not_installed", program=program))
+    return shown(task if with_folder or not task else task._replace(folder=""))
 
 
 # --------------------------------------------------------------------------- how it runs
@@ -129,7 +124,8 @@ def run_task(task):
     if task.source == "Web":
         _open_page(command)
     if P.current.separate_terminal and task.kind == START:
-        return own_terminal.run(shown(task), command, folder, variables, lambda process: _watch(process, task))
+        launch_screen.run(shown(task), command, folder, variables)
+        return None
     try:
         process = programs.start(command, folder, variables)
     except OSError as error:
@@ -189,8 +185,26 @@ def start_program():
     if task is None:
         ui.say(style.yellow(t("run.nothing_to_start")))
         ui.say(style.gray(t("run.nothing_to_start_hint")))
-        return
-    run_task(task)
+    elif (program := stacks.missing(task, P.current.data)) and isinstance(task.command, str):
+        _start_another(program)
+    else:
+        run_task(task)
+
+
+def _start_another(program):
+    """The command that was written to start the project is not one: going back to what Orbit finds, or another one."""
+    from orbit.project.settings_menu import edit_one
+
+    found = next((task for task in stacks.look(P.folder()).tasks if task.kind == START), None)
+    buttons = [Button(t("run.use_found", command=shown(found)), "found")] if found else []
+    buttons += [Button(t("run.choose_another"), "another"), Button(t("common.back"), "no")]
+    said = [t("run.not_there", program=program), (t("run.not_there_hint"), "gray")]
+    key, _ = ui.dialog(t("main.option_start"), said, buttons, esc="no")
+    if key == "found":
+        P.current.set("start", "")
+        run_task(found)
+    elif key == "another":
+        edit_one("start")
 
 
 # --------------------------------------------------------------------------- tests

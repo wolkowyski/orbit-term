@@ -37,5 +37,7 @@
   "commit": "Save (commit)",
   "upload": "Upload",
   "download": "Bring",
-  "start_git": "Start using Git"
+  "start_git": "Start using Git",
+  "opening_waits": "Wait for a key",
+  "explanations": "Help texts"
 }

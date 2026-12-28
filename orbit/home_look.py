@@ -1,27 +1,25 @@
 """How the first screen is laid out: what goes where in a window of any size.
 
-On top the projects and, beside them, how the marked one is; under both, what else can be done, in three cards that are
-always in the same place. In a narrow window how it is goes under the list, in as many rows as there are. The list is as
-tall as what is beside it, and more only if it has more projects: with one of them it does not take the window. A
-project takes two rows if there are few and one if there are many. The logo is as big as the window allows. Everything
-is centered, and nothing is drawn outside of the window: the list has its own scroll."""
+On top a card with the projects, a row for each one, and under them the properties of the marked one. Then what else can
+be done, in three cards that are always in the same place, and the box to search. The card is as tall as what it has:
+with one project it does not take the window, and with many the list has its own scroll. The logo is as big as the
+window allows. Everything is centered, and nothing is drawn outside of the window."""
 
 from orbit import __version__, home
+from orbit.core import preferences
 from orbit.i18n import about, t
-from orbit.project.status import ago
+from orbit.project.status import ACTIVITY_WEEKS, ago
 from orbit.ui import cards, logo, panel, style
 from orbit.ui.screen import Frame
-from orbit.ui.text import cut, pad, tail, width, wrap_words
+from orbit.ui.scrollbar import Bar
+from orbit.ui.text import cut, pad, width, wrap_words
 
-WIDEST = 132
-SIDE_FROM = 94  # width from which how the marked project is goes beside the list
-FACTS = 8  # rows of everything that is known of a project
+WIDEST = 104
 FEW = 8  # projects that are in view, if there are as many, before giving the room to the logo
-SPARK = 12  # width of the bars of the last weeks
-SAYS_LEAST = 14  # columns for how a project is, as few as possible, when something goes at the end of its rows
+TALL = 42  # rows of a window from which the properties have the map of activity
 LOGOS = (("big", 11), ("small", 8), ("small", 6))  # each size and the rows it needs, with the version and some air
-# How the projects are listed: (rows of each one, rows between them)
-WAYS = ((2, 1), (2, 0), (1, 0))
+# What goes with the cards, from the most comfortable: (rows between them, the box to search has its frame)
+AIR = ((1, True), (0, True), (0, False))
 
 
 class Look:
@@ -32,46 +30,56 @@ class Look:
         usable = max(20, columns - 1)
         self.wide = min(WIDEST, usable - 2) if usable > 40 else usable
         self.left = (usable - self.wide) // 2
-        self.zones = {}
+        self.zones, self.cuts, self.bars = {}, {}, []
         self.lit = screen.lit()
         self.shown, self.current = screen.shown(), screen.current()
         self.count = len(screen.projects)
         self.digits = len(str(self.count))
-        self.beside = self.count > 0 and self.wide >= SIDE_FROM
+        some_git = any(s.has_git for p in screen.projects if (s := home.known(p)))
+        self.mapped = some_git and rows >= TALL and panel.map_room(self.wide - cards.EDGES - 1) > 0
 
     # --- the whole screen ---
 
     def frame(self):
-        keys = [style.help_line()]
         options, places = self._options()
-        room = self.rows - len(keys) - 2 - len(options)  # what is said and the box to type go over the keys
-        brand = self._brand(max(room - self._needs(), 2 if room > 9 else 0))
-        room -= len(brand)
-        body = self._projects_and_facts(room) if self.beside else self._projects_card(self.wide, max(3, room))
-        drawn, column = self.screen.field.render(self.wide)
-        lines = [*brand, *body, *options, self._said(), drawn, *keys]
+        needs = self._needs()
+        least = needs - max(0, self._rows_of_properties() - 5) if self.rows < 30 and self.count else needs
+        for air, framed in AIR:
+            box, box_zones, cursor = self.screen.field.draw(self.wide, framed)
+            under = [*[""] * air, *options, *[""] * air, *box, self._said()]
+            if self.rows - len(under) >= least + (2 if air else 0):
+                break
+        room = self.rows - len(under)
+        brand = self._brand(max(room - needs, 2 if room > 9 else 0))
+        body = self._projects_card(max(3, room - len(brand)))
+        lines = [*brand, *body, *under]
         top = max(0, (self.rows - len(lines)) // 2)
-        margin, down = " " * self.left, top + len(brand)
-        zones = {k: (r + down, a + self.left, b + self.left) for k, (r, a, b) in self.zones.items()}
-        down += len(body)
-        self.screen.places = {i: (r + down, a + self.left, b + self.left) for i, (r, a, b) in places.items()}
-        zones |= {("option", i): place for i, place in self.screen.places.items()}
-        typed_at = top + len(lines) - len(keys) - 1
-        zones["input"] = (typed_at, self.left + 1, self.left + self.wide - 1)
+        margin, first = " " * self.left, top + len(brand)
+
+        def placed(zones, down):
+            return {key: (row + down, a + self.left, b + self.left) for key, (row, a, b) in zones.items()}
+
+        after = first + len(body) + air
+        self.screen.places = placed(places, after)
+        zones = placed(self.zones, first) | {("option", i): place for i, place in self.screen.places.items()}
+        typed_at = after + len(options) + air
+        for bar in self.bars:
+            bar.at, bar.first = bar.at + self.left, bar.first + first
         return Frame(
             [""] * top + [margin + line if line else "" for line in lines],
-            zones,
-            cursor=(typed_at, self.left + column),
+            zones | placed(box_zones, typed_at),
+            cursor=(typed_at + cursor[0], self.left + cursor[1]) if cursor else None,
             focus=zones.get(self.lit, (None,))[0],
-            footer=len(keys),
+            cuts=placed(self.cuts, first),
+            bars=self.bars,
         )
 
     def _needs(self):
         """Rows that the projects need so that everything important is in view."""
-        listed = min(max(self.count, 1), FEW) + 2
         if not self.count:
-            return min(len(self._welcome(self.wide - cards.EDGES)), FACTS + 3) + 2
-        return max(listed, FACTS + 2) if self.beside else listed + 2
+            return len(self._welcome(self.wide - cards.EDGES)) + 2
+        few = max(4, min(FEW, self.rows - 25))  # in a low window the logo goes first: the list has its own scroll
+        return min(self.count, few) + 3 + self._rows_of_properties()
 
     def _brand(self, spare):
         """The biggest logo for which there is room, and the version."""
@@ -88,7 +96,7 @@ class Look:
         return [line, ""] if spare >= 2 else [line] if spare >= 1 else []
 
     def _said(self):
-        """The row over the box: a mistake, what choosing a project does now, or what the marked option is for."""
+        """The last row: a mistake, what choosing a project does now, or what the marked option is for."""
         screen = self.screen
         line = ""
         if screen.field.message:
@@ -101,9 +109,9 @@ class Look:
             line = style.yellow(t("list.remove_mode"))
         elif screen.notice:
             line = style.green("✓ " + screen.notice)
-        elif self.lit[0] == "option":
+        elif self.lit[0] == "option" and preferences.get("explanations"):
             line = style.gray(about(f"home:{home.OPTIONS[self.lit[1]]}"))
-        return " " + cut(line, self.wide - 1) if line else ""
+        return "  " + cut(line, self.wide - 4) if line else ""
 
     # --- what else can be done ---
 
@@ -158,164 +166,129 @@ class Look:
 
     # --- the projects ---
 
-    def _projects_and_facts(self, room):
-        """The list and, beside it, a card as tall with how the marked project is. A click on it opens the project."""
-        listed = int(self.wide * 0.52)
-        rest = self.wide - listed - cards.GAP
-        rows = self._projects_card(listed, max(3, room), FACTS + 2)
-        if self.current is not None:
-            for row in range(len(rows)):
-                self.zones["project", self.screen.focus, "facts", row] = (row, listed + cards.GAP, self.wide)
-        return cards.beside((rows, listed), (self._facts_card(rest, len(rows)), rest))
-
-    def _facts_card(self, columns, height):
-        project, room = self.current, columns - cards.EDGES - 1
-        if project is None:
-            return cards.card([], columns, t("panel.properties"), height=height)
-        status = home.known(project)
-        if status is None:
-            lines = [style.gray("…")]
-        elif not status.exists:
-            lines = panel.usual(status, project["folder"], room)
-        else:
-            lines = panel.everything(status, project["folder"], room)
-            if status.has_git and not panel.map_room(room) and height - 2 >= FACTS + 8:
-                lines += ["", *panel.map_rows(status.activity)]
-        made = panel.about(status) if status and status.exists else ""
-        return cards.card([" " + line for line in lines[: height - 2]], columns, project["name"], made, height=height)
-
-    def _projects_card(self, columns, most, least=0):
-        """The list and, if there is nothing beside it, how the marked project is under it. `most`, `least`: rows."""
-        danger = self.screen.removing
+    def _projects_card(self, most):
+        """The list and, under it, the properties of the marked project, in up to `most` rows."""
+        wide, danger = self.wide, self.screen.removing
         active = danger or self.lit[0] == "project"
         if not self.count:
-            lines = self._welcome(columns - cards.EDGES)[: most - 2]
-            return cards.card(lines, columns, t("list.welcome_title"), height=max(least, len(lines) + 2))
-        some = min(self.count, FEW)
-        under = [] if self.beside else self._usual(columns, most - 2 - some - 1)
-        room = most - 2 - (len(under) + 1 if under else 0)
-        tallest = min(room, max(least - 2, some))
-        tall, gap = next((way for way in WAYS if self._list_rows(way) <= tallest), WAYS[-1])
-        inner = max(1, min(room, max(self._list_rows((tall, gap)), least - 2)))
-        body = self._list(inner, tall, gap, columns, active, danger)
+            return cards.card(self._welcome(wide - cards.EDGES)[: most - 2], wide, t("list.welcome_title"))
+        listed = min(self.count, max(1, min(4, most - 4)))
+        properties = self._properties(most - 3 - listed)
+        listed = min(self.count, most - 2 - (len(properties) + 1 if properties else 0))
         title = t("list.take_out" if danger else "list.your_projects")
-        lines = [cards.top(columns, title, self._totals(columns), active, danger), *body]
-        if under:
-            lines.append(cards.divider(columns, t("panel.properties"), "", active, danger))
-            lines += [cards.inside(" " + row, columns, active, danger) for row in under]
-        return [*lines, cards.bottom(columns, active=active, danger=danger)]
+        lines = [cards.top(wide, title, self._totals(), active, danger), *self._list(listed, active, danger)]
+        if properties:
+            self.cuts |= {key: (len(lines) + 1 + row, a + 3, b + 3) for key, (row, a, b) in properties.cuts.items()}
+            whose = t("panel.properties_of", name=self.current["name"]) if self.current else t("panel.properties")
+            lines.append(cards.divider(wide, whose, "", active, danger))
+            lines += [cards.inside(" " + row, wide, active, danger) for row in properties]
+        return [*lines, cards.bottom(wide, active=active, danger=danger)]
 
-    def _list_rows(self, way):
-        return self.count * sum(way) - way[1]
-
-    def _list(self, inner, tall, gap, columns, active, danger):
+    def _list(self, fits, active, danger):
         """The rows of the list in view, always with the marked project in it."""
-        screen, each = self.screen, tall + gap
-        fits = max(1, (inner + gap) // each)
+        screen, wide = self.screen, self.wide
         screen.page = max(1, fits - 1)
         if screen.follow:
             screen.top = max(screen.focus - fits + 1, min(screen.top, screen.focus))
         screen.top = max(0, min(screen.top, len(self.shown) - fits))
-        bar = cards.thumb(len(self.shown), fits, screen.top)
-        sizes = self._sizes(columns - cards.EDGES, tall)
-        body = []
+        self.bars.append(Bar(wide - 1, 1, fits, len(self.shown), fits, screen.top, screen.scroll_to))
+        sizes, body = self._sizes(wide - cards.EDGES), []
         for position in range(screen.top, min(len(self.shown), screen.top + fits)):
-            chosen = self.lit == ("project", position)
-            on_bar = bar is not None and bar[0] <= position - screen.top <= bar[1]
-            for part, text in enumerate(self._rows(*self.shown[position], sizes, tall)):
-                self.zones[("project", position, part) if part else ("project", position)] = (1 + len(body), 0, columns)
-                body.append((cards.marked if chosen else cards.inside)(text, columns, active, danger, on_bar))
-            body += [cards.inside("", columns, active, danger)] * gap
-        blank = cards.inside("", columns, active, danger)
-        return (body + [blank] * inner)[:inner]
+            text = self._row(*self.shown[position], sizes, 1 + len(body))
+            self.zones["project", position] = (1 + len(body), 0, wide)
+            draw = cards.marked if self.lit == ("project", position) else cards.inside
+            body.append(draw(text, wide, active, danger))
+        return body + [cards.inside("", wide, active, danger)] * (fits - len(body))
 
-    def _sizes(self, room, tall):
-        """(width of the name, of how it is, and {what else fits: its width})."""
+    def _sizes(self, room):
+        """(columns for the name, {what else fits at the end of the row: its columns})."""
         room -= self.digits + 6  # the number, the star and what separates them
-        states = [s for _, p in self.shown if (s := home.known(p))]
-        names = max([10, *(width(p["name"]) for _, p in self.shown)])
-        if tall == 2:
-            names = max([names, *(width(panel.made_with(s)) for s in states)])
-            name = min(names, 34, max(12, room // 2))
-            end = SPARK if room - name - 3 - SAYS_LEAST >= SPARK + 3 else 0
-            return name, room - name - 3 - (end + 3 if end else 0), {"end": end}
-        state = max([8, *(width(panel.brief(s)) for s in states)])
-        branch = min(18, max([4, *(width(s.branch) for s in states)]))
-        name = min(names, 30, max(8, room - state - 2))
-        room -= name + 2 + state
-        fits = {}
-        for key, size in (("tech", 10), ("activity", SPARK), ("when", 12), ("branch", branch)):
-            if room >= size + 2:
+        states = [s for _, p in self.shown if (s := home.known(p)) and s.exists]
+        names = min(30, max([10, *(width(p["name"]) for _, p in self.shown)]))
+        fits, wants = (
+            {},
+            (
+                ("state", max([4, *(width(panel.brief(s)) for s in states)])),
+                ("tech", max([0, *(width(s.stack.name) for s in states if s.stack)])),
+                ("branch", min(18, max([0, *(width(s.branch) for s in states)]))),
+                ("when", max([0, *(width(ago(s.commit_time)) for s in states if s.commit_time)])),
+                ("activity", ACTIVITY_WEEKS if any(s.activity for s in states) else 0),
+            ),
+        )
+        left = room - names - 3
+        for key, size in wants:
+            if size and (left >= size + 2 or key == "state"):
                 fits[key] = size
-                room -= size + 2
-        return name + min(room, max(0, names - name)), state, fits
+                left -= size + 2
+        return max(8, room - 3 - sum(fits.values()) - 2 * (len(fits) - 1)), fits
 
-    def _rows(self, number, project, sizes, tall):
-        """A project, in one row or in two."""
-        name_room, state_room, fits = sizes
+    def _row(self, number, project, sizes, line):
+        """« 1  ★ name                    │ ● 5  ↑2   Python   main   2 h ago   ▂▄▆ »"""
+        names, fits = sizes
         status = home.known(project)
         lost = status and not status.exists
         star = style.yellow("★") if project["favorite"] else " "
-        name = cut(project["name"], name_room)
-        name = style.red(name) if self.screen.removing or lost else name
         lead = f" {style.yellow(str(number).rjust(self.digits))}  {star} "
-        if tall == 1:
-            return [lead + pad(name, name_room) + "  " + self._in_one(status, state_room, fits)]
-        name = (style.bold(name) + style.RESET) if style.enabled() else name
-        above, below = f"{lead}{pad(name, name_room)}   ", " " * (self.digits + 5)
+        name = self._fitted(("name", number), project["name"], names, line, 2 + width(lead))
+        name = style.red(name) if self.screen.removing or lost else name
+        end = self.wide - 2
+        after = f"{lead}{pad(name, names)} {cards.edge('│')} "
         if status is None:
-            return [above + style.gray("…"), ""]
+            return after + style.gray("…")
         if lost:
-            where = style.gray(tail(project["folder"], name_room + state_room))
-            return [above + style.red(t("list.missing")), below + where]
-        below += pad(cut(panel.made_with(status), name_room), name_room) + "   "
-        if not status.has_git:
-            return [above + style.gray(t("main.no_git")), below]
-        when = ago(status.commit_time) if status.commit_time else ""
-        said = panel.how(status, state_room)
-        if fits["end"]:
-            last = cut(status.subject, state_room)
-            return [
-                f"{above}{pad(said, state_room)}   {panel.spark(status.activity)}",
-                f"{below}{pad(last, state_room)}   {style.gray(when.rjust(fits['end']))}",
-            ]
-        subject = cut(status.subject, max(0, state_room - width(when) - 2))
-        return [above + said, f"{below}{subject}  {style.gray(when)}"]
+            start = 2 + width(after)
+            return after + style.red(self._fitted(("lost", number), t("list.missing"), end - start, line, start))
+        return after + "  ".join(
+            pad(self._fitted((key, number), text, size, line, 2), size)
+            for key, size in fits.items()
+            for text in [self._cell(key, status)]
+        )
 
     @staticmethod
-    def _in_one(status, state_room, fits):
-        if status is None:
-            return style.gray("…")
-        if not status.exists:
-            return style.red(t("list.missing"))
-        cells = []
-        if "tech" in fits:
-            tech = status.stack
-            cells.append(pad(style.color(tech.color, cut(tech.name, 10)) if tech else "", 10))
-        if "branch" in fits:
-            cells.append(pad(style.gray(cut(status.branch, fits["branch"])), fits["branch"]))
-        cells.append(pad(panel.brief(status), state_room))
-        if "when" in fits:
-            cells.append(pad(style.gray(cut(ago(status.commit_time), 12) if status.commit_time else ""), 12))
-        if "activity" in fits:
-            cells.append(panel.spark(status.activity) if status.has_git else "")
-        return "  ".join(cells)
+    def _cell(key, status):
+        if key == "state":
+            return panel.brief(status)
+        if key == "tech":
+            return style.color(status.stack.color, status.stack.name) if status.stack else ""
+        if key == "branch":
+            return style.gray(status.branch)
+        if key == "when":
+            return style.gray(ago(status.commit_time)) if status.commit_time else ""
+        return panel.spark(status.activity) if status.has_git else ""
 
-    def _usual(self, columns, room):
-        """How the marked project is, under the list, in the rows there are: always as many, so nothing jumps when going
-        from one to the next."""
-        rows = next((rows for rows in (FACTS, 3, 1) if rows <= room), 0)
-        project, inside = self.current, columns - cards.EDGES - 1
+    def _fitted(self, key, text, room, line, start):
+        """What does not fit slides while the mouse is on its row."""
+        drawn, was_cut = self.screen.fitted(key, text, room)
+        if was_cut:
+            self.cuts[key] = (line, start, start + room)
+        return drawn
+
+    def _rows_of_properties(self):
+        """As many for every project, so nothing jumps when going from one to the next."""
+        room = self.wide - cards.EDGES - 1
+        if self.mapped:
+            return 8
+        states = [s for p in self.screen.projects if (s := home.known(p))]
+        kinds = {(s.exists, s.has_git, bool(s.start), bool(s.stack or s.version)): s for s in states}
+        return max((panel.rows_of(panel.facts(s, ""), room) for s in kinds.values()), default=3)
+
+    def _properties(self, room):
+        """How the marked project is, under the list, in the rows there are."""
+        rows, project, inside = self._rows_of_properties(), self.current, self.wide - cards.EDGES - 1
         status = home.known(project) if project is not None else None
-        if not rows:
-            return []
+        if room < 1:
+            return panel.Drawn()
         if status is None:
-            said = [style.gray("…")] if project is not None else []
-        elif rows == FACTS and status.exists:
-            said = panel.everything(status, project["folder"], inside)
+            drawn = panel.Drawn([style.gray("…")] if project is not None else [])
         else:
-            said = panel.usual(status, project["folder"], inside, rows)
-        return said + [""] * (rows - len(said))
+            step_for, folder = self.screen.marquee.step_for, project["folder"]
+            if self.mapped and status.has_git:
+                drawn = panel.Drawn(*panel.with_map(status, folder, inside, step_for))
+            else:
+                drawn = panel.Drawn(*panel.grid(panel.facts(status, folder), inside, step_for))
+        rows = min(rows, room)
+        drawn[:] = [*drawn, *[""] * (rows - len(drawn))][:rows]
+        return drawn
 
     def _welcome(self, room):
         lines = [style.bold(style.cyan(t("list.welcome"))) + (style.RESET if style.enabled() else ""), ""]
@@ -323,7 +296,7 @@ class Look:
             lines += [*wrap_words(t(key), room), ""]
         return lines + [style.gray(part) for part in wrap_words(t("list.welcome_knows"), room)]
 
-    def _totals(self, columns):
+    def _totals(self):
         """Beside the title: how many projects there are and how many need something, as much as fits."""
         states = [s for p in self.screen.projects if (s := home.known(p)) and s.exists]
         parts = [style.gray(t("list.projects", n=self.count))]
@@ -334,7 +307,7 @@ class Look:
             if n:
                 parts.append(paint(t(key, n=n)))
         between = style.gray(" · ")
-        while len(parts) > 1 and width(between.join(parts)) > columns - width(t("list.your_projects")) - 12:
+        while len(parts) > 1 and width(between.join(parts)) > self.wide - width(t("list.your_projects")) - 12:
             parts.pop()
         return between.join(parts)
 

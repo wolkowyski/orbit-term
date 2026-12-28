@@ -1,7 +1,7 @@
 """A question on a card in the middle of the screen: some text, an optional box to type in, and buttons."""
 
 from orbit.ui import buttons, cards, style
-from orbit.ui.screen import Frame, Screen, hit
+from orbit.ui.screen import Frame, Screen
 from orbit.ui.text import cut, split_rows_by_words, wrap_words
 from orbit.ui.textfield import TextField
 
@@ -20,8 +20,7 @@ class Dialog(Screen):
     buttons: Button objects (or (label, key, validates) tuples). A validating button checks the box first.
     field: placeholder of the box (None = no box).  validate: returns the final value or raises ValueError.
     esc: what Esc returns (None = Esc does nothing).  enter_button: the button Enter presses from the box.
-    shortcuts: {letter: button index}, only without a box.  rows: how many buttons go in each row, for example
-    (3, 1, 2); buttons in one row share their width.  hint: a gray line under the buttons."""
+    shortcuts: {letter: button index}, only without a box.  hint: a gray line under the buttons."""
 
     def __init__(
         self,
@@ -36,7 +35,6 @@ class Dialog(Screen):
         enter_button=0,
         initial_focus=None,
         shortcuts=None,
-        rows=None,
     ):
         super().__init__()
         self.title = title
@@ -48,7 +46,6 @@ class Dialog(Screen):
         self.esc = esc
         self.enter_button = enter_button
         self.shortcuts = shortcuts or {}
-        self.button_rows = rows
         self.warning = ""
         self.order = (["field"] if self.field else []) + list(range(len(self.buttons)))
         self.focus = initial_focus if initial_focus is not None else ("field" if self.field else enter_button)
@@ -61,6 +58,10 @@ class Dialog(Screen):
         if key == "field" and self.focus == "field":
             return True
         return self.hover == key if self.mouse_mode else self.focus == key
+
+    def leave(self):
+        if self.esc is not None:
+            self.finish((self.esc, None))
 
     # --- actions ---
 
@@ -110,8 +111,7 @@ class Dialog(Screen):
             self.field.key(key)
             return
         if key.name == "esc":
-            if self.esc is not None:
-                self.finish((self.esc, None))
+            self.leave()
             return
         if key.name == "tab":
             self._move_focus(-1 if key.shift else 1)
@@ -154,7 +154,7 @@ class Dialog(Screen):
             self.field.mouse(mouse.kind, column)
             self.hover = "field"
             return
-        target = hit(frame.zones, line, mouse.x)
+        target = frame.zone_at(line, mouse.x)
         self.hover = target[1] if isinstance(target, tuple) else target
         if mouse.kind != "press":
             return
@@ -172,21 +172,21 @@ class Dialog(Screen):
 
     def render(self, columns, rows):
         usable = max(16, columns - 1)
-        rows_of_buttons = self.button_rows or (len(self.buttons),)
-        needs = max(buttons.size([b.label for b in self.buttons][:n]) for n in rows_of_buttons) if self.buttons else 0
-        card = min(usable, max(CARD, min(needs + 6, WIDEST)))
+        labels = [button.label for button in self.buttons]
+        card = min(usable, max(CARD, min(buttons.size(labels) + 6, WIDEST)))
         left, room = (usable - card) // 2, card - 6  # inside: a border and two spaces on each side
-        above, below, zones, cursor = [], [], {}, None  # what scrolls, and what is always in view
+        above, below, zones, cuts, cursor = [], [], {}, {}, None  # above: what scrolls; below: what is always in view
         for text, kind in self.lines:
             if text.startswith("   "):  # a name of a list of files
-                parts = [cut(text, room)]
+                part, was_cut = self.fitted(len(above), text, room)
+                parts = [part]
+                if was_cut:
+                    cuts[len(above)] = (len(above), 0, room)
             else:
                 parts = split_rows_by_words(text, room) if "\033" in text else wrap_words(text, room)
             above += [style.styled(kind, part) for part in parts]
         if self.field:
-            drawn, column = self.field.render(
-                room, boxed=True, focused=self.focus == "field", highlighted=self.lit("field")
-            )
+            drawn, column = self.field.render(room, focused=self.focus == "field", highlighted=self.lit("field"))
             below.append("")
             zones["field"] = (len(below), 0, room)
             cursor = (len(below), column) if column is not None else None
@@ -200,7 +200,10 @@ class Dialog(Screen):
             below += [drawn, *said, *[""] * (2 - len(said))]  # always two rows, so nothing jumps
         else:
             below.append("")
-        self._place_buttons(below, zones, room)
+        lit = next((i for i in range(len(labels)) if self.lit(i)), -1)
+        boxes, places = buttons.draw(labels, lit, room)
+        zones |= {("b", i): (len(below) + row, start, end) for i, (row, start, end) in enumerate(places)}
+        below += boxes
         if self.hint:
             below += ["", style.gray(cut(self.hint, room))]
         body = [
@@ -211,26 +214,19 @@ class Dialog(Screen):
         top = max(0, (rows - len(body)) // 2)
         first_below = top + 2 + len(above)
         margin = " " * left
-        placed = {key: (first_below + row, left + 3 + a, left + 3 + b) for key, (row, a, b) in zones.items()}
+
+        def placed(zones, first):
+            return {key: (first + row, left + 3 + a, left + 3 + b) for key, (row, a, b) in zones.items()}
+
+        zones = placed(zones, first_below)
         if cursor:
             cursor = first_below + cursor[0], left + 3 + cursor[1]
-        focus = placed.get("field" if self.focus == "field" else ("b", self.focus), (None,))[0]
         return Frame(
-            [""] * top + [margin + line for line in body], placed, cursor=cursor, focus=focus, footer=len(below) + 2
+            [""] * top + [margin + line for line in body],
+            zones,
+            cursor=cursor,
+            focus=zones.get("field" if self.focus == "field" else ("b", self.focus), (None,))[0],
+            footer=len(below) + 2,
+            cuts=placed(cuts, top + 2),
+            edge=left + card - 1,
         )
-
-    def _place_buttons(self, rows, zones, room):
-        """The buttons in their rows. If the ones of a row do not fit in it, they take more."""
-        labels = [button.label for button in self.buttons]
-        indexes, groups = list(range(len(self.buttons))), []
-        for count in self.button_rows or (len(self.buttons),):
-            groups.append(indexes[:count])
-            indexes = indexes[count:]
-        for number, group in enumerate(groups):
-            if number:
-                rows.append("")
-            lit = next((place for place, i in enumerate(group) if self.lit(i)), -1)
-            boxes, places = buttons.draw([labels[i] for i in group], lit, room, air=1)
-            for i, (row, start, end) in zip(group, places, strict=True):
-                zones[("b", i)] = (len(rows) + row, start, end)
-            rows += boxes

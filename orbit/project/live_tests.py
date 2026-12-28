@@ -7,7 +7,7 @@ from orbit.project.live_run import FAILED
 from orbit.ui import buttons, cards, programs, style
 from orbit.ui.console import LINES_PER_FRAME, take
 from orbit.ui.menu_look import block_of
-from orbit.ui.screen import Frame, Screen, hit
+from orbit.ui.screen import Frame, Screen
 from orbit.ui.text import cut, pad, width
 
 NAME_ROOM = 34  # widest group name shown
@@ -104,6 +104,9 @@ class LiveTestsScreen(Screen):
         else:
             self.finish((action, None))
 
+    def leave(self):
+        self.press("back" if self.run.finished else "stopped")
+
     def _focused(self, labels):
         return len(labels) - 1 if self.focus is None else min(self.focus, len(labels) - 1)
 
@@ -118,13 +121,14 @@ class LiveTestsScreen(Screen):
         elif key.name == "enter":
             self.press(labels[self._focused(labels)][0])
         elif key.name == "esc":
-            self.press("back" if self.run.finished else "stopped")
+            self.leave()
 
     def on_mouse(self, mouse, line, frame):
         if mouse.kind == "wheel":
             return
         self.mouse_mode = True
-        kind, value = hit(frame.zones, line, mouse.x) or (None, None)
+        zone = frame.zone_at(line, mouse.x)
+        kind, value = zone if isinstance(zone, tuple) else (None, None)
         self.hover = value if kind == "button" else -1
         if mouse.kind != "press":
             return
@@ -153,9 +157,9 @@ class LiveTestsScreen(Screen):
             )
         if not groups:  # nothing yet, or a tool whose results Orbit cannot read
             body += [style.gray(cut(line, room)) for line in run.output[-8:]] or [style.gray(t("live.waiting"))]
-        crumbs = style.head(*ui.current().place[:1], t("live.title")).line(wide)
-        header = [crumbs, *([""] if rows > 20 else []), cards.top(wide, self.title, count, active=not run.finished)]
+        head = style.head(*ui.current().place[:1], t("live.title"))
         edge = {"active": not run.finished}
+        header = [head.line(wide), *([""] if rows > 20 else []), cards.top(wide, self.title, count, **edge)]
         lines = [*header, *(cards.inside(row, wide, **edge) for row in body), cards.bottom(wide, **edge)]
         for n, group in enumerate(groups):
             zones[("group", group.key)] = (len(header) + first_group + n, left, left + wide)
@@ -163,10 +167,11 @@ class LiveTestsScreen(Screen):
         lines += self._result_card(wide)
         labels = self.labels()
         lit = self.hover if self.mouse_mode else self._focused(labels)
-        boxes, places = buttons.draw([label for _, label in labels], lit, wide)
-        for i, (row, start, end) in enumerate(places):
-            zones[("button", i)] = (len(lines) + row, left + start, left + end)
-        lines += [*boxes, style.help_line()]
+        boxes, places, helps = buttons.footer([label for _, label in labels], lit, wide)
+        lines += [""] if rows > 20 else []
+        for key, (row, start, end) in [*((("button", i), place) for i, place in enumerate(places)), *helps.items()]:
+            zones[key] = (len(lines) + row, left + start, left + end)
+        lines += boxes
         top = max(0, (rows - len(lines)) // 2)
         zones = {key: (row + top, a, b) for key, (row, a, b) in zones.items()}
         frame = Frame(
@@ -174,9 +179,10 @@ class LiveTestsScreen(Screen):
             zones,
             header=0 if top else len(header),
             footer=len(lines) - first_footer,
+            edge=left + wide - 1,
         )
-        frame.more = (len(lines) - 1 + top, left + wide)
-        return frame
+        # While they run they are stopped with the button, and not by going to another place.
+        return frame.with_way(head, top, left, wide) if run.finished else frame
 
     def _result_card(self, wide):
         """How it goes: the failure in view, or that there is none. As tall in every case, so nothing jumps."""

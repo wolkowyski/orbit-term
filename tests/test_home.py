@@ -245,15 +245,26 @@ class ListTests(ProgramTestCase):
     def test_typing_the_name_of_an_option_marks_it_and_leaves_the_list(self):
         self.run_program(*text("exi"), assert_on_screen("▌ Exit"), assert_on_screen("Demo"), enter())
 
-    def test_how_the_marked_project_is_goes_beside_the_list(self):
-        beside = lambda name: lambda t: self.assertRegex(t.screen.text(), rf"╮ ╭─ {name} ─") or []  # noqa: E731
+    def test_the_properties_of_the_marked_project_are_in_the_same_card(self):
+        under = lambda name: assert_on_screen(f"├─ Properties of {name} ─")  # noqa: E731
         self.run_program(
             wait_for("Folder"),
-            beside("Demo"),
+            under("Demo"),
             key("down"),
-            beside("Zeta"),
+            under("Zeta"),
             on_text("1    Demo", "move"),
-            beside("Demo"),
+            under("Demo"),
+            LEAVE,
+        )
+
+    def test_the_mouse_on_the_properties_neither_marks_nor_opens(self):
+        """Old: a click on them opened the project."""
+        self.run_program(
+            wait_for("Folder"),
+            on_text("Exit", "move"),
+            on_text("Folder"),
+            assert_on_screen("▌ Exit"),
+            assert_on_screen("Your projects"),
             LEAVE,
         )
 
@@ -395,7 +406,14 @@ class PropertiesTests(ProgramTestCase):
     def test_the_button_is_reached_with_the_arrows_too(self):
         self.add_project()
         self.run_program(
-            on_text("Demo"), *[key("down")] * 4, enter(), assert_on_screen("See less"), char(" "), esc(), LEAVE
+            on_text("Demo"),
+            key("home"),
+            *[key("down")] * 4,
+            enter(),
+            assert_on_screen("See less"),
+            char(" "),
+            esc(),
+            LEAVE,
         )
 
 
@@ -438,7 +456,7 @@ class MovedFolderTests(ProgramTestCase):
             on_text("Demo"),
             assert_on_screen("Start"),
             delete,
-            char("9"),
+            char("8"),
             enter(),
             assert_on_screen("I can't find the folder"),
             enter(),
@@ -538,6 +556,7 @@ class SearchEverywhereTests(ProgramTestCase):
             *text("statistics"),
             enter(),
             enter(),
+            ctrl("k"),
             assert_on_screen("Used recently"),
             on_text("Statistics"),
             enter(),

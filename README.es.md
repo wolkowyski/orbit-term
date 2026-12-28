@@ -152,10 +152,10 @@ La primera vez, elige **Buscar en una carpeta** y Orbit agrega todos los proyect
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/img/es/home-phone.webp">
-  <img src="docs/img/es/home.webp" alt="La primera pantalla: el logo, siete proyectos con cómo está cada uno, cómo está el marcado al lado, y debajo lo demás que se puede hacer" width="100%">
+  <img src="docs/img/es/home.webp" alt="La primera pantalla: el logo, siete proyectos con cómo está cada uno, debajo las propiedades del marcado, y lo demás que se puede hacer" width="100%">
 </picture>
 
-La primera pantalla dice cómo está cada proyecto: con qué está hecho, su rama, los cambios sin guardar, los commits que no subiste y si fallaron los últimos tests. Los que abriste último van primero. Al lado de la lista está el resto del marcado: su último commit, una barra por cada una de sus últimas doce semanas, cómo arranca y dónde está. Escribe parte de un nombre o un lenguaje para filtrar, y `Ctrl+K` encuentra cualquier proyecto, acción o ajuste.
+La primera pantalla dice cómo está cada proyecto: con qué está hecho, su rama, los cambios sin guardar, los commits que no subiste y si fallaron los últimos tests. Los que abriste último van primero. Debajo de la lista están las propiedades del marcado: su último commit, una barra por cada una de sus últimas doce semanas, cómo arranca y dónde está. Escribe parte de un nombre o un lenguaje para filtrar, y `Ctrl+K` encuentra cualquier proyecto, acción o ajuste.
 
 ### ¿Qué puedo hacer con este?
 
@@ -165,6 +165,8 @@ La primera pantalla dice cómo está cada proyecto: con qué está hecho, su ram
 </picture>
 
 Todos los proyectos abren con el mismo menú, y cada opción dice qué comando corre. Los números no cambian, así que a los pocos días `1` y `Enter` inician cualquiera. En una ventana chica el menú se acomoda en lugar de cortarse.
+
+Un programa también puede abrirse en su propia terminal. Orbit dice entonces si está en marcha, hace cuánto y cómo terminó, y puedes volver o cerrar Orbit sin detenerlo.
 
 ### ¿Qué test falló, y dónde?
 
@@ -235,7 +237,7 @@ Alcanza con unas letras de la ruta. El código aparece al lado de la lista, y `E
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Teclas
 
-Todo se puede hacer también con el mouse.
+Todo se puede hacer también con el mouse: las barras se arrastran, un clic en un nombre de la línea de arriba vuelve a ese lugar, y un clic en una dirección la abre en el navegador, después de preguntar.
 
 | Tecla | Qué hace |
 |---|---|
@@ -263,7 +265,7 @@ orbit --add              # agregar esta carpeta
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/themes-dark.svg"><img src="docs/img/icons/themes-light.svg" alt="" width="26" align="absmiddle"></picture> Temas
 
-<img src="docs/img/themes.webp" alt="La primera pantalla en seis temas: Night, Light, Ember, Forest, Sakura y Amber" width="100%">
+<img src="docs/img/themes.webp" alt="La primera pantalla en seis temas: Graphite, Night, Light, Ember, Forest y Sakura" width="100%">
 
 Hay doce. Al elegir uno se ve en toda la pantalla, y *Aplicar* lo deja puesto. Se ven igual en cualquier terminal, porque Orbit pinta sus propios colores y su propio fondo; si prefieres ver el tuyo atrás, se apaga en los ajustes, y el tema Terminal usa los colores de tu terminal. Todos tienen un contraste de 4,5 o más, y se respeta `NO_COLOR`. Si la tuya muestra colores raros, `ORBIT_COLORS=256` usa menos. Un tema es un archivo de colores, así que puedes escribir el tuyo.
 

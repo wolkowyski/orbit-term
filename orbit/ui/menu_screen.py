@@ -10,7 +10,8 @@ from orbit.core import preferences
 from orbit.i18n import t
 from orbit.ui import logo, style
 from orbit.ui.menu_look import MenuLook
-from orbit.ui.screen import Screen, closest, hit
+from orbit.ui.screen import Screen, closest
+from orbit.ui.searchbox import SearchBox
 from orbit.ui.text import fold, split_rows_by_words, strip_ansi
 from orbit.ui.textfield import TextField
 
@@ -30,7 +31,7 @@ class Entry:
     label: the text; `full` is the complete text when `label` is a shortened one (it slides on hover).
     extra: information shown beside it (may carry colors).  about: what it is for, said under the menu.
     sign: something before the label, like the box of what can be marked.
-    title: True for a section title; `band` puts that section under the others, with its options side by side.
+    title: True for a section title.
     danger: drawn in red.  gray: the whole line in gray (it may still be chosen).
     keywords: more words that the search should find.
     foot: a button under the options, always there, even when searching (going back, applying...).
@@ -43,7 +44,6 @@ class Entry:
         extra="",
         sign="",
         title=False,
-        band=False,
         danger=False,
         gray=False,
         full=None,
@@ -52,7 +52,7 @@ class Entry:
         about="",
         hidden=False,
     ):
-        self.key, self.label, self.extra, self.sign, self.title, self.band = key, label, extra, sign, title, band
+        self.key, self.label, self.extra, self.sign, self.title = key, label, extra, sign, title
         self.danger, self.gray, self.full, self.keywords, self.foot = danger, gray, full or label, keywords, foot
         self.about, self.hidden = about, hidden
         self.number, self.tab, self.section = "", 0, 0  # the menu says them
@@ -95,8 +95,10 @@ class MenuScreen(Screen):
     folds: what is said beside each option is only a help, so it can be left out to have them all in view.
     numbers: each option has one, and typing it lights the option up. For the menus of actions and the lists to pick
     one thing from; not for settings, nor for what is marked or found.
+    values: what is beside each option is its value, as in «Theme: Graphite».
     tabs: each section is a tab, and only one of them is in view.
-    beside: the sections go side by side as soon as there is room."""
+    beside: the sections go side by side as soon as there is room.
+    asks: it is only a question, like which commit. What comes after it is not inside of it."""
 
     def __init__(
         self,
@@ -108,20 +110,20 @@ class MenuScreen(Screen):
         focus=None,
         folds=False,
         numbers=False,
+        values=False,
         tabs=False,
         beside=False,
+        asks=False,
     ):
         super().__init__()
-        self.numbers, self.tabs, self.beside, self.folds = numbers, tabs, beside, folds
-        ways = [part.crumbs for part in header if isinstance(part, style.Head)]
-        self._signature = ways[0] if ways else tuple(strip_ansi(e.label) for e in entries if e.selectable)
+        self.numbers, self.tabs, self.beside, self.folds, self.values = numbers, tabs, beside, folds, values
+        self.asks, self.header = asks, list(header)
         self.entries = entries
-        self.header = list(header)
         self.shortcuts = dict(shortcuts or {})
         self.esc = esc if esc is not None else ("0" if any(e.key == "0" for e in self.entries) else None)
         self.keys_help = keys_help or ""
         some = any(e.number for e in self.entries)
-        self.field = TextField(placeholder=t("menu.type_or_number" if some else "menu.type_here"), max_length=80)
+        self.field = SearchBox(t("menu.type_or_number" if some else "menu.type_here"))
         self.logo = logo.Clock(preferences.get("moving_logo"))
         self.message = ""
         self.notice = ""  # how what was done before ended
@@ -129,10 +131,14 @@ class MenuScreen(Screen):
         self.hover = None
         self.editing = None  # (key, TextField) while a value is typed in its own row
         self.zones_drawn = {}  # where each option was drawn, to go from one to the one beside it
+        labels = tuple(strip_ansi(e.label) for e in self.entries if e.selectable)
+        self._signature = self.head().crumbs if self.head() else labels
         first = next((e for e in self.entries if e.key == focus and e.selectable), None)
         first = first or next((e for e in self.entries if e.selectable and not e.hidden), None)
         self.tab, self._focus_key = (first.tab, first.key) if first else (0, None)
-        self._cuts = {}
+
+    def head(self):
+        return next((part for part in self.header if isinstance(part, style.Head)), None)
 
     # --- what is shown ---
 
@@ -144,11 +150,11 @@ class MenuScreen(Screen):
     def entries(self, entries):
         """The numbers start again in each tab."""
         self._entries = list(entries)
-        self.tab_names, number, sections, band = [], 0, 0, False
+        self.tab_names, number, sections = [], 0, 0
         for entry in self._entries:
             if entry.title:
-                sections, band = sections + 1, entry.band
-            entry.section, entry.band = sections, band
+                sections += 1
+            entry.section = sections
             if entry.title and self.tabs:
                 self.tab_names.append(entry.label)
                 number = 0
@@ -221,7 +227,7 @@ class MenuScreen(Screen):
         if here is not None:
             beside = here + (1 if name == "down" else -1)
             together = 0 <= beside < len(options) and options[beside].section == options[here].section
-            if (together and not options[here].band) or (self.query() and 0 <= beside < len(options)):
+            if together or (self.query() and 0 <= beside < len(options)):
                 self._focus_key = options[beside].key
                 return
         places = {key: self.zones_drawn[key] for key in self.selectable_keys() if key in self.zones_drawn}
@@ -266,6 +272,10 @@ class MenuScreen(Screen):
     def choose(self, key):
         self.finish(key)
 
+    def leave(self):
+        if self.esc is not None:
+            self.choose(self.esc)
+
     def _choose(self, key):
         """`choose` is for the options of each menu; what is the same in all of them is done here."""
         if key == UNFOLD:
@@ -299,7 +309,7 @@ class MenuScreen(Screen):
         if key.name == "enter":
             self._enter()
         elif key.name == "esc":
-            if self.field.text:
+            if self.field.lit():
                 self.field.set("")
             elif self.esc is not None:
                 self.choose(self.esc)
@@ -337,6 +347,7 @@ class MenuScreen(Screen):
         pages = {"pageup": -8, "pagedown": 8, "home": -(10**6), "end": 10**6}
         if (name in pages or name in ("up", "down")) and self.numbers and self.field.text.isdigit():
             self.field.set("")
+        self.field.used = False
         if name in ("up", "down"):
             self._vertical(name)
         elif name in ("left", "right"):
@@ -393,38 +404,28 @@ class MenuScreen(Screen):
     def on_mouse(self, mouse, line, frame):
         self.logo.touch()
         if mouse.kind == "wheel":
-            self.marquee.stop()
             return
         self.mouse_mode = True
-        target = hit(frame.zones, line, mouse.x)
+        target = frame.zone_at(line, mouse.x)
         if self.editing:
-            zone = frame.zones.get("edit")
-            box, column = self.editing[1], mouse.x - zone[1] if zone else 0
-            if box.dragging and mouse.kind in ("drag", "release", "move"):
-                box.mouse(mouse.kind, column)
-                return
-            if mouse.kind == "press":
-                if target == "edit":
-                    box.mouse("press", column, mouse.double)
-                else:
-                    self.editing = None
-            return
-        field_zone = frame.zones.get("input")
-        if self.field.dragging and mouse.kind in ("drag", "release", "move"):
-            self.field.mouse(mouse.kind, mouse.x - field_zone[1] if field_zone else 0)
-            return
-        self.marquee.point(
-            next((p for p, (row, start, end) in self._cuts.items() if row == line and start <= mouse.x < end), None),
-            self.now(),
-        )
-        if target == "input" and mouse.kind == "press":
-            self.field.mouse("press", mouse.x - field_zone[1], mouse.double)
-            return
-        self.hover = target if target not in ("input", "edit") else None
-        if self.hover in self.selectable_keys():
-            self._focus_key = self.hover
-        if mouse.kind == "press" and target not in (None, "edit"):
-            self._choose(target)
+            self._mouse_on_the_value(mouse, target, frame.zones.get("edit"))
+        elif not self.field.takes(mouse, frame.zones["input"], target == "input"):
+            self.hover = target if target != "input" else None
+            if self.hover in self.selectable_keys():
+                self._focus_key = self.hover
+            if mouse.kind == "press" and self.hover is not None:
+                self._choose(target)
+
+    def _mouse_on_the_value(self, mouse, target, zone):
+        """While a value is typed in its row, a click on any other place closes it."""
+        box, column = self.editing[1], mouse.x - zone[1] if zone else 0
+        if mouse.kind == "press":
+            if target == "edit":
+                box.mouse("press", column, mouse.double)
+            else:
+                self.editing = None
+        elif box.dragging:
+            box.mouse(mouse.kind, column)
 
     # --- drawing ---
 

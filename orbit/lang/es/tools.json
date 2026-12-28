@@ -24,8 +24,11 @@
   "python_about": "Para los proyectos de Python y sus entornos",
   "editor_about": "Para abrir archivos. Cada proyecto puede usar otro",
   "colors_about": "Cuántos puede mostrar tu terminal",
-  "window_about": "Desde 100 × 30 entra todo; más chica, se acomoda",
+  "window_about": "Desde 100 × 30 cabe todo; más pequeña, se adapta",
   "orbit_about": "La versión que estás usando",
-  "help_at": "¿Algo no anda? Cuéntalo en {where}",
-  "data_missing": "no se puede escribir en esa carpeta"
+  "help_at": "¿Algo no funciona? Cuéntalo en {where}",
+  "data_missing": "no se puede escribir en esa carpeta",
+  "programs": "Programas",
+  "screen": "Pantalla",
+  "version": "Versión"
 }

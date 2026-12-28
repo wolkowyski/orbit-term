@@ -1,8 +1,6 @@
 """The project's commands: the ones Orbit found in its files and the ones the user added."""
 
-import shutil
-
-from orbit import ui
+from orbit import stacks, ui
 from orbit.core import project as P
 from orbit.i18n import t
 from orbit.project import runner
@@ -16,21 +14,12 @@ def commands_menu():
     while True:
         ui.clear()
         tasks, rows, last = runner.all_tasks(), [], None
-        found = shutil.which
         for number, task in enumerate(tasks, 1):
             where = task.source + (f" · {task.folder}/" if task.folder else "")
             if where != last:
                 rows.append(section(where))
                 last = where
-            missing = (
-                not isinstance(task.command, str)
-                and task.command[0] != "python"
-                and not task.command[0].startswith(("./", ".\\"))
-                and not found(task.command[0])
-            )
-            command = runner.shown(task._replace(folder=""))
-            extra = style.red(t("commands.not_installed", program=task.command[0])) if missing else command
-            rows.append(item(str(number), task.name, extra))
+            rows.append(item(str(number), task.name, runner.beside(task, with_folder=False)))
         if not tasks:
             rows.append(section(t("commands.none")))
         rows.append(item("+", t("commands.add"), foot=True))
@@ -38,7 +27,7 @@ def commands_menu():
             rows.append(item("-", t("commands.edit"), foot=True))
         rows.append(back())
         header = [style.head(P.current.name, t("main.option_commands"))]
-        choice = ui.menu(rows, header=header, focus=focus, numbers=True)
+        choice = ui.menu(rows, header=header, focus=focus, numbers=True, values=True)
         if choice == "0":
             return
         focus = choice
@@ -63,11 +52,12 @@ def pick_command(tasks, kind, header, now=""):
         item("type", t("settings.type_command"), foot=True),
         back(),
     ]
-    choice = ui.menu(rows, header=header, numbers=True)
+    choice = ui.menu(rows, header=header, numbers=True, values=True, asks=True)
     if choice == "0":
         return None
     if choice == "type":
-        return ui.ask_text(t("settings.type_command"), t("commands.field"), value=now)
+        typed = ui.ask_text(t("settings.type_command"), t("commands.field"), value=now)
+        return typed if typed and _is_there(typed) else None
     return "" if choice == "1" else _written(tasks[int(choice) - 2])
 
 
@@ -88,7 +78,7 @@ def _ask(title, value=""):
         validate=_not_empty,
         esc="no",
     )
-    if key != "ok":
+    if key != "ok" or not _is_there(command):
         return None
     key, name = ui.dialog(
         title,
@@ -100,6 +90,12 @@ def _ask(title, value=""):
         esc="no",
     )
     return {"name": name, "command": command, "folder": ""} if key == "ok" else None
+
+
+def _is_there(command):
+    """True if the program of a command is in the computer, or if the user wants to save it anyway."""
+    program = stacks.missing(stacks.Task("", command), P.current.data)
+    return not program or ui.yes_no(command, [t("commands.save_anyway", program=program)])
 
 
 def _not_empty(text):
@@ -125,7 +121,8 @@ def edit_commands():
     """Changing or deleting one of the user's own commands."""
     saved = list(P.current.commands)
     rows = [item(str(n), c["name"], c["command"]) for n, c in enumerate(saved, 1)]
-    choice = ui.menu([*rows, back()], header=[style.head(P.current.name, t("commands.edit"))], numbers=True)
+    header = [style.head(P.current.name, t("commands.edit"))]
+    choice = ui.menu([*rows, back()], header=header, numbers=True, values=True)
     if choice == "0":
         return
     position = int(choice) - 1

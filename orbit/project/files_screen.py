@@ -11,9 +11,9 @@ from orbit.project import code
 from orbit.project.clean import written
 from orbit.project.open_with import open_in_editor
 from orbit.ui import clip, style
+from orbit.ui.searchbox import SearchBox
 from orbit.ui.split import SplitScreen
-from orbit.ui.text import fold, width
-from orbit.ui.textfield import TextField
+from orbit.ui.text import fold, tail
 
 MOST_SHOWN = 300
 PREVIEW = 400  # lines of a file that are shown
@@ -57,24 +57,23 @@ class FilesScreen(SplitScreen):
     def __init__(self, names, folder="", selected=0):
         super().__init__(selected)
         self.names, self.folder = names, folder
-        self.field = TextField(placeholder=t("files.type"), max_length=80)
+        self.field = SearchBox(t("files.type"))
         self.changed = {name for name, _ in changes.read()}
         self.crumbs = (P.current.name, t("code.option_files"))
         self.right, self.keys_help = style.gray(t("changes.files", n=len(names))), t("files.help_bar")
 
-    def head_lines(self, room):
-        self.list_title = f"./{self.folder}" if not self.field.text else t("files.found")
-        drawn, self.caret = self.field.render(room)
-        return [drawn]
+    def under(self, wide):
+        return self.field.draw(wide)
 
     def title_of(self, key):
         return key
 
-    def rows(self, room):
+    def rows(self):
+        self.list_title = f"./{self.folder}" if not self.field.text else t("files.found")
         if self.field.text.strip():
             query = fold(self.field.text).replace(" ", "")
             found = [(fits, name) for name in self.names if (fits := score(query, fold(name)))]
-            return [(self._line(name, name, room), name) for _, name in sorted(found)[:MOST_SHOWN]]
+            return [(self._line(name, name), name) for _, name in sorted(found)[:MOST_SHOWN]]
         folders, files = set(), []
         for name in self.names:
             if name.startswith(self.folder):
@@ -86,13 +85,15 @@ class FilesScreen(SplitScreen):
         rows = [(style.cyan(".."), "..")] if self.folder else []
         rows += [(style.cyan(f"{name}/"), f"{self.folder}{name}/") for name in sorted(folders, key=str.casefold)]
         return rows + [
-            (self._line(name, self.folder + name, room), self.folder + name) for name in sorted(files, key=str.casefold)
+            (self._line(name, self.folder + name), self.folder + name) for name in sorted(files, key=str.casefold)
         ]
 
-    def _line(self, shown, name, room):
-        if width(shown) > room - 3:
-            shown = "…" + shown[-(room - 4) :]
+    def _line(self, shown, name):
         return shown + (style.yellow(" ●") if name in self.changed else "")
+
+    def short(self, key, room):
+        """The end of a path is what tells it from the others."""
+        return self._line(tail(key, room - 2), key) if self.field.text.strip() else None
 
     def detail(self, key, room):
         if key == "..":
@@ -118,6 +119,12 @@ class FilesScreen(SplitScreen):
 
     # --- keys: what is typed looks for a file ---
 
+    def on_mouse(self, mouse, line, frame):
+        if mouse.kind == "wheel" or not self.field.takes(
+            mouse, frame.zones["input"], frame.zone_at(line, mouse.x) == "input"
+        ):
+            super().on_mouse(mouse, line, frame)
+
     def on_key(self, key):
         spec, name = key.spec(), self.current()
         if spec == "enter" or (spec == "right" and name and name.endswith("/")):
@@ -127,7 +134,7 @@ class FilesScreen(SplitScreen):
         elif spec in ("left", "backspace") and not self.field.text:
             if self.folder:
                 self._go("..")
-        elif spec == "esc" and self.field.text:
+        elif spec == "esc" and self.field.lit():
             self.field.set("")
             self.selected = 0
         elif self.field.wants(key):
@@ -157,7 +164,7 @@ class FilesScreen(SplitScreen):
         came_from = self.folder
         self.folder = self.folder.rstrip("/").rpartition("/")[0] if name == ".." else name
         self.folder += "/" if self.folder and not self.folder.endswith("/") else ""
-        keys = [key for _, key in self.rows(200)]
+        keys = [key for _, key in self.rows()]
         self.selected = keys.index(came_from) if came_from in keys else min(1, len(keys) - 1) if self.folder else 0
         self.top = self.detail_top = 0
 

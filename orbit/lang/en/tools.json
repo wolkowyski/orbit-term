@@ -27,5 +27,8 @@
   "window_about": "From 100 × 30 everything fits; smaller, it adapts",
   "orbit_about": "The version you are using",
   "help_at": "Something wrong? Tell it at {where}",
-  "data_missing": "nothing can be written in that folder"
+  "data_missing": "nothing can be written in that folder",
+  "programs": "Programs",
+  "screen": "Screen",
+  "version": "Version"
 }

@@ -5,11 +5,12 @@
   "change": "Cambiarlo",
   "delete": "Borrarlo",
   "none": "No encontré ninguno en los archivos del proyecto",
-  "not_installed": "falta instalar {program}",
+  "not_installed": "«{program}» no está instalado",
   "question": "¿Qué comando quieres tener a mano?",
   "question_hint": "Se corre en la carpeta del proyecto, como en una terminal.",
   "field": "Comando",
   "name_question": "¿Con qué nombre?",
   "name_hint": "Si se llama «dev» o «test», también sirve para Iniciar o para los tests.",
-  "name_field": "Nombre"
+  "name_field": "Nombre",
+  "save_anyway": "«{program}» no está en esta computadora. ¿Guardar el comando de todos modos?"
 }

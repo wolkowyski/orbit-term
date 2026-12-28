@@ -4,16 +4,18 @@ open when the program ends: one that fails at once would take its reason away wi
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
+import time
+from pathlib import Path
 
-from orbit import ui
 from orbit.core import project as P
 from orbit.i18n import t
 from orbit.system import start_quietly
-from orbit.ui import style
+from orbit.ui import programs
 
-WINDOW_CLOSED_CODES = (0xC000013A, -1073741510)  # Ctrl+C or closing the window with the X (Windows)
 FOR_CMD = frozenset(" \t&|<>^()%!,;=")  # what makes cmd need quotes around an argument
 # What each terminal of Linux wants before the command that it has to run.
 TERMINALS = {
@@ -48,50 +50,83 @@ INSIDE = {
 }
 
 
-def run(shown, command, folder, variables, watch):
-    """Runs a command in a terminal of its own. `shown`: how it is written. `watch`: waits for a process with Orbit's
-    screen. Returns its exit code, or None if it cannot be known."""
-    try:
+class Launched:
+    """A program in a terminal of its own. It is not Orbit's any more: how it goes is known by what its terminal writes
+    in a small file."""
+
+    def __init__(self, shown, command, folder, variables):
+        self.folder = Path(tempfile.mkdtemp(prefix="orbit-"))
+        self.process = None  # the one of the window, only on Windows
+        self.started, self.seconds = time.monotonic(), None  # how long it took, once it ends
         if os.name == "nt":
-            process = subprocess.Popen(
-                _for_windows(shown, command),
+            self.process = subprocess.Popen(
+                _for_windows(shown, command, self.folder / "end"),
                 cwd=folder,
                 env=variables,
                 creationflags=subprocess.CREATE_NEW_CONSOLE,
             )
-            code = watch(SeparateProcess(process, t("run.opened_separate")))
-            if code in WINDOW_CLOSED_CODES:
-                ui.say(style.gray(t("run.window_closed")))
-            return code
-        if open_terminal(folder, _script(shown, command, variables), variables):
-            ui.current().tell(t("run.opened_separate"))
-        else:
-            ui.say(style.red(t("run.no_terminal")))
-    except OSError as error:
-        ui.say(style.red(t("run.could_not_run", error=error)))
-    return None
+        elif not open_terminal(folder, _script(shown, command, variables, self.folder), variables):
+            self.forget()
+            raise OSError(t("run.no_terminal"))
+
+    def state(self):
+        """«running», «well», «badly» (how it ended) or «closed», if its terminal was closed before the end."""
+        found = self._read("end")
+        if not found and self.process is not None and self.process.poll() is not None:
+            found = self._read("end") or "closed"
+        if found and self.seconds is None:
+            self.seconds = time.monotonic() - self.started
+        return found or "running"
+
+    def elapsed(self):
+        return time.monotonic() - self.started if self.seconds is None else self.seconds
+
+    def stop(self):
+        """On Windows its window is closed. On the other systems it gets what Ctrl+C sends, and what it said stays."""
+        if self.process is not None:
+            programs.stop(self.process)
+            return
+        try:
+            os.killpg(os.getpgid(int(self._read("shell"))), signal.SIGINT)
+        except (OSError, ValueError):
+            pass  # it has just ended, or it has not started yet
+
+    def _read(self, name):
+        try:
+            return (self.folder / name).read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            return ""
+
+    def forget(self):
+        """Nobody looks at how it goes any more. If it is still open its terminal finds no file to write in."""
+        shutil.rmtree(self.folder, ignore_errors=True)
 
 
-def _script(shown, command, variables):
-    """What the new terminal runs, for sh, whatever the shell of the user is."""
+def _script(shown, command, variables, notes):
+    """What the new terminal runs, for sh, whatever the shell of the user is. notes: the folder where it says how it
+    goes."""
     written = command if isinstance(command, str) else shlex.join(command)
     # The new terminal may not get Orbit's variables (the virtual environment, for example): they go written.
     changed = {name: value for name, value in variables.items() if os.environ.get(name) != value}
+    end = shlex.quote(str(notes / "end"))
     return "\n".join(
         [
+            f'say() {{ echo "$1" 2>/dev/null > {end}; }}',
+            f"echo $$ 2>/dev/null > {shlex.quote(str(notes / 'shell'))}",
+            "trap 'say closed; exit' HUP TERM",
             *(f"export {name}={shlex.quote(value)}" for name, value in changed.items()),
             f"printf '\\033]0;%s\\007%s\\n\\n' {shlex.quote(P.current.name)} {shlex.quote('$ ' + shown)}",
             "trap : INT",  # Ctrl+C is for the program: this waits to be read
-            f"if sh -c {shlex.quote(written)}; then said={shlex.quote(t('run.ended'))}",
-            f"else said={shlex.quote(t('run.ended_badly'))}; fi",
+            f"if sh -c {shlex.quote(written)}; then say well; said={shlex.quote(t('run.ended'))}",
+            f"else say badly; said={shlex.quote(t('run.ended_badly'))}; fi",
             "printf '\\n%s ' \"$said\"",
             "read -r _",
         ]
     )
 
 
-def _for_windows(shown, command):
-    """The same for cmd. Its exit code says if the program failed."""
+def _for_windows(shown, command, end):
+    """The same for cmd. end: the file where it says how it ended."""
 
     def plain(text):
         return "".join(f"^{c}" if c in "&|<>^()%" else c for c in text)
@@ -99,9 +134,12 @@ def _for_windows(shown, command):
     if not isinstance(command, str):
         command = " ".join(f'"{part}"' if FOR_CMD & set(part) else subprocess.list2cmdline([part]) for part in command)
     title = "".join(c for c in P.current.name if c not in '&|<>^%"')
-    well, badly = (f"echo.& echo {plain(t(f'run.{how}'))}& pause >nul" for how in ("ended", "ended_badly"))
+    well, badly = (
+        f'(echo {how}> "{end}") 2>nul& echo.& echo {plain(t(f"run.{said}"))}& pause >nul'
+        for how, said in (("well", "ended"), ("badly", "ended_badly"))
+    )
     first = f"title {title}& echo ^> {plain(shown)}& echo."
-    return f'cmd /d /s /c "{first}& ({command}) && ({well}) || ({badly}& exit 1)"'
+    return f'cmd /d /s /c "{first}& ({command}) && ({well}) || ({badly})"'
 
 
 def open_terminal(folder, script=None, variables=None):
@@ -145,24 +183,3 @@ def of_the_system():
         if name and (found := shutil.which(name)):
             return [found, *TERMINALS.get(os.path.basename(name), ["-e"])]
     return None
-
-
-class SeparateProcess:
-    """A program running in its own window, with the shape the output screen expects. Its «output» is one note of
-    Orbit: reading waits until the program ends."""
-
-    def __init__(self, process, note):
-        self._process, self._note = process, (note + "\n").encode("utf-8")
-        self.stdout = self
-
-    def __getattr__(self, name):
-        return getattr(self._process, name)
-
-    def close(self):
-        pass
-
-    def read1(self, _size):
-        note, self._note = self._note, b""
-        if not note:
-            self._process.wait()
-        return note

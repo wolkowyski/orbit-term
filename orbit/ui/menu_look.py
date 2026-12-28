@@ -1,20 +1,21 @@
 """How a menu is laid out in a window of any size.
 
-Each section of the menu is a card. The ways of placing them go from the most comfortable to the most compact: one under
-the other, side by side, with the options in two columns, and without frames. The first one in which everything is in
-view is used, so an option is only out of sight in a really small window. A menu can ask for its cards side by side
-first, or for one at a time, with a row of tabs. Under the cards go what is known of the project, the buttons (going
-back) and what the marked option is for.
+Each section of the menu is a card, as tall as its options. The ways of placing them go from the most comfortable to the
+most compact: one under the other, side by side, with the options in two columns, and without frames. The first one in
+which everything is in view is used, so an option is only out of sight in a really small window. A menu can ask for its
+cards side by side first, or for one at a time, with a row of tabs. Under the cards go what is known of the project, the
+buttons (going back), the box to search and what the marked option is for.
 
-Nothing moves while one uses a menu: the room for what can unfold, for the tallest tab and for the longest explanation
-is always kept."""
+The menu does not jump while one uses it: the room for what can unfold, for the tallest tab and for the longest
+explanation is always kept."""
 
 from copy import copy
 
+from orbit.core import preferences
 from orbit.i18n import t
 from orbit.ui import buttons, cards, logo, style
-from orbit.ui.marquee import fit
 from orbit.ui.screen import Frame
+from orbit.ui.searchbox import FRAMED
 from orbit.ui.text import cut, pad, split_rows_by_words, strip_ansi, width
 
 WIDEST = 116
@@ -22,6 +23,11 @@ NARROWEST = 64  # a menu with short names is not wider than it needs, but not na
 LOGO_FROM = 8  # rows left over from which the logo goes over the menu
 BESIDE = 3  # spaces between the name of an option and what is said beside it
 SIDE = 12  # columns for what is said beside them when the cards go side by side: the rest slides
+SIDE_ALONE = 46  # and when there is one card: a menu is not wider only for a long path
+# What goes under the options, from the most comfortable: (the box to search has its frame, there are rows in between)
+UNDER = ((True, True), (False, True), (False, False))
+ROOMY = 24  # rows of a window from which nothing loses its frame nor its air: a long list has a bar
+NO_FIT, SMALLER, WHOLE = range(3)  # how a menu fits in a window
 # (columns of cards, columns of options in each card, with frames)
 WAYS = ((1, 1, True), (2, 1, True), (3, 1, True), (1, 2, True), (1, 1, False), (2, 1, False), (1, 2, False))
 BESIDE_FIRST = ((3, 1, True), (2, 1, True), (1, 1, True), (3, 1, False), (2, 1, False), (1, 1, False), (1, 2, False))
@@ -37,34 +43,35 @@ def block_of(columns, widest=WIDEST):
 class Group:
     """The options of a section, and the room that each of their parts needs. `digits`: of their numbers, or 0."""
 
-    def __init__(self, title, entries, digits, band=False):
-        self.title, self.entries, self.band = title, entries, band
+    def __init__(self, title, entries, digits, values=False):
+        self.title, self.entries, self.values = title, entries, values
         self.lead = digits + 3 if digits else 1  # a space, the number and two more
-        self.label = max((width(name_of(e)) for e in entries), default=0)
+        self.label = max((width(self.name_of(e)) for e in entries), default=0)
         self.extra = max((width(e.extra) for e in entries), default=0)
+
+    def name_of(self, entry, shown=None, alone=False):
+        """«■ Name», or «Name:» if what is beside it is its value. `alone`: there is no room for what is beside it."""
+        name = f"{entry.sign} {shown or entry.full}" if entry.sign else shown or entry.full
+        return f"{name}:" if self.values and entry.extra and not alone else name
 
     def rows(self, across=1):
         return -(-len(self.entries) // across)
 
-    def needs(self, extras=1000):
+    def needs(self, extras):
         """Its width, with up to `extras` columns for what is said beside the options."""
         side = BESIDE + min(self.extra, extras) if extras and self.extra else 0
         return max(cards.EDGES + self.lead + self.label + side, width(self.title or "") + 7)
 
 
-def name_of(entry, shown=None):
-    return f"{entry.sign} {shown or entry.full}" if entry.sign else shown or entry.full
-
-
-def groups_of(entries, digits):
+def groups_of(entries, digits, values=False):
     """The sections of a menu, in order. What goes under them (going back) is not part of any."""
-    found = [(None, False, [])]
+    found = [(None, [])]
     for entry in entries:
         if entry.title:
-            found.append((entry.label, entry.band, []))
+            found.append((entry.label, []))
         elif not entry.foot:
-            found[-1][2].append(entry)
-    return [Group(name, options, digits, band) for name, band, options in found if options or name]
+            found[-1][1].append(entry)
+    return [Group(name, options, digits, values) for name, options in found if options or name]
 
 
 def shared(groups, columns, frame):
@@ -90,28 +97,29 @@ class MenuLook:
         self.menu, self.columns, self.rows = menu, columns, rows
         shown = [e for e in menu.entries if not e.hidden]
         self.digits = max((len(e.number) for e in shown), default=0)
-        everything = groups_of(menu.shown_entries(), self.digits)
-        self.groups = [group for group in everything if not group.band]
-        self.bands = [group for group in everything if group.band]
+        self.groups = groups_of(menu.shown_entries(), self.digits, menu.values)
         self.foot = [e for e in shown if e.foot]
         self.ways = BESIDE_FIRST if menu.beside else WAYS
+        if rows >= ROOMY:
+            self.ways = [way for way in self.ways if way[2]]
         self.tallest_tab = 0
         self.left, self.wide = block_of(columns)
         self.boards = [part for part in menu.header if hasattr(part, "variants")]
         if not self.boards and not menu.beside:
-            groups = groups_of(shown, self.digits) if menu.tabs else self.groups
+            groups = groups_of(shown, self.digits, menu.values) if menu.tabs else self.groups
             self.tallest_tab = max(group.rows() for group in groups) if menu.tabs and groups else 0
             needs = max(
-                *(group.needs() + 4 for group in groups),
+                *(group.needs(SIDE_ALONE) + 4 for group in groups),
                 *(width(strip_ansi(line)) for line in self._texts()),
                 *(-(-width(entry.about) // 2) + 8 for entry in shown),  # it has two rows
                 sum(width(name) + 4 for name in menu.tab_names),
+                buttons.size([entry.label for entry in self.foot]),
                 NARROWEST,
             )
             self.left, self.wide = block_of(columns, min(WIDEST, needs))
         self.lit = menu.lit()
         for board in self.boards:
-            board.lit = self.lit == "@unfold"
+            board.lit, board.step_for = self.lit == "@unfold", menu.marquee.step_for
         self.zones, self.cuts, self.edit_cursor, self.cursor = {}, {}, None, None
 
     def _texts(self):
@@ -121,95 +129,118 @@ class MenuLook:
 
     def frame(self):
         menu = self.menu
-        head, keys = [*self._head(), *self._tabs()], [style.help_line()]
+        head = [*self._head(), *self._tabs()]
         said_rows = max(1, *(len(self._wrapped(entry.about)) for entry in menu.entries)) if menu.entries else 1
-        buttons_rows, places = self._buttons()
-        fixed = len(head) + len(buttons_rows) + said_rows + 1 + len(keys)
-        room = self.rows - fixed - 3 * len(self.bands)
-        board, way = self._choose(room)
+        said_rows = said_rows if preferences.get("explanations") else 1
+        framed, airy, board, way = self._under(len(head) + said_rows)
         if not self.boards and way != self.ways[0]:  # not everything is in view: with all the width, then
             self.left, self.wide = block_of(self.columns)
-            buttons_rows, places = self._buttons()
-            board, way = self._choose(room)
+            framed, airy, board, way = self._under(len(head) + said_rows)
+        buttons_rows, places = self._buttons(airy)
+        under = self._rows_under(framed, airy) + said_rows
         body = self._draw(self.groups, way) if self.groups else []
-        for group in self.bands:
-            body += self._band(group, len(body))
+        self.one_card = len(self.groups) == 1 and way[2] and not board
         if menu.query():
-            body = self._found(body, way, self.rows - fixed - len(board))
+            body = self._found(body, way, self.rows - len(head) - under - len(board))
         self._down(len(head))
         lines = [*head, *body]
-        if board and "╭" in strip_ansi(board[0]):  # the edge of its card has «see more»
+        if board:
+            lines += [""] * framed
+            self.cuts |= {key: (len(lines) + row, a, b) for key, (row, a, b) in board.cuts.items()}
             self.zones["@unfold"] = (len(lines), *self.boards[0].button_place(self.wide))
         lines += board
-        tall = len(lines) + len(buttons_rows) + said_rows + 1 + len(keys)
-        unfolded = self._rows_unfolded(tall - len(board)) if board else tall
-        airy = max(tall, unfolded) + 2 <= self.rows
         first_footer = len(lines)  # with the buttons: going back is in view however long the list is
-        lines += [""] if airy else []
+        lines += [""] * airy
         for entry, (row, start, end) in zip(self.foot, places, strict=True):
             self.zones[entry.key] = (len(lines) + row, start, end)
-        lines += buttons_rows
+        lines += [*buttons_rows, *[""] * airy, *self._typed(len(lines) + len(buttons_rows) + airy, framed)]
         said = self._said()
-        lines += [""] if airy else []
-        lines += [*said, *[""] * (said_rows - len(said))]
-        typed_at = len(lines)
-        lines += [self._typed(typed_at) if menu.editing is None else style.keys(t("settings.edit_hint")), *keys]
-        self._tall = max(len(lines), unfolded + 2 * airy), min(len(lines), len(lines) - len(board) + self._folded())
+        lines += [*[""] * framed, *said, *[""] * (said_rows - len(said))]
         for number, (start, end) in self._tab_places.items():
             self.zones["@tab", number] = (len(head) - 2, start, end)
-        return self._placed(lines, len(head), len(lines) - first_footer, typed_at)
+        others = len(lines) - len(board)
+        most = max(len(lines), self._rows_unfolded(others), others + self._rows_of_the_tallest_tab(way) - len(body))
+        return self._placed(lines, len(head), len(lines) - first_footer, (most, others + self._folded()))
+
+    def _rows_under(self, framed, airy):
+        """Rows of what goes under the cards, without what is said of the marked option, and before the properties."""
+        rows = len(self._buttons(airy)[0]) + (FRAMED + 1 if framed else 1) + 2 * airy
+        return rows + (framed and bool(self.boards))
+
+    def _under(self, others):
+        """(whether the box to search has a frame, whether there are rows in between, how the project is, the way of
+        placing the cards): the most comfortable with which everything is in view."""
+        found = [
+            (framed, airy, *self._choose(self.rows - others - self._rows_under(framed, airy)))
+            for framed, airy in (UNDER[:2] if self.rows >= ROOMY else UNDER)
+        ]
+        best = max(found, key=lambda one: one[-1])  # of two that are as good, the first one
+        if best[-1] == NO_FIT:
+            # A list so long is read with its bar: having everything tight would hardly show any more of it.
+            best = (*found[0][:3], self.ways[0]) if self.rows >= ROOMY else found[-1]
+        return best[:4]
+
+    def _rows_of_the_tallest_tab(self, way):
+        return -(-self.tallest_tab // way[1]) + (2 if way[2] else 0) if self.tallest_tab else 0
 
     def _rows_unfolded(self, others):
         """Rows of the whole menu with everything about the project in view, or 0 if it does not fit in the window."""
-        rows = others + self.boards[0].tallest(self.wide)
+        rows = others + (len(self.boards[0].unfolded(self.wide)) if self.boards else 0)
         return rows if rows <= self.rows else 0
 
     def _folded(self):
         return len(self.boards[0].folded(self.wide)) if self.boards else 0
 
     def _found(self, everything, way, room):
-        """Only what has what was typed, each one with the section it is in, and in as many rows as all of them took, so
-        nothing moves."""
+        """Only what has what was typed, each one with its value or the section it is in, and in as many rows as all of
+        them took, so nothing moves."""
         self.zones, self.cuts = {}, {}
-        found, title = [], ""
+        found, title, rows = [], "", min(len(everything), room)
         for entry in self.menu.visible_entries():
             title = entry.label if entry.title else title
             if not (entry.title or entry.foot):
                 found.append(copy(entry))
+                if entry.extra and self.menu.values:
+                    found[-1].label = found[-1].full = f"{entry.full}:"
                 found[-1].extra = entry.extra or title
-        if not found:
-            return [""] * min(len(everything), room)
-        return self._card(Group(t("menu.results"), found, 0), self.wide, (1, 1, way[2]), -1, (0, 0), len(everything))
+        group = Group(t("menu.results"), found, 0)
+        card = self._card(group, self.wide, (1, 1, way[2]), group.label, (0, 0), 0) if found else []
+        return card + [""] * (rows - len(card))
 
-    def _placed(self, lines, header, footer, typed_at):
+    def _placed(self, lines, header, footer, tall):
         """The rows in the middle of the window, or with a scroll if they do not fit. What unfolds does it downwards,
-        and only if there is no place for it everything starts higher, folded too."""
+        and only if there is no place for it everything starts higher, folded too. `tall`: the rows with everything in
+        view, and folded."""
         menu, left = self.menu, self.left
-        most, least = self._tall
+        most, least = tall
+        self._own_rows = len(lines)
         menu.logo.shown = self.rows - most >= LOGO_FROM and self.wide > logo.columns("small")
         if menu.logo.shown:
             brand = [cards.centered(row, self.wide) for row in logo.rows("small", menu.logo.moment(menu.now()))]
             brand += ["", ""] if self.rows - most > LOGO_FROM else [""]
             lines = brand + lines
             self._down(len(brand))
-            typed_at += len(brand)
             most, least = most + len(brand), least + len(brand)
         top = max(0, min((self.rows - least) // 2, self.rows - most))
         margin = " " * left
+        if len(lines) > self.rows and self.one_card:  # its frame stays, and what is in it scrolls
+            header, footer = header + 1, footer + 1
         moved = {key: (row + top, a + left, b + left) for key, (row, a, b) in self.zones.items()}
         menu.zones_drawn = moved
-        menu._cuts = {key: (row + top, a + left, b + left) for key, (row, a, b) in self.cuts.items()}
         cursor = self.edit_cursor or self.cursor
         frame = Frame(
             [""] * top + [margin + line if line else "" for line in lines],
             moved,
-            cursor=(cursor[0] + top, cursor[1] + left),
+            cursor=(cursor[0] + top, cursor[1] + left) if cursor else None,
             focus=moved.get(menu.focused(), (None,))[0],
             header=0 if top else min(header, max(0, self.rows - footer - 3)),
             footer=footer,
+            cuts={key: (row + top, a + left, b + left) for key, (row, a, b) in self.cuts.items()},
+            edge=left + self.wide - 1,
         )
-        frame.more = typed_at + top + 1, left + self.wide
-        return frame
+        if self.head_row is None:
+            return frame
+        return frame.with_way(menu.head(), self.head_row + top + len(lines) - self._own_rows, left, self.wide)
 
     def _down(self, rows):
         self.zones = {key: (row + rows, a, b) for key, (row, a, b) in self.zones.items()}
@@ -218,9 +249,10 @@ class MenuLook:
         self.cursor = (self.cursor[0] + rows, self.cursor[1]) if self.cursor else None
 
     def _head(self):
-        lines = []
+        lines, self.head_row = [], None
         for part in self.menu.header:
             if isinstance(part, style.Head):
+                self.head_row = len(lines)
                 lines += [part.line(self.wide), ""]
             elif isinstance(part, str):
                 lines += split_rows_by_words(part, self.wide) if part else [""]
@@ -254,38 +286,23 @@ class MenuLook:
             start += size
         return [row, ""]
 
-    def _buttons(self):
+    def _buttons(self, airy):
         """The rows of the buttons under the options, and where each one is."""
         labels = [style.gray(entry.label) if entry.gray else entry.label for entry in self.foot]
         lit = next((i for i, entry in enumerate(self.foot) if entry.key == self.lit), -1)
-        return buttons.draw(labels, lit, self.wide)
+        return buttons.draw(labels, lit, self.wide, air=airy)
 
     def _choose(self, room):
-        """The tallest drawing of how the project is and the most comfortable way of placing the options with which
-        everything fits."""
-        boards = [part.variants(self.wide) for part in self.boards][0] if self.boards else [[]]
+        """(the tallest drawing of how the project is, the most comfortable way of placing the options with which
+        everything fits, and how well it does)."""
+        boards = self.boards[0].variants(self.wide) if self.boards else [[]]
         ways = [(way, height) for way in self.ways if (height := self._height(way)) is not None]
         for board in boards:
             for way, height in ways:
                 if len(board) + height <= room:
-                    return board, way
+                    return board, way, WHOLE if board is boards[0] and way is ways[0][0] else SMALLER
         shortest = min(ways, key=lambda found: found[1])[0] if ways else self.ways[0]
-        return boards[-1], shortest
-
-    def _band(self, group, row):
-        """A section under the others, with its options side by side in one row."""
-        across, inner = max(1, len(group.entries)), self.wide - cards.EDGES
-        active = any(entry.key == self.lit for entry in group.entries)
-        cell, drawn = (inner + 1) // across, ""
-        for place, entry in enumerate(group.entries):
-            start = 1 + place * cell
-            drawn += self._cell(entry, group, cell, (row + 1, start), last=place == across - 1)
-        side = cards.edge("│", active)
-        return [
-            cards.top(self.wide, group.title or "", active=active),
-            side + pad(cut(drawn, self.wide - 2, ""), self.wide - 2) + side,
-            cards.bottom(self.wide, active=active),
-        ]
+        return boards[-1], shortest, NO_FIT
 
     def _cell(self, entry, group, cell, corner, last=False):
         """An option in a row with others: only its name."""
@@ -332,10 +349,9 @@ class MenuLook:
         plan = self._plan(way) if self.groups else ([[]], [self.wide], 0)
         if plan is None:
             return None
-        rows = max(sum(group.rows(way[1]) + self._frame_rows(group, way[2]) for group in column) for column in plan[0])
-        if not self.tallest_tab:
-            return rows
-        return -(-self.tallest_tab // way[1]) + (2 if way[2] else 0)
+        if self.tallest_tab:
+            return self._rows_of_the_tallest_tab(way)
+        return max(sum(group.rows(way[1]) + self._frame_rows(group, way[2]) for group in column) for column in plan[0])
 
     @staticmethod
     def _frame_rows(group, frame):
@@ -346,14 +362,14 @@ class MenuLook:
         tallest = max(
             (sum(g.rows(way[1]) + self._frame_rows(g, way[2]) for g in column) for column in columns), default=0
         )
-        if self.tallest_tab:
-            tallest = self._height(way)
         blocks, start = [], 0
         for column, wide in zip(columns, widths, strict=True):
             rows, names = [], max((group.label for group in column), default=0)
             for number, group in enumerate(column):
-                last = number == len(column) - 1
-                fill = tallest - len(rows) if last and way[2] and (len(columns) > 1 or self.tallest_tab) else 0
+                tall = group.rows(way[1]) + self._frame_rows(group, way[2])
+                # The cards end where their options do. Only a row of difference with the ones beside it is evened out.
+                even = number == len(column) - 1 and way[2] and tallest - len(rows) - tall == 1
+                fill = tall + 1 if even else 0
                 rows += self._card(group, wide, way, names if extras else 0, (len(rows), start), fill)
             blocks.append((rows, wide))
             start += wide + cards.GAP
@@ -361,11 +377,10 @@ class MenuLook:
 
     def _card(self, group, columns, way, names, corner, height):
         """A section: its frame and its options. `corner`: the row and the column where it starts. `names`: the longest
-        name of its column of cards (-1: the ones of this card), or 0 to leave out what is said beside them."""
+        name of its column of cards, or 0 to leave out what is said beside them. `height`: rows it has to have."""
         _, across, frame = way
         row, column = corner
         inner = columns - cards.EDGES
-        names = group.label if names < 0 else names
         active = any(entry.key is not None and entry.key == self.lit for entry in group.entries)
         lines = [cards.top(columns, group.title or "", active=active)] if frame else []
         if not frame and group.title:
@@ -410,8 +425,9 @@ class MenuLook:
         names = min(names or group.label, room - (BESIDE + side if side else 0))
         if self._is_edited(entry):
             return lead + self._edited(entry, names, room, corner, group.lead)
-        shown = name_of(entry, entry.label) if entry.label != entry.full else None
-        label = self._slide((entry.key, "label"), name_of(entry), names, corner, group.lead, shown)
+        shown = group.name_of(entry, entry.label, not side) if entry.label != entry.full else None
+        whole = group.name_of(entry, alone=not side)
+        label = self._slide((entry.key, "label"), whole, names, corner, group.lead, shown)
         if entry.gray or entry.key is None:
             label = style.gray(strip_ansi(label))
         elif entry.danger:
@@ -420,15 +436,15 @@ class MenuLook:
         if side and entry.extra:
             start = group.lead + names + BESIDE
             extra = self._slide((entry.key, "extra"), entry.extra, side, corner, start)
-            text = pad(text, start) + (extra if "\033" in extra else style.gray(extra))
+            text = pad(text, start) + (extra if "\033[" in entry.extra else style.gray(extra))
         return text
 
     def _slide(self, part, text, room, corner, start, shown=None):
         """`text` in its room; if it does not fit, it is cut, and slides while the mouse rests on it."""
-        drawn, was_cut = fit(text, room, self.menu.marquee.step_for(part), shown)
+        drawn, was_cut = self.menu.fitted(part, text, room, shown)
         if was_cut:
             row, column = corner
-            first = column + start if part[1] == "extra" else column - 2  # its number moves the name too
+            first = column + start if part[1] == "extra" else column - 2  # the mouse on its number moves it too
             self.cuts[part] = (row, first, column + start + room)
         return drawn
 
@@ -436,7 +452,7 @@ class MenuLook:
         """The row whose value is being typed: a box in the place of the value."""
         names = min(names, room // 2)
         side = room - names - BESIDE
-        drawn, cursor = self.menu.editing[1].render(side, boxed=True, focused=True)
+        drawn, cursor = self.menu.editing[1].render(side)
         row, column = corner
         start = column + lead + names + BESIDE
         self.zones["edit"] = (row, start + 1, start + side - 1)
@@ -446,19 +462,22 @@ class MenuLook:
     # --- under the options ---
 
     def _wrapped(self, text):
-        return split_rows_by_words(text, self.wide - 2)[:2]
+        return split_rows_by_words(text, self.wide - 4)[:2]
 
     def _said(self):
         """A mistake, how many options were found, or what the marked one is for."""
         line = self.menu.message_line()
-        if not line and self.lit is not None:
+        if not line and self.lit is not None and preferences.get("explanations"):
             about = next((e.about for e in self.menu.entries if e.key == self.lit), "")
             line = style.gray(about) if about else ""
-        return [" " + row for row in self._wrapped(line)] if line else []
+        return ["  " + row for row in self._wrapped(line)] if line else []
 
-    def _typed(self, row):
-        """The box where one types, the same as in the rest of the screens."""
-        drawn, column = self.menu.field.render(self.wide)
-        self.zones["input"] = (row, 1, self.wide - 1)
-        self.cursor = (row, column)
-        return drawn
+    def _typed(self, row, framed):
+        """The box where one types, or what can be done while a value is typed in its row."""
+        if self.menu.editing is not None:
+            hint = style.keys(t("settings.edit_hint"))
+            return cards.card([hint], self.wide, active=True) if framed else [f"  {hint}"]
+        rows, zones, cursor = self.menu.field.draw(self.wide, framed)
+        self.zones |= {key: (row + r, a, b) for key, (r, a, b) in zones.items()}
+        self.cursor = (row + cursor[0], cursor[1]) if cursor else None
+        return rows

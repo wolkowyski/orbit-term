@@ -25,7 +25,7 @@ from orbit.term.events import Key  # noqa: E402
 from orbit.ui.text import char_width  # noqa: E402
 
 CODE = re.compile(r"\033\[([0-9;?]*)([A-Za-z])")
-INK, PAPER = "#C8CCD8", "#0F1117"
+INK, PAPER = "#D6D6D6", "#1B1B1D"
 CELL = (10, 21)  # size of a letter, before enlarging
 EDGE = 16
 # The quarters of a letter that each of these signs fills: 1 and 2 above, 4 and 8 below
@@ -264,7 +264,7 @@ def steps(script, pace=0.09):
     return found
 
 
-def play(folder, script, language, size, theme="night", splash=False):
+def play(folder, script, language, size, theme="graphite", splash=False):
     from orbit import app
     from orbit.core import preferences
 
@@ -307,7 +307,7 @@ def save_animation(recorder, pen, path, last=1.6):
 
 # The size of the terminal for each picture: (wide, phone)
 SIZES = {"stills": ((100, 35), (52, 34)), "release": ((88, 26), (50, 28)), "tour": ((100, 35), (52, 34))}
-SIZES |= {"tests": ((88, 22), (50, 22)), "home": ((120, 34), (52, 34))}
+SIZES |= {"tests": ((88, 22), (50, 22)), "home": ((108, 37), (52, 34))}
 
 
 def pictures(folder, language, out, pen, phone):
@@ -329,8 +329,8 @@ def pictures(folder, language, out, pen, phone):
     for name, screen in shots.items():
         pen.picture(screen, PAPER).save(out / (name + end), lossless=True, quality=80, method=6)
     tour = record(
-        "KEEP 4.6 DOWN 0.4 DOWN 0.4 DOWN 0.7 solar 0.6 ENTER 2.4 8 0.3 ENTER 1.5 2 0.3 ENTER 1.6 DOWN 1.4 ESC 0.7 "
-        "RIGHT 0.9 1 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
+        "KEEP 4.4 ENTER 1.4 DOWN 0.4 DOWN 0.4 DOWN 0.7 solar 0.6 ENTER 2.4 8 0.3 ENTER 1.5 2 0.3 ENTER 1.6 DOWN 1.4 "
+        "ESC 0.7 RIGHT 0.9 1 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
         "tour",
         splash=True,
     )
@@ -341,7 +341,7 @@ def pictures(folder, language, out, pen, phone):
 
 def themes(folder, out, pen):
     """The first screen in six themes, in one picture."""
-    names = ("night", "light", "ember", "forest", "sakura", "amber")
+    names = ("graphite", "night", "light", "ember", "forest", "sakura")
     tiles = []
     for name in names:
         screen = play(folder, steps("2.0 [p]"), "en", (98, 30), theme=name).shots["p"]

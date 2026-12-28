@@ -8,8 +8,10 @@ DEFAULTS = {
     "own_background": True,  # the background of the theme, and not the one of the terminal
     "language": "",
     "opening_animation": True,
+    "opening_waits": True,  # and it does not go in until a key is pressed
     "transitions": True,
     "moving_logo": True,
+    "explanations": True,  # what the marked option is for, under the menus
     "properties": False,  # everything about a project is in view, and not only the usual
 }
 
