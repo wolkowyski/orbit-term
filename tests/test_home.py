@@ -247,7 +247,7 @@ class ListTests(ProgramTestCase):
 
     def test_the_properties_of_the_marked_project_are_in_the_same_card(self):
         folder = {"Demo": self.folder.name, "Zeta": self.other.name}
-        under = lambda name: assert_on_screen(folder[name])  # noqa: E731
+        under = lambda name: wait_for(folder[name])  # noqa: E731
         self.run_program(
             wait_for("Folder"),
             under("Demo"),

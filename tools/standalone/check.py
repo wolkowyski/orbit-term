@@ -136,7 +136,7 @@ def the_screen(orbit):
     wait_for(b"Press any key")
     os.write(terminal, b" ")
     wait_for(b"python-app")
-    for name, then in ((b"settings", b"Opening animation"), (b"theme", b"Phosphor")):
+    for name, then in ((b"settings", b"Wait for a key"), (b"theme", b"Phosphor")):
         os.write(terminal, name)
         time.sleep(0.5)
         os.write(terminal, b"\r")

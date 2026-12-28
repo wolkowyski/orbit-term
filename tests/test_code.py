@@ -399,9 +399,10 @@ class OwnTerminalTests(GitTestCase):
         """Old: it got what Ctrl+C sends, and a program with a window said a KeyboardInterrupt."""
         self.repo.write("wait.py", "import time\nprint('ready', flush=True)\ntime.sleep(60)\n")
 
-        def terminal(_folder, script, variables):
+        def terminal(folder, script, variables):
             options = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.PIPE)
-            self.opened = subprocess.Popen(["sh", "-c", script], env=variables, start_new_session=True, **options)
+            options |= {"cwd": folder, "env": variables, "start_new_session": True}
+            self.opened = subprocess.Popen(["sh", "-c", script], **options)
             return True
 
         def wait_until(state):
