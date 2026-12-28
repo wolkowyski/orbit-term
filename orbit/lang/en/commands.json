@@ -5,11 +5,12 @@
   "change": "Change it",
   "delete": "Delete it",
   "none": "I found none in the project's files",
-  "not_installed": "{program} is not installed",
+  "not_installed": "«{program}» is not installed",
   "question": "Which command do you want at hand?",
   "question_hint": "It runs in the project's folder, as in a terminal.",
   "field": "Command",
   "name_question": "Under which name?",
   "name_hint": "If it is called «dev» or «test», it also works for Start or for the tests.",
-  "name_field": "Name"
+  "name_field": "Name",
+  "save_anyway": "«{program}» is not on this computer. Save the command anyway?"
 }

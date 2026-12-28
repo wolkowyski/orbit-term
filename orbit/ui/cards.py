@@ -44,18 +44,16 @@ def _reset():
     return style.RESET if style.enabled() else ""
 
 
-def inside(line, columns, active=False, danger=False, thumb=False):
-    """A row of a card. `thumb`: the bar that says which part of a long list is in view goes over its edge."""
+def inside(line, columns, active=False, danger=False):
+    """A row of a card."""
     side = edge("│", active, danger)
-    last = style.cyan("┃") if thumb else side
-    return f"{side} {pad(clip(line, columns - EDGES), columns - EDGES)} {last}"
+    return f"{side} {pad(clip(line, columns - EDGES), columns - EDGES)} {side}"
 
 
-def marked(line, columns, active=False, danger=False, thumb=False):
+def marked(line, columns, active=False, danger=False):
     """The marked row: its background goes from one edge of the card to the other."""
     side = edge("│", active, danger)
-    last = style.cyan("┃") if thumb else side
-    return f"{side}{style.mark(clip(line, columns - EDGES), columns - 2)}{last}"
+    return f"{side}{style.mark(clip(line, columns - EDGES), columns - 2)}{side}"
 
 
 def card(lines, columns, title="", right="", foot="", height=0, active=False, danger=False):
@@ -85,16 +83,6 @@ def beside(*blocks, gap=GAP):
     tall = max(len(rows) for rows, _ in blocks)
     padded = [[pad(row, columns) for row in rows] + [" " * columns] * (tall - len(rows)) for rows, columns in blocks]
     return [(" " * gap).join(row).rstrip(" ") for row in zip(*padded, strict=True)]
-
-
-def thumb(total, shown, first):
-    """(first row, last row) of the bar of a list of `total` rows of which `shown` are in view from `first`, or None
-    if all of them are."""
-    if total <= shown or shown < 1:
-        return None
-    size = max(1, round(shown * shown / total))
-    start = round((shown - size) * first / (total - shown))
-    return start, start + size - 1
 
 
 def centered(line, columns):

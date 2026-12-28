@@ -229,8 +229,8 @@ class SettingsTests(UITestCase):
         choose = lambda *keys: (self.install(*keys), settings_menu.choose_command("start", "start"))  # noqa: E731
         choose(assert_on_screen("npm run dev"), char("3"), enter())
         self.assertEqual(P.current.start, "npm run test")
-        choose(on_text("Type a command"), ctrl("a"), *text("make run"), enter())
-        self.assertEqual(P.current.start, "make run")
+        choose(on_text("Type a command"), ctrl("a"), *text("git run"), enter())
+        self.assertEqual(P.current.start, "git run")
         choose(char("1"), enter())
         self.assertEqual(P.current.start, "")
 

@@ -55,7 +55,7 @@ def choose_commit(title, branch_only=False, note=None):
     header = [style.head(P.current.name, title)]
     if note:
         header += [style.gray(note), ""]
-    choice = ui.menu(entries, header=header, numbers=True)
+    choice = ui.menu(entries, header=header, numbers=True, asks=True)
     return None if choice == "0" else choosable[int(choice) - 1]
 
 
@@ -70,7 +70,7 @@ def choose_branch(title, exclude_current=False, keep=None, empty_message=None):
         for i, name in enumerate(branches, 1)
     ]
     entries.append(back(t("common.cancel")))
-    choice = ui.menu(entries, header=[style.head(P.current.name, title)], numbers=True)
+    choice = ui.menu(entries, header=[style.head(P.current.name, title)], numbers=True, asks=True)
     return None if choice == "0" else branches[int(choice) - 1]
 
 

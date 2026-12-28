@@ -13,6 +13,7 @@ from support import (
     on_text,
     press,
     release,
+    wait_for,
     wheel,
 )
 
@@ -82,24 +83,15 @@ class MenuMouseTests(UITestCase):
         self.assertEqual(ui.menu(self.entries()), "13")
 
     def test_long_label_slides_while_the_mouse_rests_on_it(self):
-        from orbit.ui.menu_screen import MenuScreen
-        from orbit.ui.screen import hit
-
         long_label = "Recover deleted commits (for a limited time) and some more text"
-        screen = MenuScreen([item("1", long_label), item("2", "Other"), item("0", "Back")])
-        frame = screen.render(40, 20)
-        row = frame.zones["2"][0]
-        self.assertIn("…", frame.lines[frame.zones["1"][0]])  # cut with dots while nobody looks at it
-        line, start, _ = frame.zones["1"]
-        screen.clock = lambda: 0.0
-        screen.on_mouse(Mouse(start + 3, line, "move"), line, frame)
-        first = screen.render(40, 20).lines[line]
-        for step in range(1, 12):
-            screen.marquee.tick(step * 0.2)
-        later = screen.render(40, 20).lines[line]
-        self.assertNotEqual(first, later)
-        self.assertIn("limited", later)
-        self.assertEqual(hit(frame.zones, row, frame.zones["2"][1]), "2")
+        ui = self.session(
+            assert_on_screen("…"),  # cut with dots while nobody looks at it
+            on_text("Recover deleted", "move"),
+            wait_for("some more text"),
+            enter(),
+            columns=50,
+        )
+        self.assertEqual(ui.menu([item("1", long_label), item("2", "Other"), item("0", "Back", foot=True)]), "1")
 
 
 class ClickTrackerTests(UITestCase):

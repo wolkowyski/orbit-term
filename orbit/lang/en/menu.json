@@ -4,7 +4,6 @@
   "type_here": "Type to search",
   "which_ones": "  Which ones? (numbers, or Enter for the marked ones): ",
   "nothing_marked": "Nothing is marked.",
-  "more_below": "… and {n} more",
   "help_bar_checklist": "[Space] mark  [Ctrl+A] mark all  [Enter] go on  [Esc] cancel",
   "more": "See more",
   "less": "See less",

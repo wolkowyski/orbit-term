@@ -7,6 +7,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import unittest
 import urllib.request
 from unittest import mock
@@ -27,11 +28,23 @@ from support import (
     wait_for,
 )
 
-from orbit import ui
+from orbit import stacks
 from orbit.core import project as P
 from orbit.core import python, test_results
-from orbit.project import activity, clean, code, commands, files_screen, own_terminal, packages, runner, venvs
+from orbit.project import (
+    activity,
+    clean,
+    code,
+    commands,
+    files_screen,
+    launch_screen,
+    own_terminal,
+    packages,
+    runner,
+    venvs,
+)
 from orbit.stacks import START, Task
+from orbit.ui.text import strip_ansi
 
 
 class CodeTests(GitTestCase):
@@ -185,7 +198,7 @@ class CommandsTests(GitTestCase):
         )
         code = []
         said = self.act(
-            lambda: code.append(runner.run_task(runner.own_tasks()[0])), wait_for("Back to the menu"), enter()
+            lambda: code.append(runner.run_task(runner.all_tasks()[0])), wait_for("Back to the menu"), enter()
         )
         self.assertEqual(code, [0])
         self.assertIn("\nready", said)
@@ -231,8 +244,8 @@ class CommandsTests(GitTestCase):
 
     def test_what_starts_can_be_the_users(self):
         self.assertEqual(runner.shown(runner.start_task()), "npm run dev")
-        P.current.set("commands", [{"name": "start", "command": "make", "folder": ""}])
-        self.assertEqual(runner.shown(runner.start_task()), "make")
+        P.current.set("commands", [{"name": "start", "command": "git status", "folder": ""}])
+        self.assertEqual(runner.shown(runner.start_task()), "git status")
         P.current.set("start", "npm run another")
         self.assertEqual(runner.shown(runner.start_task()), "npm run another")
 
@@ -298,21 +311,27 @@ class OwnTerminalTests(GitTestCase):
     """A program that opens in a terminal of its own."""
 
     def run_there(self, command):
-        """What is read in the new terminal, and how it ends."""
+        """What is read in the new terminal, and how Orbit knows that it ended."""
+        notes = self.repo.path / "it's here"
+        notes.mkdir(exist_ok=True)
         if os.name == "nt":
-            there, options = own_terminal._for_windows("it", command), {"creationflags": subprocess.CREATE_NO_WINDOW}
+            there = own_terminal._for_windows("it", command, notes / "end")
+            options = {"creationflags": subprocess.CREATE_NO_WINDOW}
         else:
-            there, options = ["sh", "-c", own_terminal._script("it", command, {**os.environ, "OWN": "a 'b'"})], {}
+            there = ["sh", "-c", own_terminal._script("it", command, {**os.environ, "OWN": "a 'b'"}, notes)]
+            options = {}
         done = subprocess.run(there, cwd=self.repo.path, input=b"\r\n", capture_output=True, **options)
-        return done.stdout.decode("utf-8", "replace"), done.returncode
+        return done.stdout.decode("utf-8", "replace"), (notes / "end").read_text().strip()
 
     def test_it_waits_to_be_read_when_the_program_ends(self):
         """Old: the terminal closed at once, so the error of a program that failed could not be read."""
         self.repo.write("a b.py", "import sys; print(sys.argv[1:]); sys.exit(int(sys.argv[-1]))")
-        said, _ = self.run_there([sys.executable, "a b.py", "x&y", "<z>", "0"])
+        said, ended = self.run_there([sys.executable, "a b.py", "x&y", "<z>", "0"])
+        self.assertEqual(ended, "well")
         self.assertIn("['x&y', '<z>', '0']", said)
         self.assertIn("It ended. Enter closes", said)
-        said, _ = self.run_there([sys.executable, "a b.py", "3"])
+        said, ended = self.run_there([sys.executable, "a b.py", "3"])
+        self.assertEqual(ended, "badly")
         self.assertIn("It ended with an error. Enter closes", said)
         self.assertRegex(self.run_there("echo one && echo two")[0], r"one\s+two")
 
@@ -329,10 +348,69 @@ class OwnTerminalTests(GitTestCase):
             mock.patch.object(own_terminal, "of_the_system", return_value=["kitty"]),
             mock.patch.object(own_terminal, "start_quietly") as started,
         ):
-            self.act(runner.start_program)
+            self.act(runner.start_program, assert_on_screen("It opened in a terminal of its own"), esc())
         [command, folder, _] = started.call_args[0]
         self.assertEqual((command[:3], folder), (["kitty", "sh", "-c"], self.repo.path))
-        self.assertEqual(ui.current().notice, "It opened in a terminal of its own")  # said in the menu, without a page
+
+    @unittest.skipIf(os.name == "nt", "On Windows its window is closed")
+    def test_it_is_known_when_it_runs_and_it_can_be_stopped(self):
+        def terminal(_folder, script, variables):
+            options = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.PIPE)
+            self.opened = subprocess.Popen(["sh", "-c", script], env=variables, start_new_session=True, **options)
+            return True
+
+        def wait_until(state):
+            limit = time.monotonic() + 20
+            while launched.state() != state:
+                self.assertLess(time.monotonic(), limit, launched.state())
+                time.sleep(0.02)
+
+        with mock.patch.object(own_terminal, "open_terminal", terminal):
+            launched = own_terminal.Launched("sleep", ["sleep", "60"], self.repo.path, dict(os.environ))
+        self.addCleanup(launched.forget)
+        while not (launched.folder / "shell").exists():
+            time.sleep(0.02)
+        time.sleep(0.3)
+        self.assertEqual(launched.state(), "running")
+        launched.stop()
+        wait_until("badly")
+        said, _ = self.opened.communicate(b"\n", timeout=20)  # the terminal stays, so what it said can be read
+        self.assertIn(b"ended with an error", said)
+
+    def test_the_screen_that_follows_says_how_it_goes(self):
+        """Old: only a line at the bottom of the menu said that the program had opened."""
+        P.current.set("separate_terminal", True)
+        P.current.set("start", "git status")
+        launched = mock.Mock()
+        launched.state.return_value, launched.elapsed.return_value = "running", 65.0
+        ends = lambda _: launched.state.configure_mock(return_value="badly") or []  # noqa: E731
+        with mock.patch.object(launch_screen, "Launched", return_value=launched) as made:
+            self.act(
+                runner.start_program,
+                assert_on_screen("git status"),
+                assert_on_screen("running  1:05"),
+                char("t"),
+                ends,
+                wait_for("ended with an error"),
+                on_text("Start again"),
+                assert_on_screen("ended with an error"),
+                on_text("Back"),
+            )
+        launched.stop.assert_called_once_with()
+        self.assertEqual((made.call_count, launched.forget.call_count), (2, 2))
+
+    def test_a_command_that_is_not_there_does_not_become_the_one_to_start(self):
+        """Old: a command that was only a letter was beside «Start», as if it could run."""
+        self.repo.write("main.py", "print(1)")
+        P.current.set("commands", [{"name": "run", "command": "qqzz", "folder": ""}])
+        self.assertEqual(runner.shown(runner.start_task()), "python main.py")
+        P.current.set("start", "qqzz --fast")
+        self.assertIn("«qqzz» is not installed", strip_ansi(runner.beside(runner.start_task())))
+        with mock.patch.object(runner, "run_task") as ran:
+            self.act(runner.start_program, assert_on_screen("uses «qqzz»"), on_text("Use python main.py"))
+        self.assertEqual((ran.call_args[0][0].name, P.current.start), ("main.py", ""))
+        for command in ("cd src && make", "OWN=1 git status", '"C:/a b/x.exe" 1', "./own.sh"):
+            self.assertEqual(stacks.missing(Task("x", command), P.current.data), "", command)
 
     def test_on_macos_everything_goes_in_one_command(self):
         """There the script is typed in the shell: what is left of it would be read by the program."""

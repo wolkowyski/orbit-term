@@ -99,18 +99,18 @@ class TextFieldTests(UITestCase):
     def test_long_text_scrolls_to_keep_cursor_visible(self):
         value = "C:/Users/somebody/Documents/Projects/MyProjectWithALongName/releases/2026"
         box = TextField(value)
-        drawn, cursor = box.render(30, boxed=True)
+        drawn, cursor = box.render(30)
         self.assertIn("2026", text.strip_ansi(drawn))
         self.assertLessEqual(text.width(drawn), 30)
         self.assertLess(cursor, 30)
         box.key(key("home"))
-        drawn, cursor = box.render(30, boxed=True)
+        drawn, cursor = box.render(30)
         self.assertIn("C:/Users", text.strip_ansi(drawn))
         self.assertEqual(cursor, 1)
 
     def test_mouse_click_drag_and_double_click(self):
         box = TextField("one two three")
-        box.render(40, boxed=False)
+        box.line(41)
         box.mouse("press", 4, now=1.0)
         box.mouse("drag", 7)
         box.mouse("release", 7)
@@ -180,7 +180,7 @@ class ButtonRowTests(unittest.TestCase):
         for columns in range(60, 100):
             rows = [row for row, _, _ in buttons.layout(labels, columns)]
             self.assertGreater(rows.count(rows[-1]), 1, columns)
-        lines, places = buttons.draw(labels, 5, 70)
+        lines, places = buttons.draw(labels, 5, 70, air=0)
         row, start, end = places[5]
         self.assertEqual((len(lines), lines[row][start:end]), (2, "[ Exit ]"))
 

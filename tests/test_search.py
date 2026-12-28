@@ -49,9 +49,9 @@ class SearchTests(UITestCase):
         """Old: the blank rows under the results counted as options out of sight."""
         entries = [item(str(i), f"Option {i}") for i in range(1, 60)] + [item("0", "Back", foot=True)]
         seen = []
-        ui = self.session(assert_on_screen("▼"), *text("option 37"), lambda t: seen.append(t.screen.text()), enter())
+        ui = self.session(assert_on_screen("┃"), *text("option 37"), lambda t: seen.append(t.screen.text()), enter())
         self.assertEqual(ui.menu(entries), "37")
-        self.assertNotIn("▼", seen[0])
+        self.assertNotIn("┃", seen[0])
 
     def test_no_results_shows_a_message_and_esc_clears(self):
         ui = self.session(

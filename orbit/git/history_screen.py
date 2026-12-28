@@ -128,7 +128,7 @@ class HistoryScreen(SplitScreen):
         self.graph = graph.build([(c.full, c.parents) for c in commits])
         self.rail_width = graph.width_of(self.graph)
         self._choosable = [row.commit for row in self.graph]
-        self._drawn = {}
+        self._drawn, self._beside = [], {}  # its rows, and the rails of each commit
 
     def select(self, position):
         super().select(position)
@@ -155,28 +155,22 @@ class HistoryScreen(SplitScreen):
         )
         return [*map(_cells, ribbon)]
 
-    def rows(self, room):
-        if room not in self._drawn:
-            self._drawn = {room: self._draw(room)}
-        return self._drawn[room]
+    def rows(self):
+        """Each commit with its rails, whole. They are kept: there can be thousands."""
+        if not self._drawn:
+            for row in self.graph:
+                rails = _rails(row.cells) + " " * max(0, self.rail_width - len(row.cells))
+                self._beside[row.commit] = rails
+                self._drawn += [(_rails(row.above), None)] if row.above else []
+                self._drawn.append((f"{rails} {self._commit_line(self.commits[row.commit])}", row.commit))
+                self._drawn += [(_rails(row.below), None)] if row.below else []
+        return self._drawn
 
-    def _draw(self, room):
-        lines = []
-        for row in self.graph:
-            if row.above:
-                lines.append((_rails(row.above), None))
-            rails = _rails(row.cells) + " " * max(0, self.rail_width - len(row.cells))
-            lines.append(
-                (
-                    f"{rails} {self._commit_line(self.commits[row.commit], max(10, room - self.rail_width - 1))}",
-                    row.commit,
-                )
-            )
-            if row.below:
-                lines.append((_rails(row.below), None))
-        return lines
+    def short(self, key, room):
+        """Its message is what is cut, and not the branches that end in it."""
+        return f"{self._beside[key]} {self._commit_line(self.commits[key], max(10, room - self.rail_width - 1))}"
 
-    def _commit_line(self, commit, room):
+    def _commit_line(self, commit, room=10**6):
         labels = "".join(style.yellow(f" ◆ {tag}") for tag in commit.tags())
         labels += "".join(
             style.cyan(f" ({b})") if b == self.branch else style.gray(f" ({b})") for b in commit.branches()
@@ -198,5 +192,5 @@ class HistoryScreen(SplitScreen):
             counts = (style.green(f" +{added}") if added not in ("0", "-") else "") + (
                 style.red(f" -{removed}") if removed not in ("0", "-") else ""
             )
-            lines.append(cut(f"{mark} {path}", max(8, room - width(counts))) + counts)
+            lines.append(f"{mark} {path}{counts}")
         return lines if lines[-1] else [*lines, style.gray(t("history.no_files"))]

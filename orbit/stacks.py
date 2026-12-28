@@ -7,6 +7,8 @@ To teach Orbit another tool: one line in STACKS (how to recognize it) and one fu
 import json
 import os
 import re
+import shutil
+import subprocess
 import tomllib
 from collections import namedtuple
 from itertools import islice
@@ -99,6 +101,7 @@ NOT_OURS = frozenset(
     )
 )
 MOST_SUBFOLDERS = 12
+ENVIRONMENTS = (".venv", "venv", "env")  # where Python's virtual environments usually are
 
 _WORDS = {
     START: ("dev", "start", "serve", "run", "up", "watch", "preview", "server"),
@@ -127,6 +130,60 @@ class Look:
     def first(self, kind):
         """The task that stands for «start» or «tests»: the first of its kind, the project's own folder first."""
         return next((task for task in self.tasks if task.kind == kind), None)
+
+
+def own_tasks(data):
+    """The commands that the user added to a project. `data`: how it is saved."""
+    return [Task(c["name"], c["command"], kind_of(c["name"]), c["folder"]) for c in data["commands"]]
+
+
+def chosen(data, setting, kind, tasks):
+    """The task for «start» or for the tests: what the settings say or, without that, the first one of its kind. One of
+    the user's own goes first, unless its program is not there."""
+    if data[setting]:
+        return Task(data[setting], data[setting], kind)
+    own = [task for task in own_tasks(data) if not missing(task, data)]
+    return next((task for task in [*own, *tasks] if task.kind == kind), None)
+
+
+def written(task):
+    """How a task is written beside a menu: the command, and where it runs if it is not the project's folder."""
+    command = task.command if isinstance(task.command, str) else subprocess.list2cmdline(task.command)
+    return f"{command}  ({task.folder}/)" if task.folder else command
+
+
+# What a shell does by itself: there is no program to look for.
+_SHELL = frozenset(
+    re.findall(
+        r"\S+",
+        ". alias assoc bg break call case cd chdir cls color copy date del dir do echo endlocal erase eval exec exit "
+        "export fg for ftype function goto if jobs kill let local md mkdir mklink move path pause popd printf prompt "
+        "pushd rd read rem ren rename rmdir select set setlocal shift source start test time title trap type ulimit "
+        "umask unset until ver verify vol wait while",
+    )
+)
+
+
+def missing(task, data):
+    """The program of a task that is not in the computer, or "". When it cannot be known, it is taken as there. `data`:
+    how its project is saved."""
+    command = task.command
+    if isinstance(command, str):
+        words = [word for word in command.split() if not re.fullmatch(r"\w+=\S*", word)]
+        program = words[0] if words else ""
+        if program.lower() in _SHELL:
+            return ""
+    else:
+        program = command[0]
+    if program == "python" or not re.fullmatch(r"[\w.+-]+", program):
+        return ""
+    where = Path(data["folder"]) / task.folder
+    environments = [where / name for name in ENVIRONMENTS]
+    environments += [Path(data["folder"]) / environment["folder"] for environment in data["environments"]]
+    inside = [where, where / "node_modules" / ".bin"]
+    inside += [environment / ("Scripts" if os.name == "nt" else "bin") for environment in environments]
+    path = os.pathsep.join([*map(str, inside), os.environ.get("PATH", "")])
+    return "" if shutil.which(program, path=path) else program
 
 
 def look(folder):
@@ -401,7 +458,7 @@ def python_tests_folder(folder):
 
 def _node(folder, names):
     package = read_json(folder / "package.json")
-    manager = package_manager(folder, names, package)
+    manager = package_manager(names, package)
     scripts = package.get("scripts") or {}
     order = {name: i for i, name in enumerate(_WORDS[START])}
     for name in sorted(scripts, key=lambda n: order.get(n, len(order))):
@@ -421,7 +478,7 @@ def _javascript_tests(script):
     return next((tool for tool in ("vitest", "jest") if re.search(rf"\b{tool}\b", str(script))), "checks")
 
 
-def package_manager(folder, names, package=None):
+def package_manager(names, package=None):
     declared = str((package or {}).get("packageManager", "")).split("@")[0]
     if declared in ("npm", "pnpm", "yarn", "bun"):
         return declared

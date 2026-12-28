@@ -1,8 +1,6 @@
 {
-  "tagline": "every project you have, one key away",
-  "skip": "any key to come in",
-  "boot_projects": "finding your projects",
-  "boot_git": "looking for Git",
-  "boot_theme": "getting the colors ready",
-  "boot_ok": "done"
+  "tagline": "Every project you have, one key away",
+  "colors": "Getting the colors ready…",
+  "reading": "Reading your projects… {n} of {total}",
+  "any_key": "Press any key to begin"
 }

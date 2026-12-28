@@ -95,7 +95,7 @@ class WindowsTests(ProgramTestCase):
                 cut = [part for size in range(5, len(name)) if (part := name[:size].rstrip() + "…") in said]
                 self.assertEqual(cut[:1], [], (*where, name))
             helps = strip_ansi(style.help_line())
-            without = [frame for _, frame in seen.frames if helps not in strip_ansi("".join(frame[-3:]))]
+            without = [frame for _, frame in seen.frames if helps not in strip_ansi("".join(frame[-8:]))]
             help_screen = [frame for frame in without if i18n.t("help.title") in strip_ansi("".join(frame))]
             self.assertEqual(len(without), len(help_screen), where)  # the only one that does not say it is the help
 

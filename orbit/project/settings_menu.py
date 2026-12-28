@@ -129,7 +129,7 @@ def settings_menu(topic=None):
         header, options = [style.head(P.current.name, t("settings.title"))], {}
         if ui.current().full_screen:  # in plain text each value is asked for
             options = {"screen_class": SettingsScreen, "groups": groups}
-        choice = ui.menu(_rows(groups), header=header, focus=focus, **options)
+        choice = ui.menu(_rows(groups), header=header, focus=focus, values=True, **options)
         if choice == "0":
             return
         focus = choice

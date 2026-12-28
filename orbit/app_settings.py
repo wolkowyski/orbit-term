@@ -9,7 +9,7 @@ from orbit.core import project as P
 from orbit.i18n import t
 from orbit.system import open_in_explorer
 from orbit.ui import style
-from orbit.ui.menu_screen import Entry, MenuScreen, back, item, numbered, section
+from orbit.ui.menu_screen import Entry, MenuScreen, back, item, section
 
 
 def theme_name(name):
@@ -77,8 +77,12 @@ def choose_theme():
 
 def choose_language():
     codes = i18n.available_languages()
+    rows = [
+        item(str(n), i18n.language_name(code), sign="✓" if code == i18n.language() else " ")
+        for n, code in enumerate(codes, 1)
+    ]
     choice = ui.menu(
-        [*numbered(map(i18n.language_name, codes)), back()],
+        [*rows, back()],
         focus=str(codes.index(i18n.language()) + 1),
         header=[style.head(t("list.settings"), t("main.language"))],
     )
@@ -152,9 +156,11 @@ def app_settings():
             item("theme", t("main.theme"), theme_name(style.theme())),
             item("background", t("main.own_background"), yes_no("own_background"), about=i18n.about("app:background")),
             item("language", t("main.language"), i18n.language_name(i18n.language())),
+            item("explanations", t("main.explanations"), yes_no("explanations"), about=i18n.about("app:explanations")),
             section(t("main.group_moves")),
             item("logo", t("main.moving_logo"), yes_no("moving_logo")),
             item("opening", t("main.opening_animation"), yes_no("opening_animation")),
+            item("waits", t("main.opening_waits"), yes_no("opening_waits"), about=i18n.about("app:waits")),
             item("transitions", t("main.transitions"), yes_no("transitions"), about=i18n.about("app:transitions")),
             section(t("main.group_data")),
             item("restore", t("main.restore_backup"), about=i18n.about("app:restore")),
@@ -163,7 +169,7 @@ def app_settings():
             item("trash", t("main.open_trash_folder"), about=str(trash.folder())),
             back(),
         ]
-        choice = ui.menu(rows, header=[style.head(t("list.settings"))], focus=focus, beside=True)
+        choice = ui.menu(rows, header=[style.head(t("list.settings"))], focus=focus, values=True, beside=True)
         if choice == "0":
             return
         focus = choice
@@ -174,6 +180,8 @@ def app_settings():
             "language": choose_language,
             "logo": lambda: switch("moving_logo"),
             "opening": lambda: switch("opening_animation"),
+            "waits": lambda: switch("opening_waits"),
+            "explanations": lambda: switch("explanations"),
             "transitions": lambda: switch("transitions"),
             "restore": restore_backup,
             "data": lambda: open_folder(store.data_folder()),

@@ -14,9 +14,11 @@ from orbit.core import store, test_results
 from orbit.i18n import has, t
 from orbit.ui import style
 from orbit.ui.menu_screen import back, item, section
+from orbit.ui.text import pad, width
 
 TESTS = C.PROGRAM_ROOT / "tests"
 COMMAND = "python tests/run.py"
+ABOUT = 52  # columns for what each thing is for
 COLORS = {24: "tools.colors_24", 8: "tools.colors_8", 4: "tools.colors_4"}
 ISSUES = "https://github.com/wolkowyski/orbit-term/issues"
 
@@ -106,37 +108,62 @@ def _version(*command):
 
 
 def checks():
-    """[a row for each thing Orbit uses]: whether it is there, its version, and what it is for."""
+    """Whether each thing that Orbit uses is there, its version and what it is for, in groups."""
     from orbit.core import python
     from orbit.system import find_editor
 
     editor, of_projects = find_editor("code"), python.of_the_computer()
-    found = [
-        ("Git", _version("git", "--version"), "git", "https://git-scm.com"),
-        ("GitHub CLI", _version("gh", "--version"), "gh", "https://cli.github.com"),
-        ("Python", _version(*of_projects, "--version") if of_projects else None, "python", "https://python.org"),
-        (t("tools.editor"), Path(editor).stem if editor else None, "editor", ""),
-        (t("tools.colors"), t(COLORS[style.color_depth()]), "colors", ""),
-        (t("tools.window"), "{} × {}".format(*_window()), "window", ""),
-        ("Orbit", __version__, "orbit", ""),
-    ]
-    names = max(len(name) for name, *_ in found) + 3
-    values = max(len(value or t("tools.missing")) for _, value, *_ in found) + 3
-    rows = [""]
-    for name, value, about, where in found:
-        mark = style.green("✓") if value is not None else style.yellow("●")
-        said = style.cyan((value or "").ljust(values)) if value is not None else t("tools.missing").ljust(values)
-        rows.append(f"{mark} {name.ljust(names)}{said}{style.gray(t(f'tools.{about}_about'))}")
-        if value is None and where:
-            rows.append(" " * (names + 2) + style.yellow(where))
     folder = store.data_folder()
-    there = folder if folder.is_dir() else folder.parent
-    can_write = os.access(there, os.W_OK)
-    mark = style.green("✓") if can_write else style.red("✘")
-    rows.append(f"{mark} {t('tools.data').ljust(names)}{folder}")
+    can_write = os.access(folder if folder.is_dir() else folder.parent, os.W_OK)
+    groups = (
+        (
+            "tools.programs",
+            [
+                ("Git", _version("git", "--version"), "git", "https://git-scm.com"),
+                ("GitHub CLI", _version("gh", "--version"), "gh", "https://cli.github.com"),
+                (
+                    "Python",
+                    _version(*of_projects, "--version") if of_projects else None,
+                    "python",
+                    "https://python.org",
+                ),
+                (t("tools.editor"), Path(editor).stem if editor else None, "editor", ""),
+            ],
+        ),
+        (
+            "tools.screen",
+            [
+                (t("tools.colors"), t(COLORS[style.color_depth()]), "colors", ""),
+                (t("tools.window"), "{} × {}".format(*_window()), "window", ""),
+            ],
+        ),
+        ("common.menu_name", [(t("tools.version"), __version__, "orbit", "")]),
+    )
+    everything = [found for _, some in groups for found in some]
+    names = max(width(name) for name, *_ in everything) + 3
+    values = max(width(value or t("tools.missing")) for _, value, *_ in everything) + 3
+    rows = []
+    for title, some in groups:
+        rows += [style.section(t(title), names + values + ABOUT), ""]
+        rows += [row for found in some for row in _check(*found, names, values)]
+        rows.append("")
+    rows.insert(-1, f"  {_mark(can_write)} {pad(t('tools.data') + ':', names)}{folder}")
     if not can_write:
-        rows.append(" " * (names + 2) + style.red(t("tools.data_missing")))
-    return [*rows, "", style.gray(t("tools.help_at", where=ISSUES))]
+        rows.insert(-1, " " * (names + 4) + style.red(t("tools.data_missing")))
+    return [*rows, style.gray(t("tools.help_at", where=ISSUES))]
+
+
+def _mark(there):
+    return style.green("✓") if there else style.yellow("●")
+
+
+def _check(name, value, about, where, names, values):
+    """«✓ Git:   2.51.0   For the history…», and where to get it if it is not there."""
+    said = t("tools.missing") if value is None else style.cyan(value)
+    about = style.gray(t(f"tools.{about}_about"))
+    yield f"  {_mark(value is not None)} {pad(name + ':', names)}{pad(said, values)}{about}"
+    if value is None and where:
+        yield " " * (names + 4) + style.yellow(where)
 
 
 def _window():

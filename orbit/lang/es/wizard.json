@@ -11,7 +11,7 @@
   "found": "Está hecho con {stacks} y le encontré {n} {n:tarea|tareas}.",
   "scan": "Buscar",
   "scan_question": "¿En qué carpeta guardas tus proyectos?",
-  "scan_hint": "Miro también las carpetas de adentro. No cambio nada.",
+  "scan_hint": "Miro también las carpetas que están dentro. No cambio nada.",
   "nothing_found": "No encontré proyectos nuevos en {folder}.",
   "add_these": "Agregar {n} {n:proyecto|proyectos}",
   "add_so": "Agregar así",

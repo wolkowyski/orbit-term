@@ -12,9 +12,9 @@ from orbit.constants import env
 from orbit.core import preferences, recents
 from orbit.i18n import t
 from orbit.ui import logo, style
-from orbit.ui.screen import Screen, closest, hit
+from orbit.ui.screen import Screen, closest
+from orbit.ui.searchbox import SearchBox
 from orbit.ui.text import fold
-from orbit.ui.textfield import TextField
 
 READERS = 4  # projects read at the same time
 # What else can be done, under the title of its card.
@@ -95,7 +95,7 @@ class HomeScreen(Screen):
         self.projects = in_order(projects)
         old = time.monotonic() - FRESH
         self.reader = Reader([p for p in self.projects if p is focus or _read_at.get(p["folder"], old) <= old])
-        self.field = TextField(placeholder=t("menu.type_here"), max_length=80)
+        self.field = SearchBox(t("menu.type_here"))
         self.message = ""
         places = [i for i, p in enumerate(self.projects) if p is focus]
         self.focus = places[0] if places else 0  # position in the list
@@ -177,8 +177,9 @@ class HomeScreen(Screen):
     def tick(self, now):
         changed = self.reader.collect()
         turned, next_turn = self.logo.tick(now)
-        waits = [next_turn, now + 0.05 if self.reader.left else None]
-        return changed or turned, min((w for w in waits if w is not None), default=None)
+        moved, next_move = self.marquee.tick(now)
+        waits = [next_turn, next_move, now + 0.05 if self.reader.left else None]
+        return changed or turned or moved, min((w for w in waits if w is not None), default=None)
 
     def on_key(self, key):
         self.mouse_mode, self.message, self.notice, self.follow = False, "", "", True
@@ -278,19 +279,14 @@ class HomeScreen(Screen):
     def on_mouse(self, mouse, line, frame):
         self.logo.touch()
         if mouse.kind == "wheel":
-            self.top, self.follow = self.top - mouse.wheel, False  # the drawing keeps it inside the list
+            self.scroll_to(self.top - mouse.wheel)
             return
         self.mouse_mode, self.follow = True, False
-        target = hit(frame.zones, line, mouse.x)
-        start = frame.zones["input"][1]
-        if target == "input" and mouse.kind == "press":
-            self.field.mouse("press", mouse.x - start, mouse.double)
+        target = frame.zone_at(line, mouse.x)
+        if self.field.takes(mouse, frame.zones["input"], target == "input"):
             return
-        if self.field.dragging:
-            self.field.mouse(mouse.kind, mouse.x - start)
-            return
-        kind, value = target[:2] if isinstance(target, tuple) else (None, None)
-        self.hover = (kind, value) if kind in ("project", "option") else None
+        kind, value = target if isinstance(target, tuple) else (None, None)
+        self.hover = target if kind else None
         if kind == "project":
             self.focus, self.option = value, None
             if mouse.kind == "press":
@@ -299,6 +295,9 @@ class HomeScreen(Screen):
             self.option = value
             if mouse.kind == "press":
                 self._choose_option(value)
+
+    def scroll_to(self, top):
+        self.top, self.follow = top, False  # the drawing keeps it inside the list
 
     def render(self, columns, rows):
         from orbit.home_look import draw

@@ -93,7 +93,6 @@ class DialogTests(UITestCase):
                 ("Do not create it", "no"),
                 ("Back", "atras"),
             ],
-            rows=(3, 1, 2),
             esc="atras",
         )
         self.assertEqual(key_, "atras")

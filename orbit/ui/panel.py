@@ -8,11 +8,13 @@ from orbit.core import preferences
 from orbit.i18n import t
 from orbit.project.status import ACTIVITY_WEEKS, ago, first_day
 from orbit.ui import cards, style
+from orbit.ui.marquee import fit
 from orbit.ui.text import cut, pad, tail, width
 
 MAP = 2 + 3 * ACTIVITY_WEEKS - 1  # width of the map: the initial of the day and a square per week
 SMALL_MAP = 2 + 2 * ACTIVITY_WEEKS - 1  # and with less air
 SPARK = "▁▂▃▄▅▆▇"  # without the full block: it would touch the row above
+TWO_COLUMNS, COLUMN_GAP = 84, 3  # width from which the facts go in two columns, and what is between them
 LEVELS = (("·", "gray"), ("■", "level1"), ("■", "level2"), ("■", "level3"), ("■", "level4"))
 
 
@@ -56,23 +58,13 @@ def spark(activity, today=None):
     return "".join(style.green(SPARK[h]) if h else style.gray(SPARK[0]) for h in heights)
 
 
-def about(status):
-    """Beside the project's name: its technology and its version."""
-    parts = [style.color(status.stack.color, status.stack.name)] if status.stack else []
-    if status.version:
-        parts.append(f"v{status.version.removeprefix('v')}")
-    return style.gray(" · ").join(parts)
-
-
-def _tests(status, with_history=True):
+def _tests(status):
     if status.tests is None:
         return style.gray(t("panel.tests_never"))
     passed, when = status.tests
     text = t("panel.tests_passed" if passed else "panel.tests_failed", when=ago(when))
-    if not with_history:
-        return style.green("✓ " + text) if passed else style.red("✘ " + text)
-    dots = " " + "".join(style.green("●") if ok else style.red("●") for ok in status.test_history)
-    return (style.green("✓ " + text) if passed else style.red("✘ " + text)) + dots
+    dots = "".join(style.green("●") if ok else style.red("●") for ok in status.test_history)
+    return f"{style.green('✓ ' + text) if passed else style.red('✘ ' + text)} {dots}"
 
 
 def changes(status):
@@ -103,20 +95,6 @@ def _github(status):
     return to_sync(status) or style.green("✓ " + t("panel.github_synced", name=status.upstream))
 
 
-def made_with(status):
-    """Its technology and its branch, for the second row of a project in the list."""
-    parts = [style.color(status.stack.color, status.stack.name)] if status.stack else []
-    parts += [style.gray(status.branch)] if status.has_git else []
-    return style.gray(" · ").join(parts) or style.gray(t("list.unknown_technology"))
-
-
-def how(status, room):
-    """What is left to save, to upload and to bring, and if its tests failed; in signs if the words do not fit."""
-    failed = style.red("✘ " + t("panel.tests")) if status.tests and not status.tests[0] else ""
-    said = "   ".join(part for part in (changes(status), to_sync(status), failed) if part)
-    return said if width(said) <= room else cut(brief(status), room)
-
-
 def brief(status):
     """How a project is, in the fewest signs, for a list: files to save, commits to upload and to bring, tests that
     failed."""
@@ -126,58 +104,72 @@ def brief(status):
     parts += [style.cyan(f"↑{status.ahead}")] if status.ahead else []
     parts += [style.red(f"↓{status.behind}")] if status.behind else []
     if status.tests and not status.tests[0]:
-        parts.append(style.red("✘ " + t("panel.tests")))
+        parts.append(style.red("✘ " + t("panel.tests").lower()))
     return "  ".join(parts) or style.green("✓")
 
 
-def facts(status, room):
-    """How a project is, in one row: its changes, GitHub and its tests, with as much of them as fits."""
-    name = style.gray(t("panel.tests") + " ")
-    for parts in (
-        [changes(status), _github(status), name + _tests(status)],
-        [changes(status), _github(status), name + _tests(status, with_history=False)],
-        [changes(status), _github(status)],
-    ):
-        if width("   ".join(parts)) <= room:
-            break
-    else:
-        parts = parts[:1]
-    return cut("   ".join(parts), room)
-
-
-def named(name, value):
-    """«Tests  passed yesterday»: the name in gray and what is known in its color."""
-    return f"{style.gray(_capital(t(name)))}  {value}"
-
-
-def _capital(text):
-    return text[:1].upper() + text[1:]
-
-
-def usual(status, folder, room, rows=1):
-    """What the row of a project does not say: how its tests went, how it starts and where it is. In one row or, if
-    there is place for them, in `rows`."""
+def facts(status, folder, bars=True):
+    """[(what it is, how it is, what is seen of it if it does not fit)]: all that is known of a project. `bars`: with a
+    bar for each week, when there is no map of activity."""
     if not status.exists:
-        return [cut(style.red(t("list.missing_folder")), room)]
-    parts = [("panel.tests", _tests(status))]
-    parts += [("panel.starts_with", status.start)] if status.start else []
-    parts += [("panel.folder", str(folder))]
-    if rows >= len(parts):
-        return _in_rows(parts, room)
-    parts = [named(name, value) for name, value in parts]
-    while len(parts) > 1 and width("     ".join(parts)) > room:
-        parts.pop()
-    return [cut("     ".join(parts), room)]
+        return [("panel.folder", style.red(t("list.missing_folder")), None)]
+    found = []
+    if status.has_git:
+        found = [
+            ("panel.changes_title", changes(status), None),
+            ("panel.github", _github(status), None),
+            ("panel.branch", style.cyan(status.branch), None),
+            *([("panel.activity", spark(status.activity), None)] if bars else []),
+        ]
+    found.append(("panel.tests", _tests(status), None))
+    if status.start:
+        found.append(("panel.starts_with", status.start, None))
+    made = [style.color(status.stack.color, status.stack.name)] if status.stack else []
+    made += [f"v{status.version.removeprefix('v')}"] if status.version else []
+    if made:
+        found.append(("panel.made_with", "  ".join(made), None))
+    if not status.has_git:
+        found.append(("panel.git", style.gray(t("panel.no_git")), None))
+    found.append(("panel.folder", str(folder), tail))
+    if status.has_git:
+        found.append(("panel.last_commit", last_commit(status, 10**6), lambda _, room: last_commit(status, room)))
+    return found
 
 
-def _in_rows(facts, room):
-    """[(name, what is known)] as rows, with the names in a column. A folder that does not fit loses its beginning."""
-    names = max(width(t(name)) for name, _ in facts) + 3
-    values = (tail(value, room - names) if name == "panel.folder" else value for name, value in facts)
-    return [
-        style.gray(pad(_capital(t(name)), names)) + cut(value, room - names)
-        for (name, _), value in zip(facts, values, strict=True)
-    ]
+def rows_of(facts, room):
+    """How many rows `grid` takes."""
+    return -(-len(facts) // 2) if room >= TWO_COLUMNS else len(facts)
+
+
+def grid(facts, room, step_for, columns=2):
+    """(rows, {what: its place} of what does not fit): «Tests: passed yesterday» one after the other, in two columns if
+    there is room. If they are odd the last one, that is the longest, takes a whole row."""
+    two = columns == 2 and room >= TWO_COLUMNS
+    paired = facts[:-1] if two and len(facts) % 2 else facts
+    tall, half = -(-len(paired) // 2) if two else len(paired), (room - COLUMN_GAP) // 2
+    first, second = [*paired[:tall], *facts[len(paired) :]], paired[tall:]
+    names, names_beside = (max((width(t(name)) for name, *_ in part), default=0) + 3 for part in (first, second))
+    rows, cuts = [], {}
+    for row, fact in enumerate(first):
+        if row >= len(second):
+            rows.append(_fact(fact, names, room, step_for, (row, 0), cuts))
+            continue
+        left = _fact(fact, names, half, step_for, (row, 0), cuts)
+        start = half + COLUMN_GAP
+        rows.append(pad(left, start) + _fact(second[row], names_beside, half, step_for, (row, start), cuts))
+    return rows, cuts
+
+
+def _fact(fact, names, room, step_for, corner, cuts):
+    """«Tests:   passed yesterday». What does not fit is cut (a folder loses its beginning) and slides."""
+    name, value, shorter = fact
+    row, column = corner
+    left = max(4, room - names)
+    shown = shorter(value, left) if shorter and width(value) > left else None
+    drawn, was_cut = fit(value, left, step_for(("fact", name)), shown)
+    if was_cut:
+        cuts["fact", name] = (row, column, column + room)
+    return style.gray(pad(f"{t(name)}:", names)) + drawn
 
 
 def map_room(columns):
@@ -186,40 +178,27 @@ def map_room(columns):
     return size if columns - size >= 56 else 0
 
 
-def everything(status, folder, room, today=None):
-    """All that is known: a fact in each row and, beside them, the map of activity. If it does not fit, one more row has
-    a bar for each week."""
-    side = map_room(room) if status.has_git else 0
-    rows = _facts(status, folder, room - side - 3 if side else room, bars=not side)
-    if not side:
-        return rows
+def with_map(status, folder, room, step_for, today=None):
+    """All that is known, a fact in each row, and beside them the map of activity: (rows, cuts)."""
+    side = map_room(room)
+    rows, cuts = grid(facts(status, folder, bars=False), room - side - 3, step_for, columns=1)
     drawing = map_rows(status.activity, today, gap="  " if side == MAP else " ")
-    return [pad(row, room - side) + line for row, line in zip([*rows, *[""] * (7 - len(rows))], drawing, strict=True)]
-
-
-def _facts(status, folder, room, bars=False):
-    rows = [("panel.tests", _tests(status))]
-    rows += [("panel.starts_with", status.start)] if status.start else []
-    rows.append(("panel.folder", str(folder)))
-    if status.has_git:
-        rows = [
-            ("panel.changes_title", changes(status)),
-            rows[0],
-            ("panel.last_commit", None),
-            *([("panel.activity", spark(status.activity))] if bars else []),
-            ("panel.github", _github(status)),
-            ("panel.branch", style.cyan(status.branch)),
-            *rows[1:],
-        ]
-    else:
-        rows.append(("panel.git", style.gray(t("panel.no_git"))))
-    names = max(width(t(name)) for name, _ in rows) + 3
-    return _in_rows([(n, last_commit(status, room - names) if value is None else value) for n, value in rows], room)
+    drawing += [""] * (len(rows) - len(drawing))
+    rows += [""] * (len(drawing) - len(rows))
+    return [pad(row, room - side) + line for row, line in zip(rows, drawing, strict=True)], cuts
 
 
 def toggle(opened, lit=False):
     """The button that unfolds the properties, for the edge of their card."""
     return style.box(t("menu.less") + " ▲" if opened else t("menu.more") + " ▼", lit)
+
+
+class Drawn(list):
+    """Rows, and {what: its place in them} of the texts that do not fit."""
+
+    def __init__(self, rows=(), cuts=None):
+        super().__init__(rows)
+        self.cuts = cuts or {}
 
 
 class Board:
@@ -229,16 +208,26 @@ class Board:
     def __init__(self, status, folder):
         self.status, self.folder = status, folder
         self.opened, self.lit = preferences.get("properties"), False  # `lit`: the mouse is on its button
+        self.step_for = lambda key: None  # how much each text has slid
 
     def unfold(self):
         self.opened = preferences.flip("properties")
 
-    def folded(self, columns):
-        return self._card(self._few(columns - cards.EDGES), columns)
+    def _usual(self, room):
+        """What one wants to know at a glance."""
+        usual = ("panel.changes_title", "panel.github", "panel.tests", "panel.last_commit")
+        usual = usual if self.status.has_git else ("panel.tests", "panel.made_with")
+        some = [fact for fact in facts(self.status, self.folder) if fact[0] in usual]
+        return grid(some, room, self.step_for)
 
-    def tallest(self, columns):
-        """Rows of all of it."""
-        return len(everything(self.status, self.folder, columns - cards.EDGES)) + 2
+    def folded(self, columns):
+        return self._card(columns, *self._usual(columns - cards.EDGES))
+
+    def unfolded(self, columns):
+        room = columns - cards.EDGES
+        if self.status.has_git and map_room(room):
+            return self._card(columns, *with_map(self.status, self.folder, room, self.step_for))
+        return self._card(columns, *grid(facts(self.status, self.folder), room, self.step_for))
 
     def button_place(self, columns):
         """(first column, the one after the last) of its button."""
@@ -247,21 +236,11 @@ class Board:
 
     def __call__(self, columns):
         """For the menu as plain text."""
-        return [*self._few(columns), ""]
+        return [*self._usual(columns)[0], ""]
 
     def variants(self, columns):
-        room = columns - cards.EDGES
-        found = [self.folded(columns), self._few(columns), []]
-        if self.opened:
-            found.insert(0, self._card(everything(self.status, self.folder, room), columns))
-        return found
+        return [*([self.unfolded(columns)] if self.opened else []), self.folded(columns), Drawn()]
 
-    def _card(self, lines, columns):
-        return cards.card(lines, columns, t("panel.properties"), toggle(self.opened, self.lit))
-
-    def _few(self, room):
-        status = self.status
-        if not status.has_git:
-            start = f"   {named('panel.starts_with', status.start)}" if status.start else ""
-            return [cut(style.gray(t("panel.no_git")) + start, room)]
-        return [facts(status, room), last_commit(status, room)]
+    def _card(self, columns, rows, cuts):
+        card = cards.card(rows, columns, t("panel.properties"), toggle(self.opened, self.lit))
+        return Drawn(card, {key: (row + 1, a + 2, b + 2) for key, (row, a, b) in cuts.items()})

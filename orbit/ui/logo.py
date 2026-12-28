@@ -13,6 +13,7 @@ TURN = 9.0  # seconds of a whole turn
 STEPS = 32  # drawings in a turn: about a pixel of the ring in each one
 TONES = 8  # colors of the tail; with more of them there is more to write in each drawing, and it looks the same
 RESTS = 120  # seconds without a key after which it stops moving
+ARRIVALS = 30  # drawings while the ring becomes the logo
 TAIL = 1.35 * math.pi  # how far behind the satellite the ring is still lit
 
 # The ring goes from `inside` to `outside` pixels away from the middle.
@@ -87,8 +88,33 @@ def _pixels(size, step):
     return pixels
 
 
+def _arriving(size, step, arrived):
+    """The pixels while the logo is being made: at first only the ring, in the middle, that goes to its place while the
+    letters come out one after the other. `arrived`: from 0 to ARRIVALS."""
+    pixels, side = _pixels(size, step), SIZES[size]["side"]
+    if arrived >= ARRIVALS:
+        return pixels
+    part = arrived / ARRIVALS
+    letters = len(SIZES[size]["letters"][0]) + GAP
+    away = round((1 - part) ** 3 * letters / 2)  # fast at first, and soft when it gets there
+    placed = {}
+    for (x, y), what in pixels.items():
+        if what == "text":
+            # Each column begins a bit later than the one at its left. The one inside the ring goes with it.
+            seen = min(1.0, max(0.0, part * 2.2 - 0.3 - 0.9 * x / (side + letters)))
+            inside = x < side
+            if seen and (inside or x >= away + side):
+                placed[x + away * inside, y] = ("text", round(seen * TONES) / TONES)
+        else:
+            placed[x + away, y] = what
+    return placed
+
+
 def _color(what):
     """The color of a pixel: «#RRGGBB», or the code of one of the 16 of the terminal."""
+    if isinstance(what, tuple):  # letters that are coming out
+        text, back = style.tone("text"), style.tone("back")
+        return colors.mix(back, text, what[1]) if text.startswith("#") and back.startswith("#") else text
     if what == "text":
         return style.tone("text")
     if what == "satellite":
@@ -111,8 +137,8 @@ def _cell(above, below):
 
 
 @lru_cache(maxsize=256)
-def _rows(size, step, _look):
-    pixels, side = _pixels(size, step), SIZES[size]["side"]
+def _rows(size, step, _look, arrived):
+    pixels, side = _arriving(size, step, arrived), SIZES[size]["side"]
     wide = side + GAP + len(SIZES[size]["letters"][0])
     rows = []
     for y in range(0, side, 2):
@@ -130,9 +156,10 @@ def _rows(size, step, _look):
     return rows
 
 
-def rows(size, moment=0.0):
-    """The logo as rows of text. `size`: "big" (8 rows) or "small" (5). `moment`: seconds since it began to turn."""
-    return _rows(size, int(moment / TURN * STEPS) % STEPS, style.look())
+def rows(size, moment=0.0, arrived=1.0):
+    """The logo as rows of text. `size`: "big" (8 rows) or "small" (5). `moment`: seconds since it began to turn.
+    `arrived`: from 0, only the ring in the middle, to 1, the whole logo."""
+    return _rows(size, int(moment / TURN * STEPS) % STEPS, style.look(), round(arrived * ARRIVALS))
 
 
 def columns(size):

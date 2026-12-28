@@ -43,8 +43,8 @@ def read(data, today=None):
         return status
     look = stacks.look(folder)
     status.stack, status.tasks = look.main(), look.tasks
-    own = (c["command"] for c in data["commands"] if stacks.kind_of(c["name"]) == stacks.START)
-    status.start = data["start"] or next(own, "") or _written(look.first(stacks.START))
+    start = stacks.chosen(data, "start", stacks.START, look.tasks)
+    status.start = stacks.written(start) if start else ""
     status.tests, status.test_history = test_results.last(data["folder"]), test_results.history(data["folder"])
     status.version = version.read(data)
     if (folder / ".git").exists() and shutil.which("git"):
@@ -55,13 +55,6 @@ def read(data, today=None):
             status.version = run("describe", "--tags", "--abbrev=0", cwd=folder).out or None
             status.version_from_tag = status.version is not None
     return status
-
-
-def _written(task):
-    if task is None:
-        return ""
-    command = task.command if isinstance(task.command, str) else " ".join(task.command)
-    return f"{command}  ({task.folder}/)" if task.folder else command
 
 
 def _read_branch_and_changes(status, data):

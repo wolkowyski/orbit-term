@@ -43,5 +43,7 @@
   "github:issues": "Lo que hay para arreglar o hacer",
   "github:checks": "Cómo salieron las últimas corridas",
   "github:new_pull": "Lo abre en el navegador con la rama puesta",
-  "app:background": "Apagado, se ve el fondo de tu terminal"
+  "app:background": "Apagado, se ve el fondo de tu terminal",
+  "app:explanations": "Lo que dice esta línea sobre la opción marcada",
+  "app:waits": "Al abrir, el logo se queda hasta que presiones una"
 }

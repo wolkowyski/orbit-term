@@ -39,17 +39,19 @@ class Viewport:
             return list(lines), 0
         return (header + body[self.offset : self.offset + capacity] + footer)[:rows], self.offset
 
-    def out_of_sight(self):
-        """How many lines there are above and below the ones in view."""
-        return self.offset, (self._layout[3] if self._layout else 0) - self.offset
+    def body(self):
+        """(rows for the lines that scroll, how many of these lines are out of view)."""
+        return self._layout[2:4] if self._layout else (0, 0)
+
+    def go_to(self, offset):
+        """Shows the lines from `offset` on, and stops following. At the end, a view that sticks to it does again."""
+        largest = self.body()[1]
+        self.offset = max(0, min(largest, offset))
+        self.follow = self.stick_to_end and self.offset >= largest
 
     def wheel(self, direction):
         """One step of the wheel (1 up, -1 down). The offset never goes past the ends."""
-        largest = self._layout[3] if self._layout else 0
-        self.offset = max(0, min(largest, self.offset - WHEEL_LINES * direction))
-        self.follow = False
-        if self.stick_to_end and self.offset >= largest:
-            self.follow = True
+        self.go_to(self.offset - WHEEL_LINES * direction)
 
     def line_at(self, row):
         """The index (in the full list of lines) of what is drawn at window row `row`, or None."""

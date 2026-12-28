@@ -9,6 +9,7 @@ from orbit.i18n import t
 from orbit.system import edit
 from orbit.ui import style
 from orbit.ui.split import SplitScreen, paint_diff
+from orbit.ui.text import tail
 
 LONGEST = 3000  # lines of a diff that are shown
 
@@ -38,14 +39,17 @@ class ChangesScreen(SplitScreen):
             ("discard", t("changes.discard", n=len(self.marked))),
         ]
 
-    def rows(self, room):
-        rows = []
-        for name, kind in self.files:
-            mark, color = self.MARKS[kind]
-            box = style.cyan("■") if name in self.marked else style.gray("□")
-            shown = name if len(name) <= room - 4 else "…" + name[-(room - 5) :]
-            rows.append((f"{box} {style.color(color, mark)} {shown}", name))
-        return rows
+    def rows(self):
+        return [(self._line(name, kind, name), name) for name, kind in self.files]
+
+    def short(self, key, room):
+        """The end of a path is what tells it from the others."""
+        return self._line(key, dict(self.files)[key], tail(key, room - 4))
+
+    def _line(self, name, kind, shown):
+        mark, color = self.MARKS[kind]
+        box = style.cyan("■") if name in self.marked else style.gray("□")
+        return f"{box} {style.color(color, mark)} {shown}"
 
     def detail(self, key, room):
         if dict(self.files)[key] == "new":

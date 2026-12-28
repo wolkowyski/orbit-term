@@ -77,11 +77,19 @@
       "keys": [
         [
           "Clic",
-          "elegir"
+          "elegir; en un enlace, abrirlo"
+        ],
+        [
+          "Clic arriba",
+          "volver a ese lugar"
         ],
         [
           "Rueda",
           "subir y bajar"
+        ],
+        [
+          "Barra",
+          "arrastrarla para ir más rápido"
         ],
         [
           "Arrastrar",
@@ -98,7 +106,7 @@
       "keys": [
         [
           "Ctrl+← →",
-          "de a una palabra"
+          "palabra por palabra"
         ],
         [
           "Shift+← →",
@@ -126,7 +134,7 @@
       "title": "Listas con detalle",
       "keys": [
         [
-          "Shift+↑ ↓",
+          "Shift+↑↓←→",
           "recorrer lo de al lado"
         ],
         [

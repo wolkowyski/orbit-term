@@ -50,7 +50,7 @@ def _python(_folder):
 
 def _node(folder):
     names = {entry.name for entry in folder.iterdir()}
-    tool = stacks.package_manager(folder, names, stacks.read_json(folder / "package.json"))
+    tool = stacks.package_manager(names, stacks.read_json(folder / "package.json"))
     install = [tool, "install" if tool == "npm" else "add"]
     json_too = tool in ("npm", "pnpm")
     return Tool(

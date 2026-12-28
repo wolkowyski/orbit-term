@@ -4,7 +4,7 @@ from orbit import actions, catalog, i18n, ui
 from orbit.constants import env
 from orbit.core import preferences, recents
 from orbit.core import project as P
-from orbit.home import HomeScreen, plain_home
+from orbit.home import HomeScreen, Reader, in_order, plain_home
 from orbit.i18n import t
 from orbit.ui import style
 from orbit.ui.menu_screen import Entry, back, item, section
@@ -27,7 +27,7 @@ def search_everything():
         hidden = where != t("main.area")
         rows += [section(where, hidden=hidden), *(_found(action, hidden) for action in group)]
     header = [style.head(P.current.name, t("main.search_title"))]
-    choice = ui.menu([*rows, back()], header=header)
+    choice = ui.menu([*rows, back()], header=header, asks=True)
     if choice != "0":
         ui.clear()
         actions.run(choice)
@@ -38,9 +38,9 @@ def _found(action, hidden=False):
     return Entry(key=action.id, label=action.name(), danger=action.danger, keywords=words, about=about, hidden=hidden)
 
 
-def _recent(but=()):
+def _recent():
     found = map(actions.get, recents.get(P.current.folder_text))
-    return [action for action in found if action is not None and action.id not in but][:3]
+    return [action for action in found if action is not None][:3]
 
 
 def _options(status):
@@ -50,7 +50,7 @@ def _options(status):
     from orbit.project import runner
 
     pending = len(notes.pending(P.current.folder_text))
-    git = [("git:menu", "main.start_git", "")]
+    git = []
     if status.has_git:
         git = [
             ("git:commit", "main.commit", style.yellow(f"● {status.changes}") if status.changes else ""),
@@ -59,12 +59,12 @@ def _options(status):
             ("git:menu", "main.option_git", status.branch),
         ]
     commands = len(status.tasks) + len(P.current.commands)
-    return [
+    cards = [
         (
             "main.section_work",
             [
-                ("run:start", "main.option_start", runner.shown(runner.start_task(status.tasks))),
-                ("run:tests", "main.option_tests", runner.shown(runner.tests_task(status.tasks))),
+                ("run:start", "main.option_start", runner.beside(runner.start_task(status.tasks))),
+                ("run:tests", "main.option_tests", runner.beside(runner.tests_task(status.tasks))),
                 ("run:commands", "main.option_commands", str(commands) if commands else ""),
                 ("open:menu", "main.option_open", ""),
             ],
@@ -80,6 +80,7 @@ def _options(status):
             ],
         ),
     ]
+    return [(title, options) for title, options in cards if options]
 
 
 def project_menu(data):
@@ -95,24 +96,23 @@ def project_menu(data):
         while P.folder().is_dir():  # moved or deleted while it was open: back to the list, that asks where it is
             ui.clear()
             status = state.read(data)
-            rows, there = [], set()
+            rows = []
             for title, options in _options(status):
                 rows.append(section(t(title)))
                 for action_id, label, extra in options:
-                    there.add(action_id)
                     rows.append(item(action_id, t(label), extra, about=actions.get(action_id).about()))
-            if recent := _recent(there):
-                rows.append(section(t("main.recent"), band=True))
-                rows += [item(a.id, a.name(), keywords=a.where(), about=a.about() or a.where()) for a in recent]
+            if not status.has_git:
+                rows.append(Entry(key="git:menu", label=t("main.start_git"), foot=True))
             rows += [Entry(key="@search", label=t("main.search_title"), foot=True), back()]
             choice = ui.menu(
                 rows,
-                header=[style.head(project.name, right=panel.about(status)), panel.Board(status, P.folder())],
+                header=[style.head(project.name), panel.Board(status, P.folder())],
                 focus=focus,
                 shortcuts={"ctrl+k": "@search", "f5": "@again"},  # they are in the help
                 keys_help=t("main.help_bar"),
                 folds=True,
                 numbers=True,
+                values=True,
                 beside=True,
             )
             if choice == "0":
@@ -136,9 +136,8 @@ def open_project(data):
         project_menu(data)
 
 
-def main_loop(first=None):
-    """`first`: a project to open before showing the list."""
-    warning = P.load()
+def main_loop(first=None, warning=""):
+    """`first`: a project to open before showing the list. `warning`: what was found when reading the projects."""
     _clean_up_trash()
     if warning:
         ui.say(style.yellow(warning))
@@ -189,7 +188,7 @@ def search_from_home():
         Entry(key=key, label=t(f"list.{key}"), about=i18n.about(f"home:{key}"))
         for key in ("add", "scan", "clone", "activity", "tools", "settings")
     ]
-    choice = ui.menu([*rows, back()], header=[style.head(t("main.search_title"))])
+    choice = ui.menu([*rows, back()], header=[style.head(t("main.search_title"))], asks=True)
     ui.clear()
     if choice.startswith("open:"):
         open_project(P.projects[int(choice.partition(":")[2])])
@@ -230,12 +229,13 @@ def main(terminal_factory=None, first=None):
         terminal.start()
         if found := terminal.colors():
             style.learn(*found)
+    warning = P.load()
     try:
         if session.full_screen and preferences.get("opening_animation") and not env(NO_SPLASH):
             from orbit.ui.splash import Splash
 
-            session.run(Splash())
-        main_loop(first)
+            session.run(Splash(Reader(in_order(P.projects)), preferences.get("opening_waits")))
+        main_loop(first, warning)
     except (KeyboardInterrupt, EOFError):
         pass
     finally:

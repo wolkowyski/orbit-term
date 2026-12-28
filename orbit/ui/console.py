@@ -9,15 +9,27 @@ import queue
 from itertools import islice
 
 from orbit.i18n import t
+from orbit.term.events import Key
 from orbit.ui import buttons, cards, clip, style
 from orbit.ui.marquee import fit
+from orbit.ui.pointer import LINK
 from orbit.ui.screen import Frame, Screen, hit
 from orbit.ui.selection import TextSelection
-from orbit.ui.text import highlight_range, sanitize, split_rows, split_rows_by_words, width, wrap_words
+from orbit.ui.text import (
+    cut,
+    highlight_range,
+    sanitize,
+    split_rows,
+    split_rows_by_words,
+    strip_ansi,
+    width,
+    wrap_words,
+)
 from orbit.ui.textfield import TextField
 
 WIDEST_MESSAGE = 100  # width of the card of a few lines, that goes in the middle of the screen
 NARROWEST_MESSAGE = 64
+SHORT = 60  # lines of a page that may be a card in the middle
 LINES_PER_FRAME = 2000  # lines of a running program taken before drawing again
 MAX_LINES = 50_000  # lines kept of its output
 
@@ -69,7 +81,7 @@ class Transcript:
 class Prompt:
     """The interactive part at the bottom of a console screen."""
 
-    pinned = False  # True: drawn on the last rows of the window, not right after the text
+    pinned = False  # True: under the card of the text, and not inside of it
 
     def rows(self, screen, columns):
         """(rows, zones, cursor): zones = {key: (row, from, to)} with rows counted from the first prompt row."""
@@ -122,7 +134,7 @@ class ChoicePrompt(Prompt):
         rows.append("")
         lit = self.lit(screen)
         step = screen.marquee.step_for(("box", lit)) if lit >= 0 else None
-        boxes, places = buttons.draw(self.labels, lit, columns, step, air=1)
+        boxes, places = buttons.draw(self.labels, lit, columns, step)
         zones = {("box", i): (len(rows) + row, start, end) for i, (row, start, end) in enumerate(places)}
         rows += boxes
         if self.message:
@@ -169,16 +181,16 @@ class ConfirmPrompt(ChoicePrompt):
 
 
 class InputPrompt(Prompt):
-    """A question answered by typing. An empty answer (or Esc) cancels, unless `repeat_on_empty`."""
+    """A question answered by typing. An empty answer (or Esc) cancels."""
 
-    def __init__(self, question, validate, repeat_on_empty=False, value=""):
+    def __init__(self, question, validate, value=""):
         above, _, last = question.rpartition("\n")
         self.above = above.split("\n") if above else []
         self.question = last.strip().removesuffix(":")
         self.validate = validate
-        self.repeat_on_empty = repeat_on_empty
         self.field = TextField(value)
         self.warning = ""
+        self.typing = True  # a click on another place lets the box go, until something is typed
 
     def rows(self, screen, columns):
         rows = []
@@ -188,9 +200,9 @@ class InputPrompt(Prompt):
             rows += [style.red(p) for p in wrap_words(self.warning, columns)]
         rows += split_rows_by_words(self.question, columns)
         rows.append("")
-        drawn, cursor = self.field.render(columns)
+        drawn, column = self.field.render(columns, focused=self.typing)
         zones = {"field": (len(rows), 1, columns - 1)}
-        cursor = (len(rows), cursor)
+        cursor = (len(rows), column) if self.typing else None
         rows.append(drawn)
         if self.field.message:
             rows.append(self.field.message)
@@ -199,8 +211,7 @@ class InputPrompt(Prompt):
     def submit(self, screen, text):
         text = text.strip()
         if not text:
-            if not self.repeat_on_empty:
-                screen.finish(None)
+            screen.finish(None)
             return
         try:
             screen.finish(self.validate(text))
@@ -209,6 +220,7 @@ class InputPrompt(Prompt):
             self.field.set("")
 
     def key(self, screen, key):
+        self.typing = True
         action = self.field.key(key)
         if action == "enter":
             self.submit(screen, self.field.text)
@@ -216,14 +228,17 @@ class InputPrompt(Prompt):
             self.submit(screen, "")
 
     def paste(self, text):
+        self.typing = True
         self.field.paste(text)
 
     def mouse(self, screen, mouse, target, row, column):
         zone_start = screen.prompt_zone("field")
         if self.field.dragging and mouse.kind in ("drag", "release", "move"):
             self.field.mouse(mouse.kind, column - zone_start)
-        elif target == "field" and mouse.kind == "press":
-            self.field.mouse("press", column - zone_start, mouse.double)
+        elif mouse.kind == "press":
+            self.typing = target == "field"
+            if self.typing:
+                self.field.mouse("press", column - zone_start, mouse.double)
 
 
 class ButtonsPrompt(Prompt):
@@ -236,11 +251,11 @@ class ButtonsPrompt(Prompt):
         self.hover = -1
 
     def rows(self, screen, columns):
-        labels = self.labels_function()
         step = screen.marquee.step_for(("box", self.hover)) if self.hover >= 0 else None
-        lines, places = buttons.draw(labels, self.hover, columns, step)
-        lines += split_rows_by_words(screen.notice, columns) if screen.notice else [style.help_line()]
-        return lines, {("box", i): place for i, place in enumerate(places)}, None
+        lines, places, zones = buttons.footer(self.labels_function(), self.hover, columns, step)
+        zones |= {("box", i): place for i, place in enumerate(places)}
+        said = cut(screen.notice, columns)  # in the row that is always between the page and the buttons
+        return [said, *lines], {key: (row + 1, start, end) for key, (row, start, end) in zones.items()}, None
 
     def mouse(self, screen, mouse, target, row, column):
         index = target[1] if isinstance(target, tuple) and target[0] == "box" else -1
@@ -254,7 +269,7 @@ class ButtonsPrompt(Prompt):
 
 class ConsoleScreen(Screen):
     """Text that can be scrolled and selected, with a prompt at the bottom. A few lines with a question are a card in
-    the middle of the screen; a page of text, or what a program writes, takes all of it.
+    the middle of the screen, and so is a short page; a long one, or what a program writes, takes all of it.
 
     lines: list of LogLine (it keeps growing while `source` delivers output).
     header: where the user is (style.Head), and lines fixed at the top.
@@ -280,6 +295,7 @@ class ConsoleScreen(Screen):
         self.header = [sanitize(part) for part in header if not isinstance(part, style.Head)]
         self.start_at_top = start_at_top
         self.source = source
+        self.takes_all = source is not None  # what a program writes has the whole window from the beginning
         self.finished = source is None
         self.open_line = False
         self.colorize = colorize
@@ -364,11 +380,12 @@ class ConsoleScreen(Screen):
 
     def _message_width(self, wide):
         """The width of the card of a message: what its longest line needs."""
-        if self.prompt.pinned:
+        if self.takes_all or len(self.lines) > SHORT:
             return wide
-        longest = max((width(line.text) for line in self.lines[-50:]), default=0)
+        longest = max((width(text) for text in (*self.header, *(line.text for line in self.lines))), default=0)
         longest = max(longest, buttons.size(getattr(self.prompt, "labels", ())))
-        return min(wide, WIDEST_MESSAGE, max(NARROWEST_MESSAGE, longest + cards.EDGES + 2))
+        widest = wide if self.prompt.pinned else min(wide, WIDEST_MESSAGE)
+        return min(widest, max(NARROWEST_MESSAGE, longest + cards.EDGES + 2))
 
     def render(self, columns, rows):
         usable = max(10, columns - 1)
@@ -378,18 +395,20 @@ class ConsoleScreen(Screen):
         left = (usable - wide) // 2
         self._left, self._wide = left + (3 if frame else 0), wide if frame else 0
         crumbs = [" " * left + self.crumbs.line(wide)] if self.crumbs and rows > 12 else []
+        crumbs += [""] if crumbs and rows > 20 else []
         fixed = [row for part in self.header for row in split_rows(part, inner)][: max(0, rows - 8)]
         self._update_rows(inner)
         prompt_rows, prompt_zones, prompt_cursor = self.prompt.rows(self, inner)
-        if self.notice and not self.prompt.pinned:
+        pinned = self.prompt.pinned
+        if self.notice and not pinned:
             prompt_rows = [*prompt_rows, self.notice]
-        air = [""] if frame and not self.prompt.pinned else []
+        air = [""] if frame and not self.takes_all else []
         body = [*air, *fixed]
-        inside = 0 if self.prompt.pinned else len(prompt_rows) + len(air)
+        inside = len(air) + (0 if pinned else len(prompt_rows))
         height = len(body) + len(self._rows) + inside + 2 * frame
-        room = rows - len(crumbs) - (len(prompt_rows) if self.prompt.pinned else 0)
-        blank = max(0, room - height) if self.prompt.pinned else 0
-        top = 0 if self.prompt.pinned else max(0, (room - height) // 2)
+        room = rows - len(crumbs) - (len(prompt_rows) if pinned else 0)
+        blank = max(0, room - height) if self.takes_all else 0
+        top = max(0, (room - height) // 2) if not self.takes_all else 0
         start = [cards.top(wide)] if frame else []
         end = [cards.bottom(wide)] if frame else []
 
@@ -398,9 +417,9 @@ class ConsoleScreen(Screen):
 
         header = [""] * top + crumbs + [" " * left + line for line in start] + framed(body)
         lines = [*header, *self._rows, *framed([""] * blank)]
-        if self.prompt.pinned:
-            footer = [" " * left + line for line in end] + [" " * self._left + row for row in prompt_rows]
-            first_prompt = len(lines) + len(end)
+        if pinned:
+            footer = framed(air) + [" " * left + line for line in end] + [" " * self._left + row for row in prompt_rows]
+            first_prompt = len(lines) + len(air) + len(end)
         else:
             footer = framed([*prompt_rows, *air]) + [" " * left + line for line in end]
             first_prompt = len(lines)
@@ -416,10 +435,35 @@ class ConsoleScreen(Screen):
             footer=len(footer),
             stick_to_end=not self.start_at_top,
             decorate=self._decorate,
+            cuts={key: zone for key, zone in zones.items() if isinstance(key, tuple)},
+            edge=left + wide - 1 if frame else None,
         )
-        if frame and self.prompt.pinned:
-            result.more = (len(lines) - 1, left + wide)
-        return result
+        # A program that is running is stopped with its button, and not by going to another place.
+        return result.with_way(self.crumbs, top, left, wide) if crumbs and self.finished else result
+
+    def cut_at(self, frame, line, column):
+        row = self._row_at(line)
+        if row is None:
+            return super().cut_at(frame, line, column)
+        return ("row", row) if self._single[row] and not self.selection.active() else None
+
+    def _row_at(self, line):
+        """Which row of the text is a line of the screen, or None."""
+        row = line - self._layout[0] if line is not None else -1
+        return row if 0 <= row < len(self._rows) else None
+
+    def whole_link(self, address, line):
+        """A long line goes on in the next rows, and so does its link."""
+        row = self._row_at(line)
+        if row is None:
+            return address
+        first = last = row
+        while self._continues[first]:
+            first -= 1
+        while last + 1 < len(self._rows) and self._continues[last + 1]:
+            last += 1
+        text = "".join(map(strip_ansi, self._rows[first : last + 1]))
+        return next((link for link in LINK.findall(text) if address in link), address)
 
     def _framed(self, line):
         """A row of the page, inside its card."""
@@ -429,8 +473,8 @@ class ConsoleScreen(Screen):
 
     def _decorate(self, line, text):
         """A text row in view: with its selection, cut (or sliding) if it takes a single row, and in its card."""
-        index = line - self._layout[0] if line is not None else -1
-        if not 0 <= index < len(self._rows):
+        index = self._row_at(line)
+        if index is None:
             return text
         span = self.selection.range_in_row(index, width(text))
         if span:
@@ -440,12 +484,16 @@ class ConsoleScreen(Screen):
             text, _ = fit(text, self._columns, None if selecting else self.marquee.step_for(("row", index)))
         return self._framed(text)
 
-    def _is_one_row(self, index):
-        return 0 <= index < len(self._single) and self._single[index]
-
     def prompt_zone(self, key):
         zone = self._layout[2].get(key)
         return zone[1] if zone else 0
+
+    def leave(self):
+        esc = self.running_keys.get("esc")
+        if esc is not None:
+            esc(self)
+        else:
+            self.prompt.key(self, Key("esc"))
 
     # --- keys ---
 
@@ -486,27 +534,21 @@ class ConsoleScreen(Screen):
 
     def on_mouse(self, mouse, line, frame):
         if mouse.kind == "wheel":
-            self.marquee.stop()
             return
         self.mouse_mode = True
         header, first_prompt, _ = self._layout
         target = hit(frame.zones, line, mouse.x)
         column = mouse.x - self._left  # from where the text starts
-        text_row = line - header if line is not None and header <= line < header + len(self._rows) else None
+        text_row = self._row_at(line)
         if self.selection.dragging:
             if mouse.kind == "drag":
                 self.selection.drag(self._clamped(line, column, header))
                 return
             self.selection.release()
         if line is not None and line >= first_prompt:
-            self.marquee.point(("box", target[1]) if isinstance(target, tuple) else None, self.now())
             self.prompt.mouse(self, mouse, target, line - first_prompt, column)
             return
         self.prompt.mouse(self, mouse, None, None, column)
-        if text_row is not None and self._is_one_row(text_row) and not self.selection.active():
-            self.marquee.point(("row", text_row), self.now())
-        else:
-            self.marquee.point(None, self.now())
         if mouse.kind == "press":
             self.notice = ""
             if text_row is not None:

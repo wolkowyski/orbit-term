@@ -2,6 +2,7 @@
 
 from orbit.ui import style
 from orbit.ui.marquee import PAUSE_STEPS
+from orbit.ui.pointer import HELP
 from orbit.ui.text import columns_to_index, cut, slide_offset, width
 
 GAP, PADDING = 2, 4  # space between boxes, two spaces inside each side
@@ -41,7 +42,7 @@ def _shown(label, letters, step):
     return cut(label, letters).removesuffix(style.RESET)
 
 
-def draw(labels, lit, columns, step=None, air=0):
+def draw(labels, lit, columns, step=None, air=1):
     """(lines, places) of the boxes. `lit` is the index of the lit one (-1 for none) and `places` has the
     (line, start, end) of each one, to know which was pressed. `air`: blank lines between their rows, if they need more
     than one."""
@@ -54,3 +55,17 @@ def draw(labels, lit, columns, step=None, air=0):
         else:
             lines[row] += " " * GAP + box
     return lines, places
+
+
+def footer(labels, lit, columns, step=None):
+    """The last rows of a screen without a box to search: its buttons and, at the end, «F1 help». (lines, places of the
+    buttons, zones of the help)."""
+    helps = style.help_line()
+    lines, places = draw(labels, lit, columns, step)
+    end = max((end for row, _, end in places if row == len(lines) - 1), default=0)
+    start = columns - width(helps)
+    if end + 3 > start:
+        lines += ["", ""]
+        end = 0
+    lines[-1] += " " * (start - end) + helps
+    return lines, places, {HELP: (len(lines) - 1, start, columns)}

@@ -77,11 +77,19 @@
       "keys": [
         [
           "Click",
-          "choose"
+          "choose; on a link, open it"
+        ],
+        [
+          "Click above",
+          "go back to that place"
         ],
         [
           "Wheel",
-          "go up and down"
+          "up and down"
+        ],
+        [
+          "Bar",
+          "drag it to go faster"
         ],
         [
           "Drag",
@@ -126,7 +134,7 @@
       "title": "Lists with details",
       "keys": [
         [
-          "Shift+↑ ↓",
+          "Shift+↑↓←→",
           "scroll what is beside it"
         ],
         [

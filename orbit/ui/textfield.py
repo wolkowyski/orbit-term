@@ -5,7 +5,7 @@ import re
 from orbit.i18n import t
 from orbit.ui import clip, style
 from orbit.ui.selection import ClickTracker
-from orbit.ui.text import char_width, clean_paste, columns_to_index, width, word_at
+from orbit.ui.text import char_width, clean_paste, columns_to_index, cut, width, word_at
 
 MAX_LENGTH = 260  # characters that fit in a text box
 UNDO = 100  # changes that can be undone
@@ -194,11 +194,13 @@ class TextField:
         while self.start > 0 and width(self.text[self.start - 1 :]) < visible:
             self.start -= 1
 
-    def _visible_text(self, visible):
+    def _visible(self, columns):
+        """The part of the text that is in view."""
+        self._scroll(columns)
         shown, used = "", 0
         for char in self.text[self.start :]:
             w = char_width(char)
-            if used + w > visible:
+            if used + w > columns:
                 break
             shown += char
             used += w
@@ -214,29 +216,28 @@ class TextField:
             return shown
         return f"{shown[:a]}{style.SELECTION}{shown[a:b]}{style.RESET}{base}{shown[b:]}"
 
-    def render(self, columns, boxed=True, focused=True, highlighted=None):
-        """The box in `columns` columns. Returns (text, cursor column or None).
-
-        boxed=True draws a box with one space of padding on each side and shows the placeholder when empty
-        (white while focused or highlighted, gray otherwise). boxed=False draws only the text (a typing line)."""
+    def render(self, columns, focused=True, highlighted=None):
+        """The box in `columns` columns, with one space at each side. Returns (text, cursor column or None). Empty, it
+        shows the placeholder. `highlighted`: with the color of what is in use, also without the keyboard."""
         highlighted = focused if highlighted is None else highlighted
-        if not boxed:
-            visible = max(1, columns - 1)
-            self._scroll(visible)
-            shown = self._visible_text(visible)
-            return self._draw(shown, ""), width(self.text[self.start : self.cursor])
         visible = max(1, columns - 2)
-        self._scroll(visible)
-        empty = not self.text
-        shown = self.placeholder if empty else self._visible_text(visible)
-        shown = shown + " " * max(0, visible - width(shown))
+        shown = self._visible(visible) if self.text else self.placeholder
+        shown += " " * max(0, visible - width(shown))
         if style.enabled():
-            if empty:
-                base = style.FIELD_PLACEHOLDER if highlighted else style.FIELD_PLACEHOLDER_IDLE
-            else:
+            if self.text:
                 base = style.FIELD if highlighted else style.FIELD_IDLE
-            drawn = f"{base} {self._draw(shown, base) if not empty else shown} {style.RESET}"
+            else:
+                base = style.FIELD_PLACEHOLDER if highlighted else style.FIELD_PLACEHOLDER_IDLE
+            drawn = f"{base} {self._draw(shown, base) if self.text else shown} {style.RESET}"
         else:
             drawn = f"[{shown}]"
-        cursor = 1 + width(self.text[self.start : self.cursor])
-        return drawn, (cursor if focused else None)
+        return drawn, 1 + self.cursor_column() if focused else None
+
+    def line(self, columns):
+        """Only what is written, without a box of its own, or the placeholder in gray."""
+        visible = max(1, columns - 1)
+        return self._draw(self._visible(visible), "") if self.text else style.gray(cut(self.placeholder, visible))
+
+    def cursor_column(self):
+        """Where the cursor is, counted from where the text starts."""
+        return width(self.text[self.start : self.cursor])

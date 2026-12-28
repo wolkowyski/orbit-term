@@ -1,7 +1,7 @@
 {
   "title": "Papelera de {app}",
-  "intro": "Lo que deshiciste o borraste con Orbit queda acá {days} días. Después se borra solo.",
-  "empty": "La papelera de este proyecto está vacía. Lo que deshagas o borres con Orbit queda acá {days} días.",
+  "intro": "Lo que deshiciste o borraste con Orbit queda aquí {days} días. Después se borra solo.",
+  "empty": "La papelera de este proyecto está vacía. Lo que deshagas o borres con Orbit queda aquí {days} días.",
   "entry_files": "{n} {n:archivo|archivos}",
   "entry_commits": "{n} {n:commit|commits} de la rama {branch}",
   "days_left": "{n:queda|quedan} {n} {n:día|días}",

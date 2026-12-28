@@ -10,7 +10,7 @@
   "home": "Primera pantalla y búsqueda",
   "live": "Tests en vivo",
   "looks": "Temas, inicio y tablero",
-  "mouse": "Ratón y selección",
+  "mouse": "Mouse y selección",
   "pieces": "Piezas: textos, cuadros, botones",
   "projects": "Proyectos, ajustes y entornos",
   "readable": "Colores y signos",
@@ -23,5 +23,6 @@
   "sync": "GitHub: subir, traer y clonar",
   "terminal": "Terminal de Windows y Linux",
   "texts": "Textos e idiomas",
-  "trash": "Papelera"
+  "trash": "Papelera",
+  "pointer": "Barras, enlaces y textos que se deslizan"
 }

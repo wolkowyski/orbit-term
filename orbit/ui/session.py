@@ -33,7 +33,8 @@ class Session:
         self.painter = Painter(terminal) if terminal else None
         self.transcript = Transcript()
         self.slides = False  # the sliding transition between menus (switched on by the app, per its settings)
-        self._trail = []  # the menus shown on the way here, to know if the next one goes deeper or back
+        self._trail = []  # [(what tells a menu apart, the way to it, or () if nothing is inside of it)] up to here
+        self._going_to = None  # the names of the place chosen at the top of a screen, until it is reached
         self.notice = ""  # how the last action ended, for the menu one goes back to
         self.place = ()  # the names of where the user is, for the top of the pages of text
         self._input = input_function
@@ -48,26 +49,57 @@ class Session:
         return self.terminal.size()[1] if self.full_screen else 24
 
     def run(self, screen, slide=0):
+        """Shows a screen and returns its result."""
         screen.session = self
+        if self._going_to is not None and not self._arrived(screen):
+            screen.leave()
+            if screen.done:
+                return screen.result
+        self._going_to = None
         return run(screen, self.terminal, self.painter, slide=slide if self.slides else 0)
 
     def run_home(self, screen):
         """The first screen (the list of projects): coming back to it slides in from the left."""
         slide = -1 if self._trail else 0
-        self._trail = []
+        self._trail, self._going_to = [], None
         return self.run(screen, slide=slide)
 
     def _direction(self, screen):
         """1 for a menu not seen on the way here (deeper), -1 for one seen before (back), 0 for the same menu
         drawn again after one of its actions."""
-        mark = screen.signature()
-        if self._trail and self._trail[-1] == mark:
-            return 0
-        if mark in self._trail:
-            del self._trail[self._trail.index(mark) + 1 :]
-            return -1
-        self._trail.append(mark)
+        mark, marks = screen.signature(), [mark for mark, _ in self._trail]
+        if mark in marks:
+            place = marks.index(mark)
+            del self._trail[place + 1 :]
+            return 0 if place == len(marks) - 1 else -1
+        head = screen.head()
+        self._trail.append((mark, self.way_of(head) if head and not screen.asks else ()))
         return 1
+
+    # --- the way at the top of the screens ---
+
+    def way_of(self, head):
+        """All the names of the way to a place, also the ones of the menus that it does not say: what is done from the
+        Git menu is in the Git menu."""
+        if len(head.crumbs) > 1:
+            for mark, way in reversed(self._trail):
+                if mark == head.crumbs and way:
+                    return way
+                if way and mark[: len(head.crumbs) - 1] == head.crumbs[:-1]:
+                    return (*way, head.crumbs[-1])
+        return head.crumbs
+
+    def go_to(self, names):
+        """Goes back to a place of the way: every screen in between closes by itself, as if one had gone back."""
+        self._going_to = tuple(names)
+
+    def _arrived(self, screen):
+        """True if it is the menu one goes back to or, if that place was not a menu, the closest one before it."""
+        head = screen.head()
+        if head is None:
+            return False
+        way = self.way_of(head)
+        return self._going_to[: len(way)] == way
 
     # --- what the actions say ---
 
@@ -94,7 +126,12 @@ class Session:
             self._print("\033[2J\033[H", end="")
 
     def _head(self):
-        return [style.head(*self.place)] if self.place else []
+        """Where one is, for the top of a page of text."""
+        if not self.place:
+            return []
+        head = style.head(*self.place)
+        head.way = self.way_of(head)
+        return [head]
 
     def _console(self, prompt, lines=None, **options):
         screen = ConsoleScreen(
@@ -126,16 +163,14 @@ class Session:
         self.transcript.mark_seen()
         return answer in [a.lower() for a in raw("common.yes_answers")]
 
-    def ask(self, question, validate=lambda value: value, repeat_on_empty=False, value=""):
+    def ask(self, question, validate=lambda value: value, value=""):
         """A question answered by typing; repeats while the answer is not valid. Empty (or Esc) cancels and
-        returns None, unless `repeat_on_empty`."""
+        returns None."""
         if self.full_screen:
-            return self._console(InputPrompt(question, validate, repeat_on_empty, value))
+            return self._console(InputPrompt(question, validate, value))
         while True:
             answer = self._input(question).strip()
             if not answer:
-                if repeat_on_empty:
-                    continue
                 return None
             try:
                 return validate(answer)
@@ -194,7 +229,10 @@ class Session:
         screen = screen_class(entries, header=header, **options)
         if self.full_screen:
             screen.notice = self.take_notice()
-            return self.run(screen, slide=self._direction(screen))
+            slide = self._direction(screen)
+            if head := screen.head():
+                head.way = self._trail[-1][1] or self.way_of(head)
+            return self.run(screen, slide=slide)
         for line in screen.plain_lines():
             self._print(line)
         valid = screen.plain_keys()
@@ -250,14 +288,14 @@ class Session:
             self._print(style.red(dialog.warning))
             dialog.warning = ""
 
-    def yes_no(self, title, lines):
-        """A yes / no question in the middle of the screen (Esc is No)."""
+    def yes_no(self, title, lines, focus=1):
+        """A yes / no question in the middle of the screen (Esc is No). `focus`: 0 if it can start on Yes."""
         key, _ = self.dialog(
             title,
             lines,
             [Button(t("common.yes"), "yes"), Button(t("common.no"), "no")],
             esc="no",
-            initial_focus=1,
+            initial_focus=focus,
             shortcuts={t("common.yes_key"): 0, t("common.no_key"): 1},
         )
         return key == "yes"
@@ -298,6 +336,13 @@ class Session:
             esc="no",
         )
         return text if key == "ok" else None
+
+    def open_link(self, address):
+        """A link was clicked: a page of the browser is not opened without asking."""
+        from orbit import system
+
+        if self.yes_no(t("common.open_link"), [address], focus=0):
+            system.open_page(address)
 
     def help(self, keys=""):
         """Every key there is, the ones of the screen that is open first."""

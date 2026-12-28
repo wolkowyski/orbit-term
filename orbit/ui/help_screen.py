@@ -6,7 +6,7 @@ import re
 from orbit.i18n import raw, t
 from orbit.ui import buttons, cards, style
 from orbit.ui.menu_look import block_of
-from orbit.ui.screen import Frame, Screen, hit
+from orbit.ui.screen import Frame, Screen
 from orbit.ui.text import cut, pad, width
 
 TWO_COLUMNS = 92  # width from which the cards go side by side
@@ -31,25 +31,24 @@ class HelpScreen(Screen):
             self.finish()
 
     def on_mouse(self, mouse, line, frame):
-        self.lit = hit(frame.zones, line, mouse.x) == "back"
+        self.lit = frame.zone_at(line, mouse.x) == "back"
         if self.lit and mouse.kind == "press":
             self.finish()
 
     def render(self, columns, rows):
         left, wide = block_of(columns, WIDEST)
-        head = [style.head(t("help.title")).line(wide), *([""] if rows > 22 else [])]
+        head = [style.title(t("help.title")), *([""] if rows > 22 else [])]
         body = self._cards(wide)
         back, places = buttons.draw([t("common.back")], 0 if self.lit else -1, wide)
         lines = [*head, *body, "", *back]
         top = max(0, (rows - len(lines)) // 2)
-        frame = Frame(
+        return Frame(
             [""] * top + [" " * left + line for line in lines],
             {"back": (top + len(lines) - 1, left + places[0][1], left + places[0][2])},
             header=0 if top else len(head),
             footer=2,
+            edge=left + wide - 1,
         )
-        frame.more = (top + len(lines) - 1, left + wide)
-        return frame
 
     def _cards(self, wide):
         """In a wide window in two columns, each card in the one that is shorter so far."""

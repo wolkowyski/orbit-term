@@ -2,14 +2,14 @@
 
 A screen never touches the terminal: it returns its lines in `render` and receives keys and mouse events
 already translated. The loop draws, scrolls with the wheel and tells the screen which line is under the
-mouse, the same way for every screen."""
+mouse, the same way for every screen. What the mouse does the same in all of them is in pointer.py."""
 
 import time
 
 from orbit.term.events import Colors, Key, Mouse, Paste, Resize
 from orbit.ui import style
-from orbit.ui.marquee import Marquee
-from orbit.ui.text import cut, pad, width
+from orbit.ui.marquee import Marquee, fit
+from orbit.ui.pointer import Pointer
 from orbit.ui.viewport import Viewport
 
 
@@ -18,14 +18,37 @@ class Frame:
     clicked; `cursor` = (line, column) of the visible cursor or None; `focus` = line to keep in view with the
     keyboard; `header`/`footer` = lines that never scroll; `stick_to_end` keeps the last line in view.
     `decorate` = function (line number, text) -> text, called only for the lines in view: what is costly or changes
-    all the time (cutting, a selection, a sliding text) goes there, so a text of any length is as fast."""
+    all the time (cutting, a selection, a sliding text) goes there, so a text of any length is as fast.
+    cuts: {what: place} of the texts that do not fit, like the zones.  edge: the column of the edge of the card, where
+    the bar goes if there are more lines than rows.  bars: the ones of the lists that scroll by themselves."""
 
     def __init__(
-        self, lines, zones=None, cursor=None, focus=None, header=0, footer=0, stick_to_end=False, decorate=None
+        self,
+        lines,
+        zones=None,
+        cursor=None,
+        focus=None,
+        header=0,
+        footer=0,
+        stick_to_end=False,
+        decorate=None,
+        cuts=None,
+        edge=None,
+        bars=(),
     ):
         self.lines, self.zones, self.cursor, self.focus = lines, zones or {}, cursor, focus
         self.header, self.footer, self.stick_to_end, self.decorate = header, footer, stick_to_end, decorate
-        self.more = None  # (line, column where it ends) to say how much is out of sight, when something is
+        self.cuts, self.edge, self.bars = cuts or {}, edge, list(bars)
+        self.way, self.way_line = [], None
+
+    def with_way(self, head, line, left, columns):
+        """Says where the names at the top are, so each one can be clicked."""
+        self.way_line = line
+        self.way = [(names, left + start, left + end) for names, start, end in head.places(columns)]
+        return self
+
+    def zone_at(self, line, column):
+        return hit(self.zones, line, column)
 
 
 def hit(zones, line, column):
@@ -68,6 +91,26 @@ class Screen:
     def finish(self, value=None):
         self.done, self.result = True, value
 
+    def leave(self):
+        """Closes the screen as if one had gone back, because another place was chosen at the top."""
+        self.finish()
+
+    def fitted(self, key, text, columns, shown=None):
+        """(`text` in its columns, whether it was cut). If it was, it slides while the mouse is on it: the screen says
+        where it is in the `cuts` of its frame."""
+        return fit(text, columns, self.marquee.step_for(key), shown)
+
+    def head(self):
+        """The top line of a menu (style.Head): what makes it a place that one can go back to."""
+
+    def cut_at(self, frame, line, column):
+        """What is there that does not fit, to make it slide."""
+        return hit(frame.cuts, line, column)
+
+    def whole_link(self, address, line):
+        """The whole address of a link that is written in more than one row."""
+        return address
+
     def render(self, columns, rows):
         raise NotImplementedError
 
@@ -95,6 +138,7 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
     """Shows `screen` until it finishes and returns its result. `slide`: 1 makes the screen come in from the
     right (going deeper), -1 from the left (going back), 0 just appears."""
     viewport = Viewport()
+    pointer = Pointer(screen, viewport)
     screen.clock = clock
     painter.invalidate()
     if slide:
@@ -107,7 +151,8 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
         if under is not SAME and _point(screen, frame, viewport, painter.pointer, under):
             frame, visible, offset = _look(screen, viewport, columns, rows)
         under = SAME
-        painter.paint(visible, _window_cursor(frame, viewport, offset, rows))
+        pointer.draw(frame, visible, painter.pointer)
+        painter.paint(visible, _window_cursor(frame, offset, rows))
         now = clock()
         changed, wake = screen.tick(now)
         # Keys and clicks are attended also while the screen keeps changing (a program that never stops writing).
@@ -131,6 +176,8 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
             painter.invalidate()
         elif isinstance(event, Mouse):
             painter.pointer = event.x, event.y
+            if pointer.takes(event, frame):
+                continue
             if event.kind == "wheel":
                 under = SAME if pressed else hit(frame.zones, viewport.line_at(event.y), event.x)
                 viewport.wheel(event.wheel)
@@ -150,7 +197,6 @@ def _look(screen, viewport, columns, rows):
     visible, offset = viewport.visible(frame.lines, rows, frame.focus)
     if frame.decorate:
         visible = [frame.decorate(viewport.line_at(row), text) for row, text in enumerate(visible)]
-    _say_what_is_out(frame, viewport, visible, rows)
     return frame, visible, offset
 
 
@@ -164,20 +210,9 @@ def _point(screen, frame, viewport, pointer, before=None):
     if hit(frame.zones, line, x) == before:
         return False
     viewport.follow = False
+    screen.marquee.point(screen.cut_at(frame, line, x), screen.now())
     screen.on_mouse(Mouse(x, y, "move"), line, frame)
     return True
-
-
-def _say_what_is_out(frame, viewport, visible, rows):
-    """«▲ 3  ▼ 12» at the end of a row of the footer, when there are lines above or below the ones in view."""
-    if frame.more is None or len(frame.lines) <= rows:
-        return
-    line, end = frame.more
-    above, below = viewport.out_of_sight()
-    text = "  ".join(f"{sign} {n}" for sign, n in (("▲", above), ("▼", below)) if n)
-    row = line - len(frame.lines) + rows
-    if text and 0 <= row < len(visible):
-        visible[row] = pad(cut(visible[row], end - width(text) - 2), end - width(text)) + style.cyan(text)
 
 
 def _slide_in(screen, terminal, painter, viewport, direction):
@@ -191,7 +226,7 @@ def _slide_in(screen, terminal, painter, viewport, direction):
     painter.invalidate()
 
 
-def _window_cursor(frame, viewport, offset, rows):
+def _window_cursor(frame, offset, rows):
     if frame.cursor is None:
         return None
     line, column = frame.cursor

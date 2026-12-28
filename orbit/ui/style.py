@@ -15,11 +15,11 @@ from pathlib import Path
 from orbit.constants import APP_NAME
 from orbit.i18n import t
 from orbit.ui import colors
-from orbit.ui.text import cut, pad, strip_ansi, width
+from orbit.ui.text import cut, pad, strip_ansi, width, window
 
 THEMES_DIR = Path(__file__).resolve().parent.parent / "themes"
 TERMINAL_THEME = "terminal"  # the one with the colors of the terminal itself
-DEFAULT_THEME = "night"
+DEFAULT_THEME = "graphite"
 INVERSE = "\033[7m"
 BOLD = "\033[1m"
 RESET = "\033[0m"
@@ -214,7 +214,7 @@ def _finished(data):
         bar["fg"] = colors.readable(bar["fg"], back, only256=only256)
     if "mark" not in bars:
         letters = [base["fg"], *(own[name] for name in COLOR_NAMES if name != "gray")]
-        accent = bars["highlight"]["bg"]
+        accent = own["cyan"]
         for part in TINTS:
             tint = colors.mix(over, accent, part)
             tint = colors.snap(tint) if only256 else tint
@@ -251,6 +251,7 @@ def use_theme(name=None):
     _tones.clear()
     _tones.update(data["colors"], text=(data.get("base") or {}).get("fg", "1"))
     over = data.get("over")
+    _tones["back"] = over or ""
     _tones["ring"] = colors.mix(over, _tones["cyan"], 0.28) if over else _tones["gray"]
     BASE = _bar(data["base"]) if data.get("base") else ""
     bars = data["bars"]
@@ -350,20 +351,36 @@ class Head:
 
     def __init__(self, *crumbs, right=""):
         self.crumbs, self.right = crumbs, right
+        self.way = crumbs  # with the menus in between that were gone through, if the session knows more of them
 
-    def line(self, columns):
-        """In one row. If it does not fit, the first names of the way are left out, and never the last one."""
+    def _shown(self, columns):
+        """(the names that fit, how many of the first ones are left out, the columns for them, what goes at the
+        right). The last name is never left out."""
         side = cut(self.right, max(0, columns // 2))
         room = max(8, columns - width(side) - 2)
-        crumbs = [APP_NAME, *self.crumbs]
-        if not _enabled:
-            left = " > ".join(crumbs)
+        names, out = [APP_NAME, *self.way], 0
+        while len(names) > 1 and width(" › ".join(names)) > room:
+            del names[0]
+            out += 1
+        return names, out, room, side
+
+    def line(self, columns):
+        names, _, room, side = self._shown(columns)
+        if _enabled:
+            left = gray(" › ").join([*map(gray, names[:-1]), title(names[-1])])
         else:
-            while len(crumbs) > 1 and width(" › ".join(crumbs)) > room:
-                del crumbs[0]
-            left = gray(" › ").join([*map(gray, crumbs[:-1]), title(crumbs[-1])])
+            left = " > ".join(names)
         left = cut(left, room)
         return left + " " * max(1, columns - width(left) - width(side)) + side
+
+    def places(self, columns):
+        """[(names up to it, first column, the one after the last)] of each place that one can go back to."""
+        names, out, _, _ = self._shown(columns)
+        found, start = [], 0
+        for number, name in enumerate(names[:-1], out):
+            found.append((tuple(self.way[:number]), start, start + width(name)))
+            start += width(name) + 3
+        return found
 
     def __call__(self, columns):
         """For the screens that are only text."""
@@ -396,6 +413,11 @@ def box(label, active):
     if _enabled:
         return f"{cyan('[')} {label} {cyan(']')}"
     return f"[ {label} ]" if active else f"  {label}  "
+
+
+def over(row, column, sign):
+    """A row with `sign` over what it has from `column` on."""
+    return pad(window(row, 0, column), column) + sign + window(row, column + width(sign), 10**6)
 
 
 def under_the_mouse(text, lit):

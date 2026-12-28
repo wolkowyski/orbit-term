@@ -111,7 +111,8 @@ def a_page(orbit, folder):
 
 
 def the_screen(orbit):
-    """It opens on a real terminal, draws the list, goes into the settings and the themes and closes with the keyboard.
+    """It opens on a real terminal, waits for a key, draws the list, goes into the settings and the themes and closes
+    with the keyboard.
     One of the themes is of an older version, as when a new one is unpacked over it."""
     import pty
 
@@ -132,6 +133,8 @@ def the_screen(orbit):
             except BlockingIOError:
                 time.sleep(0.05)
 
+    wait_for(b"Press any key")
+    os.write(terminal, b" ")
     wait_for(b"python-app")
     for name, then in ((b"settings", b"Opening animation"), (b"theme", b"Phosphor")):
         os.write(terminal, name)

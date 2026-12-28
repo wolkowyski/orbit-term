@@ -167,7 +167,7 @@ class WidthTests(UITestCase):
     def test_long_values_in_settings_show_their_end_and_the_cursor(self):
         """Old: the settings field cut long paths with «...» and the cursor was not visible."""
         box = TextField("D:/Projects of my brother/Orbit/releases/final versions/2026")
-        drawn, cursor = box.render(40, boxed=True)
+        drawn, cursor = box.render(40)
         self.assertIn("2026", strip_ansi(drawn))
         self.assertNotIn("...", strip_ansi(drawn))
         self.assertLess(cursor, 40)

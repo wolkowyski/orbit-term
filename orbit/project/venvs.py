@@ -18,7 +18,6 @@ from orbit.ui import programs, style
 from orbit.ui.dialogs import Button
 from orbit.ui.menu_screen import back, item, numbered
 
-USUAL_FOLDERS = (".venv", "venv", "env")
 CANCELLED = object()  # the user did not want to choose an environment
 
 
@@ -40,10 +39,10 @@ def environments(inside=""):
     saved = [e for e in P.current.environments if python_of(folder_of(e)).is_file()]
     if saved:
         return saved
-    places = [f"{inside}/{name}" for name in USUAL_FOLDERS] if inside else []
+    places = [f"{inside}/{name}" for name in stacks.ENVIRONMENTS] if inside else []
     return [
         {"name": place, "folder": place, "binding": ""}
-        for place in [*places, *USUAL_FOLDERS]
+        for place in [*places, *stacks.ENVIRONMENTS]
         if python_of(P.folder() / place).is_file()
     ]
 
@@ -54,7 +53,7 @@ def for_task(task):
     if len(found) < 2 or task.kind not in (stacks.START, stacks.TEST):
         return found[0] if found else None
     rows = [*numbered((e["name"], e["folder"]) for e in found), back(t("common.cancel"))]
-    choice = ui.menu(rows, header=[style.head(P.current.name, t("venv.which"))], numbers=True)
+    choice = ui.menu(rows, header=[style.head(P.current.name, t("venv.which"))], numbers=True, asks=True)
     ui.clear()
     return CANCELLED if choice == "0" else found[int(choice) - 1]
 
