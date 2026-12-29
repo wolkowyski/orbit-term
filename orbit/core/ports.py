@@ -8,7 +8,7 @@ import signal
 import subprocess
 from collections import namedtuple
 
-Port = namedtuple("Port", "number name pid")
+Port = namedtuple("Port", "number name pid system", defaults=(False,))  # system: ending it could stop the computer
 
 
 def _said(*command):
@@ -24,12 +24,14 @@ def _said(*command):
 def of_netstat(connections, programs):
     """Windows: `netstat -ano` says the numbers, and `tasklist` whose they are. The one that waits has nobody at the
     other side, whatever the language of the system."""
-    names = {row[1]: row[0].removesuffix(".exe") for row in csv.reader(programs.splitlines()) if len(row) > 1}
+    rows = [row for row in csv.reader(programs.splitlines()) if len(row) > 3]
+    names = {row[1]: (row[0].removesuffix(".exe"), row[3] == "0") for row in rows}  # the session 0 is the system's
     found = set()
     for line in connections.splitlines():
         parts = line.split()
         if len(parts) >= 5 and parts[0] == "TCP" and parts[2] in ("0.0.0.0:0", "[::]:0") and parts[-1].isdigit():
-            found.add(Port(int(parts[1].rpartition(":")[2]), names.get(parts[-1], ""), int(parts[-1])))
+            name, system = names.get(parts[-1], ("", True))
+            found.add(Port(int(parts[1].rpartition(":")[2]), name, int(parts[-1]), system))
     return found
 
 
@@ -74,7 +76,17 @@ def in_use():
 
 def can_be_ended(port):
     """Not the ones of the system, and not Orbit itself."""
-    return port.pid > 4 and bool(port.name) and port.pid not in (os.getpid(), os.getppid())
+    if port.system or port.pid < 5 or not port.name or port.pid in (os.getpid(), os.getppid()):
+        return False
+    return os.name == "nt" or os.geteuid() != 0 or not _is_of_root(port.pid)
+
+
+def _is_of_root(pid):
+    """Only asked when Orbit is used by the administrator, who sees the programs of everybody."""
+    try:
+        return os.stat(f"/proc/{pid}").st_uid == 0
+    except OSError:
+        return True
 
 
 def end(port):

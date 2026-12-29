@@ -18,8 +18,8 @@ from orbit.ui.menu_screen import back, item, section
 # what their command writes into something to choose from, and without them it is shown as it comes:
 # read (outdated): [(name, version now, new version)].  read_has (has): [(name, version)] of what is installed.
 # read_lacks (lacks): [name] of what the project asks for and is not there.
-# find: function (name) -> command, and read_find: function (name, exit code, text) -> [(name, version, what it is)], the
-# one with that name first, and maybe others like it.
+# find: function (name) -> command, and read_find: function (name, exit code, text) -> [(name, version, what it is)],
+# the one with that name first, and maybe others like it.
 FIELDS = (
     """name listing outdated update_all add remove update suffix read has read_has lacks read_lacks find read_find"""
 )

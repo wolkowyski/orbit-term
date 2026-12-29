@@ -24,22 +24,23 @@ class PortTests(unittest.TestCase):
 """
         programs = '"svchost.exe","1708","Services","0","9 K"\n"node.exe","4242","Console","1","60 K"\n'
         found = ports.of_netstat(connections, programs)
-        self.assertEqual(sorted(found), [(135, "svchost", 1708), (5173, "node", 4242)])
+        self.assertEqual(sorted(found), [(135, "svchost", 1708, True), (5173, "node", 4242, False)])
 
     def test_linux(self):
         text = (
             'LISTEN 0 511        *:5173       *:*    users:(("node",pid=4242,fd=20))\n'
             "LISTEN 0 4096 127.0.0.53%lo:53  0.0.0.0:*\n"
         )
-        self.assertEqual(sorted(ports.of_ss(text)), [(53, "", 0), (5173, "node", 4242)])
+        self.assertEqual(sorted(ports.of_ss(text)), [(53, "", 0, False), (5173, "node", 4242, False)])
 
     def test_macos(self):
         self.assertEqual(
-            sorted(ports.of_lsof("p12\ncnode\nf20\nn*:3000\nn[::1]:3001\n")), [(3000, "node", 12), (3001, "node", 12)]
+            sorted(ports.of_lsof("p12\ncnode\nf20\nn*:3000\nn[::1]:3001\n")),
+            [(3000, "node", 12, False), (3001, "node", 12, False)],
         )
 
     def test_neither_the_system_nor_orbit_can_be_ended(self):
-        for port in (ports.Port(80, "", 0), ports.Port(445, "System", 4), ports.Port(1, "orbit", os.getpid())):
+        for port in (ports.Port(80, "", 0), ports.Port(445, "lsass", 1352, True), ports.Port(1, "orbit", os.getpid())):
             self.assertFalse(ports.can_be_ended(port))
 
 
