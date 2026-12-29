@@ -42,7 +42,7 @@ flowchart TB
     home(["Your projects"]) --> project["A project<br/>its properties and its menu"]
     home --> add["Add: a folder as it is or step by step,<br/>all the ones inside another, or from GitHub"]
     home --> activity["Your activity"]
-    home --> tools["Tools: what the computer has<br/>and Orbit's own tests"]
+    home --> tools["Tools: the computer, all the projects<br/>at once, the version of Orbit"]
     home --> settings["Settings of Orbit"]
     project --> run["Start · tests · commands"]
     project --> git["Git: changes, history, branches,<br/>versions, GitHub, trash"]
@@ -92,6 +92,13 @@ window.
   with a button to give up.
 - **After opening or doing something one is where one was,** and the screen says how it went in its last row (`ui.tell`),
   instead of asking to press a key.
+- **Nothing is marked until one points at it or moves.** With the mouse, only what is under it is marked; with the
+  arrows, where one is, and the mouse counts for nothing until it moves or until `Esc`. What `Enter` would choose of what
+  is being typed has a softer mark, because one is not there. The loop keeps which of the three is being used (`hand` in
+  `ui/render.py`) and tells every screen (`mouse_mode`), so a screen only says which keys move (`moves`).
+- **What does nothing now is never marked:** an option that needs another one keeps its value, in gray, and says what it
+  needs. What is already chosen, like the tab in view, is not a button any more either.
+- **A screen slides in when one goes deeper and out when one goes back,** and something pressed meanwhile ends the slide.
 - **The only key that is always in view is F1,** at the end of the box to search or of the row of buttons, and it can be
   clicked. The help shows first the keys of the screen that is open (`keys_help`).
 - **There is one box to type in,** `ui/textfield.py`, with the same keys everywhere. The one to search
@@ -112,12 +119,17 @@ are:
 | `edge`, `bars` | drags the bar (`ui/scrollbar.py`): the one of a screen longer than the window, or the ones of its lists |
 | `with_way` | a click on a name of the top line goes back to that place |
 | `cuts` | a text that does not fit slides while the mouse is on it |
-| `zones`, `off`, `reading` | has the shape of what is under it: a hand, a bar to write, a sign that it does nothing now |
+| `zones`, `off`, `still`, `reading` | has the shape of what is under it: a hand, a bar to write or to select, a sign that it does nothing now |
 | nothing | an address on the screen is a link: it asks, and opens it in the browser |
 
 A place of a bar can be worth many lines. Moving fast goes through all of them; staying a moment before the next one
-moves a single line (`Grip`), so a bar can stop wherever the wheel can. The shape of the pointer is asked with OSC 22:
-kitty, foot, Ghostty, iTerm2 and xterm know it, and the others, like Windows Terminal, take no notice.
+moves a single line (`Grip`), so a bar can stop wherever the wheel can. A screen that does not fit has its bar even if it
+says nothing. A text that can be selected is an `Area` (`ui/selection.py`): it knows its place, so nothing is selected
+from outside of it, and the wheel goes on selecting. The shape of the pointer is asked with OSC 22:
+kitty, foot, Ghostty, iTerm2 and xterm know it, and the others, like Windows Terminal, take no notice. That the mouse
+left the window is only said by kitty, and only with the places in pixels, so there Orbit asks for them. On Windows it is
+known because the pointer goes far away without the console saying anything, and in the other terminals when another
+window is used.
 
 Going back several places needs no global state either. The session keeps where one is going (`Session.go_to`), and each
 screen that would open on the way closes at once with `leave()`, as if one had pressed Esc, until the menu of that place
@@ -130,6 +142,9 @@ known, the first of a list. It runs a small script there that says what it runs 
 error of a program that fails at once can be read. The script also leaves how it ended in a temporary file, and that is
 what `project/launch_screen.py` shows meanwhile: that it is running, for how long, and how it ended. It is stopped with
 the signal that asks a program to end, and not with the one of Ctrl+C, that a program with a window shows as an error.
+Going back from that screen forgets nothing: `project/running.py` keeps the ones that are running, and the ones that
+failed until somebody clears them. `ui/dock.py` draws them over the top right of whatever screen there is. No screen
+knows about it: the loop draws it last and gives it its part of the mouse and of the keyboard.
 Whatever Orbit starts gets nowhere to write (`start_quietly`): terminals, editors and browsers talk about themselves,
 and it would be drawn over the screen.
 
@@ -152,6 +167,10 @@ brings its own colors and paints its own background, and looks the same in every
 16 million colors, also many that only say 256, so that is what they get; `color_depth` knows the exceptions, where the
 colors are rounded.
 
+Between the last letter and the edge of the window there is a strip that no program can write on. On Linux and macOS
+Orbit gives the terminal the background of the theme for it, and the color of the letters for its cursor (`dress` in
+`term/posix.py`), and leaves both as they were when it closes.
+
 Two things are left to who prefers the terminal's: a setting to keep its background, and the Terminal theme, that takes
 its colors. For both, the terminal is asked which ones it has (`term/answers.py`), and the ones that would not be read
 move as little as needed. If it does not answer, letters and background are swapped, which is always readable.
@@ -163,6 +182,12 @@ font lacks.
 
 If the console cannot do full screens (`TERM=dumb`, or the output goes to a file), the same functions ask in plain
 text, so no action has to know.
+
+### Two at the same time
+
+Orbit can be open twice with the same data. Each one keeps a file locked while it lives (`core/instances.py`), so one
+that was closed badly is never taken for open. The second one says that there is another, and can ask it to close: the
+loop looks once a second. The files are read again before they are written, so one does not undo what the other changed.
 
 ## From a key to the screen
 

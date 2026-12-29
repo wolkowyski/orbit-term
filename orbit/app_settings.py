@@ -45,6 +45,7 @@ class ThemePicker(MenuScreen):
                 theme_name(name),
                 swatch(name),
                 sign="✓" if name == self.kept else "●" if name == now else " ",
+                still=name == now,
                 about=t(f"themes.{name}"),
             )
             for name in self.names
@@ -165,14 +166,13 @@ NEEDS = {"moving_logo": "logo", "opening_animation": "logo", "opening_waits": "o
 
 
 def _switch(key):
-    """The row of one of them. Without what it needs it is off, and says why."""
+    """The row of one of them. Without what it needs it is off, with the value that it will have again, and says why."""
     needed = NEEDS.get(key)
     while needed and preferences.get(needed):
         needed = NEEDS.get(needed)
     if needed:
-        return item(
-            key, t(f"main.{key}"), style.gray(t("common.no")), off=True, about=t("main.needs", name=t(f"main.{needed}"))
-        )
+        kept = style.gray(t("common.yes" if preferences.get(key) else "common.no"))
+        return item(key, t(f"main.{key}"), kept, off=True, about=t("main.needs", name=t(f"main.{needed}")))
     return item(key, t(f"main.{key}"), style.yes_no(preferences.get(key)), about=i18n.about(f"app:{key}"))
 
 

@@ -135,6 +135,19 @@ class PosixParsingTests(unittest.TestCase):
             ],
         )
 
+    def test_when_the_mouse_leaves(self):
+        self.assertEqual(self.parser.feed("\033[O\033[I"), [Mouse(-1, -1, "leave")])
+
+    def test_kitty_says_the_places_in_pixels(self):
+        """Its letters are 9 × 20 here. Moving inside of one says nothing, and there are places before the first one."""
+        self.parser.cell = 9.0, 20.0
+        events = self.parser.feed("\033[<35;10;25M\033[<35;12;26M\033[<0;12;26M\033[<35;-4;45M\033[<291;0;0M")
+        self.assertEqual(
+            events, [Mouse(1, 1, "move"), Mouse(1, 1, "press"), Mouse(0, 2, "move"), Mouse(-1, -1, "leave")]
+        )
+        self.assertEqual(self.parser.feed("\033[<35;-"), [])
+        self.assertEqual(self.parser.feed("4;45M"), [Mouse(0, 2, "move")])
+
     def test_the_wheel_to_a_side(self):
         """Old: to the left went up, and to the right went down."""
         events = self.parser.feed("\033[<66;1;1M\033[<67;1;1M\033[<69;1;1M")
@@ -152,6 +165,26 @@ class PosixParsingTests(unittest.TestCase):
 
 @unittest.skipIf(os.name == "nt", "needs a Unix pseudo-terminal")
 class PosixTerminalRestoreTests(unittest.TestCase):
+    def test_the_edge_of_the_window_and_the_cursor_get_the_colors_of_the_theme(self):
+        """Old: around the letters there was a strip with the background of the terminal, and its cursor."""
+        import io
+        import pty
+
+        master, slave = pty.openpty()
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, {"TERM": "xterm-kitty", "KITTY_WINDOW_ID": "1"}):
+            terminal = PosixTerminal(input_fd=slave, output=output)
+        terminal.start()
+        for _ in range(2):
+            terminal.dress("#1B1B1D", "#D6D6D6")
+        terminal.stop()
+        os.close(master)
+        os.close(slave)
+        said = output.getvalue()
+        self.assertEqual((said.count("\033]11;#1B1B1D\033\\"), said.count("\033]12;#D6D6D6\033\\")), (1, 1))
+        self.assertLess(said.index("\033]12;#D6D6D6"), said.index("\033]112\033\\"))
+        self.assertIn("\033]111\033\\", said)
+
     def test_start_and_stop_leave_the_terminal_as_it_was(self):
         import io
         import pty
@@ -194,6 +227,19 @@ class PosixTerminalRestoreTests(unittest.TestCase):
             terminal.stop()
             os.close(master)
             os.close(slave)
+
+
+@unittest.skipUnless(os.name == "nt", "the console of Windows")
+class WindowsMouseTests(unittest.TestCase):
+    def test_the_mouse_that_goes_away_without_a_word(self):
+        """The console does not say it: the pointer is far from where it was the last time that it said something."""
+        console = mock.Mock(seen_at=(100, 100))
+        for now, far in (((120, 110), False), ((100, 400), True), (None, False)):
+            console._pointer.return_value = now
+            self.assertEqual(windows.WindowsConsole._is_far(console), far)
+        console._k32.WaitForSingleObject.return_value = 1  # nothing arrived
+        console.mouse.down, console._is_far.return_value = False, True
+        self.assertEqual(windows.WindowsConsole.read(console, 5), Mouse(-1, -1, "leave"))
 
 
 class WindowsKeysTests(unittest.TestCase):

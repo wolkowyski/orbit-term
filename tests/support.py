@@ -43,7 +43,8 @@ from orbit.core import project as P  # noqa: E402
 from orbit.term.base import Terminal  # noqa: E402
 from orbit.term.events import Key, Mouse, Paste, Resize  # noqa: E402
 from orbit.ui import clip, style  # noqa: E402
-from orbit.ui.render import Painter  # noqa: E402
+from orbit.ui import screen as screens  # noqa: E402
+from orbit.ui.render import KEYS, Painter  # noqa: E402
 from orbit.ui.session import Session  # noqa: E402
 from orbit.ui.text import char_width, strip_ansi, width  # noqa: E402
 
@@ -56,6 +57,11 @@ def _outside(*what, **_options):
 
 open_with_default_program = system.open_with_default_program
 webbrowser.open = system.start_quietly = system.open_with_default_program = _outside  # each test says what it expects
+# Most scripts are written with the keyboard, for somebody who was already using it: the first key does what it says and
+# Esc goes back at once. What those two do otherwise is in test_keyboard.py.
+Painter.hand = KEYS
+_only_marks = screens._Shown._only_marks
+screens._Shown._only_marks = lambda *_: False
 Session.patience = 60  # the scripts of the tests are for the screens that follow, not for «Talking to the server...»
 
 

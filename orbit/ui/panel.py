@@ -89,7 +89,7 @@ def to_sync(status):
     return "  ".join(parts)
 
 
-def _github(status):
+def github(status):
     if not status.upstream:
         return style.gray(t("panel.github_none"))
     return to_sync(status) or style.green("✓ " + t("panel.github_synced", name=status.upstream))
@@ -117,7 +117,7 @@ def facts(status, folder, bars=True):
     if status.has_git:
         found = [
             ("panel.changes_title", changes(status), None),
-            ("panel.github", _github(status), None),
+            ("panel.github", github(status), None),
             ("panel.branch", style.cyan(status.branch), None),
             *([("panel.activity", spark(status.activity), None)] if bars else []),
         ]

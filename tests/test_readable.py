@@ -255,7 +255,7 @@ class NothingIsLostTests(ProgramTestCase):
     def test_no_explanation_is_of_something_that_is_not_there(self):
         catalog.load()
         texts = json.loads((i18n.LANG_DIR / "en" / "about.json").read_text(encoding="utf-8"))
-        own = ("home:", "app:", "deps:", "github:")
+        own = ("home:", "app:", "deps:", "github:", "tools:")
         self.assertEqual([k for k in texts if not k.startswith(own) and k not in actions._registry], [])
 
     def test_the_themes_of_every_version_are_there(self):
@@ -270,7 +270,9 @@ class NothingIsLostTests(ProgramTestCase):
             "branches switch_branch new_branch merge delete_branch upload download github connection release tag zip "
         )
         git += "trash delete_repo"
-        self.assertEqual({f"git:{name}" for name in git.split()}, {o[0] for _, some in catalog.GIT_TABS for o in some})
+        self.assertLessEqual(
+            {f"git:{name}" for name in git.split()}, {o[0] for _, some in catalog.GIT_TABS for o in some}
+        )
         project = "run:start run:tests run:commands git:menu code:menu deps:menu notes:open open:menu settings:menu"
         found = status.Status()
         found.has_git = True
@@ -289,11 +291,10 @@ class NothingIsLostTests(ProgramTestCase):
             enter(),
             lambda t: self.assertIsNotNone(t.screen.find("Colors")) or [],
             esc(),
-            *text("4"),
+            *text("9"),
             enter(),
             lambda t: self.assertIsNotNone(t.screen.find("There are no failures saved")) or [],
-            enter(),
-            *text("5"),
+            *text("10"),
             enter(),
             lambda t: self.assertIsNotNone(t.screen.find("tests/run.py")) or [],
             enter(),

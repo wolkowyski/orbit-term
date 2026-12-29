@@ -134,11 +134,11 @@ def run(*args, show=False, cwd=None, names=None):
     return result_of(done.returncode, done.stdout, done.stderr, show)
 
 
-def file_names(*args):
+def file_names(*args, cwd=None):
     """The files a command lists (with -z, the only way in which Git gives every name exactly as it is: otherwise
     one with quotes or a backslash comes disguised and cannot be found on the disk)."""
     try:
-        done = _execute([*args[:1], "-z", *args[1:]])
+        done = _execute([*args[:1], "-z", *args[1:]], cwd=cwd)
     except OSError:
         return []
     return [n for n in done.stdout.decode("utf-8", "surrogateescape").split("\0") if n] if done.returncode == 0 else []

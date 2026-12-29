@@ -85,6 +85,33 @@ class BarTests(unittest.TestCase):
         grip.drag(bar(), 9, 9, now=9.01)
         self.assertEqual(start[0], 990)
 
+    def test_past_its_ends_it_stays_there(self):
+        """Old: coming back from past an end the bar jumped to the other one."""
+        for lying in (False, True):
+            start = [0]
+            bar = lambda: Bar(9, 0, 10, 100, 10, start[0], lambda to: start.__setitem__(0, to), lying=lying)  # noqa: E731, B023
+            place = lambda along: (along, 9) if lying else (9, along)  # noqa: E731, B023
+            grip, seen = Grip(0, bar(), *place(0), now=0.0), []
+            for n, along in enumerate((5, 9, 14, 20, 15, 10, 9, 8, 4, 0, -3, -9, -2, 0, 1), 1):
+                grip.drag(bar(), *place(along), now=n * 0.01)
+                seen.append(start[0])
+            self.assertEqual(seen[1:7], [90] * 6)
+            self.assertEqual(seen[9:14], [0] * 5)
+            self.assertTrue(0 < seen[-1] < 20)
+
+    def test_it_is_only_taken_from_where_it_is_drawn(self):
+        """Old: the letter at its left took it too."""
+        self.assertIsNone(self.bar().grip(8, 2))
+        self.assertIsNone(self.bar().grip(10, 2))
+
+    def test_both_get_thicker_when_they_are_used(self):
+        rows = [" " * 12] * 12
+        self.bar().draw(rows, held=True)
+        self.assertIn("█", rows[2])
+        rows = [" " * 12] * 12
+        self.bar(lying=True).draw(rows, held=True)
+        self.assertIn("▄", rows[9])
+
     def test_a_list_a_bit_longer_than_the_window_has_a_place_for_each_line(self):
         for total in range(21, 31):
             seen = set()
@@ -112,14 +139,31 @@ class ShapeTests(ProgramTestCase):
         with mock.patch.object(home.HomeScreen, "render", autospec=True) as render:
             frame = Frame(
                 [""] * 30,
-                {"input": (2, 0, 9), ("option", 8): (4, 0, 9), "off": (6, 0, 9)},
+                {"input": (2, 0, 9), ("option", 8): (4, 0, 9), "off": (6, 0, 9), "still": (8, 0, 9)},
                 off={"off"},
-                bars=[Bar(20, 0, 10, 40, 10, 0, None)],
-                reading=(12, 14),
+                bars=[Bar(20, 0, 10, 40, 10, 0, lambda to: None)],
+                still={"still"},
+                reading=(12, 14, 2, 9),
             )
             render.side_effect = lambda *_: frame
-            found = self.shapes(look(3, 2), look(3, 4), look(3, 6), look(20, 2), look(3, 13), look(3, 20), ctrl("c"))
-        self.assertEqual(found, ["text", "pointer", "not-allowed", "grab", "text", "default"])
+            places = (3, 2), (3, 4), (3, 6), (20, 2), (3, 8), (3, 13), (9, 13)
+            held = Mouse(20, 1, "press"), Mouse(20, 3, "drag"), Mouse(20, 3, "release")
+            found = self.shapes(*(look(x, y) for x, y in places), *held, ctrl("c"))
+        self.assertEqual(
+            found,
+            [
+                "default",
+                "text",
+                "pointer",
+                "not-allowed",
+                "pointer",
+                "default",
+                "text",
+                "default",
+                "ns-resize",
+                "pointer",
+            ],
+        )
 
     def test_the_settings_can_leave_it_as_it_is(self):
         preferences.set("pointer_shapes", False)
@@ -218,7 +262,68 @@ class WayTests(ProgramTestCase):
         self.assertEqual(self.saved()[0]["name"], "Demo")
 
 
+class ReadingTests(UITestCase):
+    columns, rows = 120, 20
+
+    def test_a_text_is_only_selected_from_its_place(self):
+        """Old: with the mouse beside the card, at any height of it, something was selected."""
+
+        def beside(terminal):
+            x, y = terminal.screen.find("first line")
+            return [Mouse(x + 105, y, "press"), Mouse(x, y, "drag"), Mouse(x, y, "release"), ctrl("c")]
+
+        self.session(beside, assert_on_screen("Nothing is selected"), esc()).view(["first line", "second line"])
+
+    def test_the_wheel_goes_on_selecting(self):
+        """Old: the selection only grew when the mouse moved after the wheel."""
+
+        def select(terminal):
+            x, y = terminal.screen.find("row 3")
+            return [Mouse(x, y, "press"), Mouse(x + 5, y, "drag"), *[Mouse(x + 5, y, "wheel", wheel=-1)] * 4]
+
+        self.session(select, ctrl("c"), assert_on_screen("Copied"), esc()).view([f"row {n}" for n in range(60)])
+        self.assertEqual(self.clipboard.content, "\n".join(f"row {n}" for n in range(3, 8)))
+
+    def test_a_page_with_long_lines_has_a_bar_to_go_to_the_sides(self):
+        self.session(
+            assert_on_screen("the beginning"),
+            drag_bar("━", across=110),
+            assert_on_screen("the end"),
+            *[Mouse(60, 10, "tilt", wheel=1)] * 60,
+            assert_on_screen("the beginning"),
+            *[key("right")] * 30,
+            assert_on_screen("the end"),
+            esc(),
+        ).view(["the beginning " + "x" * 200 + " the end"])
+
+    def test_a_screen_that_does_not_fit_always_has_its_bar(self):
+        """Old: the ones that did not say where it went had none, and could only be moved with the wheel."""
+        from orbit.ui.screen import Screen
+
+        class Tall(Screen):
+            def render(self, columns, rows):
+                return Frame([f"line {n}" for n in range(60)])
+
+            def on_key(self, key):
+                self.finish()
+
+        self.session(assert_on_screen("┃"), drag_bar("┃", down=30), assert_on_screen("line 59"), esc()).run(Tall())
+
+
 class LinkTests(UITestCase):
+    def test_a_link_under_the_mouse_keeps_what_is_selected_of_it(self):
+        """Old: it lost the color of the selection while the mouse was on it."""
+        from orbit.ui import style
+        from orbit.ui.text import highlight_range, strip_ansi, underline_range
+
+        row = highlight_range("see https://a.b now", 4, 15, style.SELECTION)
+        drawn = underline_range(row, 4, 15, keep=style.SELECTION)
+        self.assertIn(style.SELECTION + "\033[4mhttps", drawn)
+        self.assertEqual(strip_ansi(drawn), "see https://a.b now")
+        self.assertIn(
+            "\033[0m\033[4mhttps", underline_range(style.gray("see https://a.b"), 4, 15, keep=style.SELECTION)
+        )
+
     def test_what_is_a_link(self):
         self.assertEqual(link_in("see (https://a.b/c?d=1).", 10), ("https://a.b/c?d=1", 5, 22))
         self.assertIsNone(link_in("see https://a.b/c", 1))

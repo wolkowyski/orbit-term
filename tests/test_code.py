@@ -1,6 +1,7 @@
 """Looking at the code: files, texts, TODOs, statistics, what can be cleaned, commands, packages and the activity."""
 
 import datetime
+import json
 import os
 import re
 import shlex
@@ -40,10 +41,10 @@ from orbit.project import (
     commands,
     files_screen,
     highlight,
-    launch_screen,
     own_terminal,
     packages,
     runner,
+    running,
     venvs,
 )
 from orbit.stacks import START, Task
@@ -288,8 +289,8 @@ class PythonEnvironmentTests(GitTestCase):
         )
         self.act(
             runner.run_tests,
-            wait_for("See the details"),
-            on_text("See the details"),
+            wait_for("All the output"),
+            on_text("All the output"),
             wait_for("ZeroDivisionError"),
             esc(),
             assert_on_screen("Run all again"),
@@ -426,9 +427,10 @@ class OwnTerminalTests(GitTestCase):
 
     @unittest.skipIf(os.name == "nt", "On Windows its window is closed")
     def test_a_program_that_does_not_want_to_end_is_closed(self):
-        launched = mock.Mock(asked=0.0, closed=False, process=None, seconds=None, started=0.0)
+        launched = mock.Mock(asked=0.0, ended="", closed=False, process=None, seconds=None, started=0.0)
         launched._read.return_value = ""
         for _ in range(2):
+            launched.ended = ""
             self.assertEqual(own_terminal.Launched.state(launched), "stopped")
         launched._signal.assert_called_once_with(signal.SIGKILL)
 
@@ -439,7 +441,7 @@ class OwnTerminalTests(GitTestCase):
         launched = mock.Mock()
         launched.state.return_value, launched.elapsed.return_value = "running", 65.0
         ends = lambda _: launched.state.configure_mock(return_value="badly") or []  # noqa: E731
-        with mock.patch.object(launch_screen, "Launched", return_value=launched) as made:
+        with mock.patch.object(running, "Launched", return_value=launched) as made:
             self.act(
                 runner.start_program,
                 assert_on_screen("git status"),
@@ -541,6 +543,66 @@ class PackagesTests(GitTestCase):
         self.assertIn("latest version", self.act(lambda: packages.outdated(bad._replace(read=packages._npm), "")))
         broken = tool._replace(outdated=[sys.executable, "-c", "print('this is not json')"])
         self.assertIn("could not answer", self.act(lambda: packages.outdated(broken, "")))
+
+    @staticmethod
+    def says(text, code=0):
+        return [sys.executable, "-c", f"import sys; print({text!r}); sys.exit({code})"]
+
+    def test_with_everything_installed_nothing_is_installed_again(self):
+        """Old: it installed everything again, also when there was nothing to do."""
+        self.repo.write("requirements.txt", "rich\n")
+        [(tool, inside, install)] = packages.places()
+        report = json.dumps({"install": [{"metadata": {"name": "rich", "version": "14.0"}}]})
+        with mock.patch.object(runner, "run_task") as ran:
+            nothing = tool._replace(lacks=self.says('{"install": []}'))
+            lacks = tool._replace(lacks=self.says(report))
+            self.act(
+                lambda: packages.install_what_lacks(nothing, inside, install), assert_on_screen("is installed"), esc()
+            )
+            ran.assert_not_called()
+            self.act(lambda: packages.install_what_lacks(lacks, inside, install), assert_on_screen("- rich"), enter())
+            ran.assert_called_once_with(install)
+
+    def test_adding_one_says_what_it_is_and_writes_it_down(self):
+        self.repo.write("requirements.txt", "rich==14.0\n")
+        [(tool, inside, _)] = packages.places()
+        there = json.dumps({"install": [{"metadata": {"name": "requests", "version": "2.32", "summary": "HTTP"}}]})
+        tool = tool._replace(find=lambda name: self.says(there) if name == "requests" else self.says("", 1))
+        with mock.patch.object(packages, "_run", return_value=True) as ran:
+            self.act(
+                lambda: packages.add(tool, inside),
+                *text("requests reqqqests"),
+                enter(),
+                assert_on_screen("2.32  HTTP"),
+                assert_on_screen("there is none with that name"),
+                enter(),
+                assert_on_screen("Write it in requirements.txt?"),
+                enter(),
+            )
+        self.assertEqual(ran.call_args[0][0][-1:], ["requests"])
+        self.assertEqual((self.repo.path / "requirements.txt").read_text(), "rich==14.0\nrequests\n")
+
+    def test_the_ones_to_remove_are_chosen_from_a_list(self):
+        self.repo.write("requirements.txt", "# mine\nrich==14.0\nRuff\n")
+        [(tool, inside, _)] = packages.places()
+        tool = tool._replace(has=self.says('[{"name": "pip", "version": "26"}, {"name": "ruff", "version": "0.17"}]'))
+        with mock.patch.object(packages, "_run", return_value=True) as ran:
+            self.act(lambda: packages.remove(tool, inside), char(" "), enter(), enter())
+        self.assertEqual(ran.call_args[0][0][-1:], ["ruff"])
+        self.assertEqual((self.repo.path / "requirements.txt").read_text(), "# mine\nrich==14.0\n")
+
+    def test_what_each_tool_answers(self):
+        self.assertEqual(
+            packages._cargo_find(
+                "serde", 0, 'serde_json = "1.1"    # JSON\nserde = "1.0"    # A framework\n... and 9 more'
+            ),
+            [("serde", "1.0", "A framework"), ("serde_json", "1.1", "JSON")],
+        )
+        tree = '{"dependencies": {"a": {"version": "1.0"}, "b": {"missing": true}}}'
+        self.assertEqual((packages._npm_has(tree), packages._npm_lacks(tree)), ([("a", "1.0")], ["b"]))
+        self.assertEqual(packages._npm_find("vue", 0, '{"name": "vue", "version": "3.5"}'), [("vue", "3.5", "")])
+        for typed in ("vue@3", "@vue/core@3", "django>=5", "uvicorn[standard]", "a==1; python_version<'3'"):
+            self.assertIn(packages._alone(typed), ("vue", "@vue/core", "django", "uvicorn", "a"))
 
     def test_an_option_is_not_a_package(self):
         self.assertEqual(packages.package_names("vite, vue@3  ruff"), ["vite", "vue@3", "ruff"])

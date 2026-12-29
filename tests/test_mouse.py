@@ -53,9 +53,8 @@ class MenuMouseTests(UITestCase):
         self.assertIn("Create a new branch", lit[1][0])
 
     def test_with_the_keyboard_the_mouse_that_rests_somewhere_marks_nothing(self):
-        ui = self.session(on_text("Create a new branch", "move"), enter(), assert_on_screen("▌ See branches"), enter())
-        ui.menu(self.entries())
-        self.assertEqual(ui.menu(self.entries()), "13")
+        ui = self.session(on_text("See branches", "move"), key("down"), assert_on_screen("▌ Create a new"), enter())
+        self.assertEqual(ui.menu(self.entries()), "14")
 
     def test_the_wheel_marks_what_gets_under_the_mouse(self):
         """Old: the options moved and the mark went with them."""

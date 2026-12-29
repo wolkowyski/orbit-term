@@ -43,10 +43,11 @@ def get(key):
 
 
 def set(key, value):
-    """Saves one setting at once (raises OSError if it cannot be written; then nothing changes)."""
+    """Saves one setting at once (raises OSError if it cannot be written; then nothing changes). The rest stay as they
+    are in the file: another Orbit may have changed them."""
     if _values is None:
         load()
-    files.write_json(path(), {**_values, key: value})
+    files.write_json(path(), {**_values, **files.read_json(path()), key: value})
     _values[key] = value
 
 

@@ -1,5 +1,5 @@
-"""Tools: looking at whether the computer has what Orbit uses, and running Orbit's own tests, that are only there when
-it runs from its code (the program that is downloaded does not carry them)."""
+"""Tools: what the computer has and which ports are in use, what is done with all the projects at once, the version of
+Orbit and, when it runs from its code, its own tests."""
 
 import os
 import re
@@ -9,15 +9,14 @@ from pathlib import Path
 
 from orbit import __version__, ui
 from orbit import constants as C
+from orbit.core import ports, store, test_results
 from orbit.core import project as P
-from orbit.core import store, test_results
-from orbit.i18n import has, t
+from orbit.i18n import about, has, t
 from orbit.ui import style
 from orbit.ui.menu_screen import back, item, section
 from orbit.ui.text import pad, width
 
 TESTS = C.PROGRAM_ROOT / "tests"
-COMMAND = "python tests/run.py"
 ABOUT = 52  # columns for what each thing is for
 COLORS = {24: "tools.colors_24", 8: "tools.colors_8", 4: "tools.colors_4"}
 ISSUES = "https://github.com/wolkowyski/orbit-term/issues"
@@ -30,42 +29,107 @@ def show_checks():
     ui.current().place = ()
 
 
+def _options():
+    """[(title of the card, [(key, name, what is beside it, what it does)])]. The last card is only there when Orbit
+    runs from its code: the program that is downloaded does not carry its tests."""
+    from orbit import all_projects, report
+
+    cards = [
+        (
+            "tools.computer",
+            [("check", "tools.check", "", show_checks), ("ports", "tools.ports", "", show_ports)],
+        ),
+        (
+            "tools.all_projects",
+            [("news", "tools.news", "", all_projects.news), ("space", "tools.space", "", all_projects.space)],
+        ),
+        (
+            "common.menu_name",
+            [
+                ("version", "tools.new_version", __version__, report.look_for_version),
+                ("problem", "tools.problem", "", report.tell_a_problem),
+            ],
+        ),
+    ]
+    if (TESTS / "run.py").is_file():
+        failed = test_results.failed(str(C.PROGRAM_ROOT))
+        extra = style.yellow(t("tools.failed_count", n=len(failed))) if failed else ""
+        cards.append(
+            (
+                "tools.own_tests",
+                [
+                    ("run_all", "tools.run_all", "", lambda: run_tests(None)),
+                    ("run_group", "tools.run_group", "", run_groups),
+                    ("run_failed", "tools.run_failed", extra, lambda: run_tests(failed) if failed else _no_failures()),
+                    ("terminal", "tools.terminal", "", _how_to_run),
+                ],
+            )
+        )
+    return cards
+
+
 def tools_menu():
-    if not (TESTS / "run.py").is_file():  # the program that is downloaded has only this one
-        show_checks()
-        return
     focus = None
     while True:
         ui.clear()
-        failed = test_results.failed(str(C.PROGRAM_ROOT))
-        extra = style.yellow(t("tools.failed_count", n=len(failed))) if failed else ""
+        cards = _options()
         rows = [
-            section(t("tools.computer")),
-            item("1", t("tools.check"), about=t("tools.check_about")),
-            section(t("tools.own_tests")),
-            item("2", t("tools.run_all")),
-            item("3", t("tools.run_group")),
-            item("4", t("tools.run_failed"), extra, gray=not failed),
-            item("5", t("tools.terminal"), about=COMMAND),
-            back(),
+            row
+            for title, options in cards
+            for row in (
+                section(t(title)),
+                *(item(key, t(name), extra, about=about(f"tools:{key}")) for key, name, extra, _ in options),
+            )
         ]
-        choice = ui.menu(rows, header=[style.head(t("list.tools"))], focus=focus, numbers=True)
+        choice = ui.menu(
+            [*rows, back()], header=[style.head(t("list.tools"))], focus=focus, numbers=True, beside=True, values=True
+        )
         if choice == "0":
             return
         focus = choice
         ui.clear()
-        if choice == "1":
-            show_checks()
-        elif choice == "5":
-            for line in t("tools.terminal_help").split("\n"):
-                ui.say(line)
-        elif choice == "4" and not failed:
-            ui.say(style.green("✓ " + t("tools.no_failures")))
-        elif choice == "3":
-            run_groups()
-        else:
-            run_tests(failed if choice == "4" else None)
+        next(do for _, options in cards for key, _, _, do in options if key == choice)()
         ui.pause_if_unseen()
+
+
+def _no_failures():
+    ui.tell(t("tools.no_failures"))
+
+
+def _how_to_run():
+    for line in t("tools.terminal_help").split("\n"):
+        ui.say(line)
+
+
+def show_ports():
+    """Which program has each port, and ending the one that is in the way."""
+    while True:
+        ui.clear()
+        found = ui.wait(t("tools.looking_ports"), ports.in_use)
+        if found is None:
+            ui.say(style.yellow(t("tools.ports_unknown")))
+            return
+        found.sort(key=lambda port: not ports.can_be_ended(port))  # the ones of the system go last
+        rows, last = [], None
+        for number, port in enumerate(found):
+            mine = ports.can_be_ended(port)
+            if mine != last:
+                rows.append(section(t("tools.ports_programs" if mine else "tools.ports_system")))
+                last = mine
+            name = f"{port.name or '—'}  {style.gray(str(port.pid))}" if port.pid else port.name or "—"
+            rows.append(
+                item(f"#{number}", str(port.number), name, off=not mine, about="" if mine else t("tools.not_yours"))
+            )
+        header = [style.head(t("list.tools"), t("tools.ports")), *ui.hint(t("tools.ports_hint"))]
+        choice = ui.menu([*rows, item("@again", t("tools.look_again"), foot=True), back()], header=header)
+        if choice == "0":
+            return
+        if choice != "@again":
+            port = found[int(choice[1:])]
+            question = t("tools.end_question", name=port.name, port=port.number)
+            if ui.yes_no(t("tools.ports"), [question, "", (t("tools.end_warning"), "gray")]):
+                ended = ports.end(port)
+                ui.tell(t("tools.ended" if ended else "tools.not_ended", name=port.name), warn=not ended)
 
 
 def run_groups():

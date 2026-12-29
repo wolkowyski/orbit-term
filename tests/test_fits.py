@@ -141,6 +141,8 @@ class WindowsTests(ProgramTestCase):
                 frame = home.HomeScreen(P.projects).render(columns, rows)
                 lines = [strip_ansi(line) for line in frame.lines]
                 self.assertLessEqual(len(lines), rows)
+                edges = {width(line.rstrip()) for line in lines if line.rstrip()[-1:] in ("│", "╮", "╯", "┤", "┃")}
+                self.assertEqual(len(edges), 1, (columns, rows))  # every row of every card ends in the same column
                 used = [n for n, line in enumerate(lines) if line.strip()]
                 left = min(len(line) - len(line.lstrip()) for line in lines if line.strip())
                 right = columns - 1 - max(width(line.rstrip()) for line in lines)

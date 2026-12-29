@@ -1,5 +1,4 @@
 {
-  "edit_hint": "[Enter] saves  [Esc] cancels",
   "title": "Settings",
   "name": "Name",
   "name_help": "It appears on the list with this name",
@@ -47,5 +46,7 @@
   "tests_command": "Tests command",
   "tests_command_help": "What «Tests» runs",
   "version_and_notes": "Edit version and notes",
-  "version_and_notes_help": "Opens the two files in the editor"
+  "version_and_notes_help": "Opens the two files in the editor",
+  "save_key": "Save (Enter)",
+  "cancel_key": "Cancel (Esc)"
 }

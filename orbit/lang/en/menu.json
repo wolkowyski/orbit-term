@@ -1,6 +1,5 @@
 {
   "matches": "{n} {n:result|results}. Enter chooses the highlighted one.",
-  "no_matches": "No option has «{query}». Esc clears the search.",
   "type_here": "Type to search",
   "which_ones": "  Which ones? (numbers, or Enter for the marked ones): ",
   "nothing_marked": "Nothing is marked.",
@@ -12,5 +11,7 @@
   "results": "Results",
   "mark_all": "Mark all",
   "unmark_all": "Unmark all",
-  "help_bar_tabs": "[←→] another tab  [↑↓] move  [Enter] choose  [Esc] back"
+  "help_bar_tabs": "[←→] another tab  [↑↓] move  [Enter] choose  [Esc] back",
+  "nothing_with": "Nothing with «{query}»",
+  "esc_clears": "Esc clears the search"
 }

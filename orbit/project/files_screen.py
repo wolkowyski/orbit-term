@@ -8,7 +8,7 @@ from orbit.i18n import t
 from orbit.project import code, highlight
 from orbit.project.clean import written
 from orbit.project.open_with import open_in_editor
-from orbit.ui import clip, style
+from orbit.ui import clip, logo, style
 from orbit.ui.searchbox import SearchBox
 from orbit.ui.split import SplitScreen
 from orbit.ui.text import fold, tail
@@ -100,7 +100,19 @@ class FilesScreen(SplitScreen):
         shown = highlight.painted([line.expandtabs(4) for line in lines[:PREVIEW]], key)
         return top + [style.gray(str(n).rjust(digits)) + "  " + line for n, line in enumerate(shown, 1)]
 
+    def empty(self, room, tall):
+        return logo.lost(tall, room, (t("menu.nothing_with", query=self.field.text.strip()), t("menu.esc_clears")))
+
     # --- keys: what is typed looks for a file ---
+
+    def typing(self):
+        return self.field.lit()
+
+    def lets_go(self):
+        return not self.typing()
+
+    def moves(self, key):
+        return super().moves(key) and not self.field.wants(key)
 
     def on_mouse(self, mouse, line, frame):
         if mouse.kind == "wheel" or not self.field.takes(
@@ -132,7 +144,8 @@ class FilesScreen(SplitScreen):
         before = self.field.text
         change(what)
         if self.field.text != before:
-            self.selected = self.detail_top = 0
+            self.selected = self.list_left = 0
+            self._from_the_beginning()
 
     def act(self, action):
         name = self.current()
@@ -149,7 +162,8 @@ class FilesScreen(SplitScreen):
         self.folder += "/" if self.folder and not self.folder.endswith("/") else ""
         keys = [key for _, key in self.rows()]
         self.selected = keys.index(came_from) if came_from in keys else min(1, len(keys) - 1) if self.folder else 0
-        self.top = self.detail_top = 0
+        self.top = self.list_left = 0
+        self._from_the_beginning()
 
 
 def show():

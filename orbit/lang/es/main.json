@@ -44,6 +44,12 @@
   "group_help": "Textos de ayuda",
   "logo": "Mostrar el logo",
   "hints": "De cada pantalla",
-  "pointer_shapes": "Cursor según el lugar",
-  "needs": "Primero activa «{name}»"
+  "pointer_shapes": "Habilitar cambios de cursor",
+  "needs": "Primero activa «{name}»",
+  "forget_tests": "Quitar el aviso de los tests",
+  "already_open_title": "Orbit ya está abierto",
+  "already_open": "{n:Hay otro abierto|Hay otros {n} abiertos} en otra terminal, desde {when}.",
+  "already_open_hint": "Se pueden usar los dos: comparten tus proyectos y ajustes.",
+  "use_both": "Usar los dos",
+  "close_other": "Cerrar {n:el otro|los otros}"
 }

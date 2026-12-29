@@ -44,6 +44,12 @@
   "group_help": "Help texts",
   "logo": "Show the logo",
   "hints": "About each screen",
-  "pointer_shapes": "Pointer that adapts",
-  "needs": "First switch on «{name}»"
+  "pointer_shapes": "Let the pointer change",
+  "needs": "First switch on «{name}»",
+  "forget_tests": "Clear the failed tests",
+  "already_open_title": "Orbit is already open",
+  "already_open": "There {n:is another one|are {n} others} open in another terminal, since {when}.",
+  "already_open_hint": "Both can be used: they share your projects and settings.",
+  "use_both": "Use both",
+  "close_other": "Close the other {n:one|ones}"
 }

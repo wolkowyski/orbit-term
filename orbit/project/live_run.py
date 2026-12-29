@@ -31,7 +31,8 @@ class LiveRun:
         self.tool = tool
         self.module = module  # the name of a Go project, that its packages carry in front
         self.groups = {}
-        self.failures = []  # the results of the tests that failed, in order
+        self.tests = []  # what is known of each test that ended, in order
+        self.failures = []  # the ones that failed
         self.output = []  # every line that was not only for Orbit
         self.started = time.monotonic()
         self.seconds = None  # set when the run ends
@@ -70,6 +71,9 @@ class LiveRun:
                 event.get("reason", ""),
                 event.get("file", ""),
                 event.get("line", 0),
+                starts=event.get("starts", 0),
+                seconds=event.get("seconds"),
+                trace="\n".join(strip_ansi(sanitize(line)) for line in str(event.get("trace", "")).splitlines()),
             )
         elif kind == "done":
             self.told_the_end = True
@@ -78,21 +82,25 @@ class LiveRun:
         group = self.groups.setdefault(key, Group(key, name or key))
         group.count += count
 
-    def result(self, test, group, outcome, description=None, reason="", file="", line=0):
+    def result(self, test, group, outcome, description=None, reason="", file="", line=0, **more):
+        """more: `starts`, the line where the test begins; `seconds` that it took; `trace`, all that was said of it."""
         found = self.groups.setdefault(group, Group(group, group))
         found.results.append(outcome)
         found.count = max(found.count, found.done())
+        self.tests.append(
+            {
+                "id": test,
+                "group": group,
+                "outcome": outcome,
+                "description": sanitize(description or test),
+                "reason": re.sub(r"^E +", "", strip_ansi(sanitize(reason))),
+                "file": file,
+                "line": line,
+                **more,
+            }
+        )
         if outcome in FAILED:
-            self.failures.append(
-                {
-                    "id": test,
-                    "group": group,
-                    "description": sanitize(description or test),
-                    "reason": re.sub(r"^E +", "", strip_ansi(sanitize(reason))),
-                    "file": file,
-                    "line": line,
-                }
-            )
+            self.failures.append(self.tests[-1])
 
     def explain(self, test, reason="", file="", line=0):
         """Adds to a failed test what was said of it later."""
@@ -181,6 +189,8 @@ class Go:
                 where.group(3) if where else "",
                 self._file(folder, where),
                 int(where.group(2)) if where else 0,
+                seconds=event.get("Elapsed"),
+                trace="\n".join(said) if action == "fail" else "",
             )
         return False  # the JSON itself is not for reading
 

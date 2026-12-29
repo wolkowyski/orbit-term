@@ -103,8 +103,24 @@ class LogoTests(unittest.TestCase):
         places = [clock.moment(10.0 + n * logo.SPIN / 20) for n in range(20)]
         self.assertEqual(places, sorted(places))
         self.assertEqual(clock.moment(20.0), 20.0)
+        clock.spin(10.0)
         turns = (clock.moment(10.0 + logo.SPIN - 0.001) - 10.0) / logo.TURN
         self.assertAlmostEqual(turns, logo.SPIN_TURNS + logo.SPIN / logo.TURN, places=2)
+
+    def test_many_clicks_in_a_row_only_add_speed(self):
+        """Old: each click began the same spin again, from its first place."""
+        clock, now, before = logo.Clock(), 10.0, 10.0
+        steps = []
+        for frame in range(120):
+            now += logo.SPIN_FRAME
+            if frame % 5 == 0 and frame < 60:
+                clock.spin(now)
+            steps.append((clock.moment(now) - before) % logo.TURN)
+            before = clock.moment(now)
+        self.assertLess(max(steps), logo.TURN / 3)  # neither does it seem to go backwards
+        faster = [after - one for one, after in zip(steps, steps[1:], strict=False)]
+        self.assertLess(max(map(abs, faster)), logo.TURN / 8)  # it never jumps
+        self.assertAlmostEqual(steps[-1], logo.SPIN_FRAME)
 
 
 class ButtonTests(unittest.TestCase):

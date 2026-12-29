@@ -249,5 +249,12 @@
   "new_files_not_above": "New files, that are not above:",
   "pick_commit_to_see": "Which commit?",
   "nothing_to_compare": "There are no commits to compare with yet.",
-  "section_repository": "Repository"
+  "section_repository": "Repository",
+  "option_fetch": "See if there is something new",
+  "next_merge": "Finish the merge",
+  "next_download": "Bring {n} {n:commit|commits}",
+  "next_commit": "Save {n} {n:change|changes}",
+  "next_upload": "Upload {n} {n:commit|commits}",
+  "next_first_upload": "Upload for the first time",
+  "next_about": "What is left to do now, from how the repository is"
 }

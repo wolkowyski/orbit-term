@@ -8,8 +8,21 @@ import subprocess
 import sys
 import unittest
 
-from support import FakeTerminal, TempRepo, UITestCase, key, let_it_run
+from support import (
+    FakeTerminal,
+    Mouse,
+    TempRepo,
+    UITestCase,
+    assert_on_screen,
+    esc,
+    key,
+    let_it_run,
+    on_text,
+    wait_for,
+)
 
+from orbit.core import project as P
+from orbit.core import store
 from orbit.project import live_tests as L
 from orbit.project import runner
 from orbit.project.live_run import PREFIX, Group, LiveRun
@@ -379,8 +392,8 @@ class LiveScreenTests(UITestCase):
         self.assertIn("failure 2 of 2", self.shown(screen))
         screen.press("open")
         self.assertEqual(opened, [2])
-        screen.press("one")
-        self.assertEqual(screen.result, ("again", "t2"))
+        screen.press("failed")
+        self.assertEqual(screen.result, ("again", ["t1", "t2"]))
 
     def test_many_tests_share_dots_and_a_failure_is_never_hidden(self):
         group = Group("git", "Git", 100, ["ok"] * 57 + ["fail"] + ["ok"] * 2)
@@ -389,6 +402,59 @@ class LiveScreenTests(UITestCase):
         self.assertEqual(strip_ansi(drawn).count("○"), 4)  # 40 tests still to run
         self.assertIn(style.red("●"), drawn)
         self.assertEqual(strip_ansi(L.dots(Group("a", "A", 3, ["ok"]), 20)), "●○○")
+
+
+class OneByOneTests(UITestCase):
+    """What is known of each test: also of the ones that passed, and of all the ones that failed together."""
+
+    columns, rows = 120, 34
+    FILE = (
+        "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_good(self):\n        self.assertEqual(4, 4)\n\n"
+    )
+    FILE += "".join(f"    def test_bad_{n}(self):\n        self.assertEqual({n}, 5, 'why {n}')\n\n" for n in (1, 2))
+
+    def setUp(self):
+        super().setUp()
+        self.repo = TempRepo(init=False)
+        self.addCleanup(self.repo.cleanup)
+        self.repo.write("main.py", "")
+        self.repo.write("tests/test_a.py", self.FILE)
+        P.projects = [store.new_project("Trial", self.repo.path)]
+        P.activate(P.projects[0])
+        self.addCleanup(P.deactivate)
+
+    def test_from_the_run_to_each_test_and_back(self):
+        self.install(
+            wait_for("Run all again"),
+            assert_on_screen("why 1"),
+            on_text("One by one"),
+            assert_on_screen("Failed (2)"),
+            on_text("The 2 together"),
+            assert_on_screen("why 1"),
+            assert_on_screen("Bad 2"),
+            on_text("Passed (1)"),
+            assert_on_screen("It passed"),
+            assert_on_screen("self.assertEqual(4, 4)"),
+            esc(),
+            assert_on_screen("Run the 2 that failed again"),
+            on_text("test_a"),  # a file goes to its tests
+            assert_on_screen("Bad 1"),
+            on_text("Run this one again"),
+            wait_for("Run all again"),
+            esc(),
+        )
+        runner.run_tests()
+        self.assertEqual(self.terminal.script, [])
+
+    def test_the_error_can_be_selected_and_copied(self):
+        def select(terminal):
+            x, y = terminal.screen.find("why 1")
+            return [Mouse(x, y, "press"), Mouse(x + 5, y, "drag"), Mouse(x + 5, y, "release"), key("c", ctrl=True)]
+
+        self.install(wait_for("Run all again"), select, assert_on_screen("Copied"), esc())
+        runner.run_tests()
+        self.assertEqual(self.terminal.script, [])
+        self.assertEqual(self.clipboard.content, "why 1")
 
 
 class OutputTests(UITestCase):
@@ -400,8 +466,6 @@ class OutputTests(UITestCase):
     def test_keys_are_attended_while_a_program_never_stops_writing(self):
         """Old: with an endless output the screen did not read the keyboard, so nothing could stop the program."""
         import time
-
-        from support import esc
 
         process = self.program("import itertools\nfor i in itertools.count(): print('line', i)")
         began = time.monotonic()

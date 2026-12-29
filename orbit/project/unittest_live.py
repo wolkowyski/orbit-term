@@ -13,6 +13,7 @@ import traceback
 import unittest
 
 PREFIX = "@orbit "
+LONGEST = 8000  # letters of what is said of a failure
 OUTPUT = sys.stdout  # kept from the start: a test may leave another one in its place
 
 
@@ -55,8 +56,25 @@ def where(test, tb):
     return found
 
 
+def definition(test):
+    """(file, line) where the test is written, or nothing if it cannot be known."""
+    method = getattr(test, getattr(test, "_testMethodName", None) or "", None)
+    code = getattr(getattr(method, "__wrapped__", method), "__code__", None)
+    if code is None or type(test).__name__ == "_FailedTest":
+        return "", 0
+    try:
+        return os.path.relpath(code.co_filename), code.co_firstlineno
+    except ValueError:  # in another disk
+        return code.co_filename, code.co_firstlineno
+
+
 class LiveResult(unittest.TextTestResult):
     broken_by_a_part = None  # the last test one of whose subTest() failed: it is told once
+    began = None
+
+    def startTest(self, test):
+        super().startTest(test)
+        self.began = time.monotonic()
 
     def _result(self, test, outcome, error=None):
         name = test.id() if "(" in test.id() else test.id().rsplit(".", 1)[-1]
@@ -66,11 +84,16 @@ class LiveResult(unittest.TextTestResult):
             "outcome": outcome,
             "description": name.removeprefix("test_").replace("_", " ").capitalize(),
         }
+        data["file"], data["starts"] = definition(test)
+        if self.began is not None:
+            data["seconds"] = round(time.monotonic() - self.began, 3)
         if error is not None:
             kind, value, tb = error
             first = str(value).strip().splitlines()[0] if str(value).strip() else kind.__name__
             data["reason"] = first if outcome == "fail" else f"{kind.__name__}: {first}"
-            data["file"], data["line"] = where(test, tb)
+            place, data["line"] = where(test, tb)
+            data["file"] = place or data["file"]
+            data["trace"] = self._exc_info_to_string(error, test)[-LONGEST:]
         emit("result", **data)
 
     def addSuccess(self, test):

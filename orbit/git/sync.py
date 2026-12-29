@@ -18,6 +18,7 @@ from orbit.ui import programs, style
 from orbit.ui.dialogs import Button
 
 REMOTE = "origin"
+PATIENCE = 40  # seconds for a server to answer, when several are asked at the same time
 GAVE_UP = "the user did not want to wait"
 # What Git says when the server wants a sign-in (or the address is wrong): then the menu explains instead.
 _SIGN_IN = (
@@ -296,6 +297,44 @@ def download():
         return
     if merge_into_current(upstream, branch):
         ui.say(t("sync.merge_then_upload"))
+
+
+def news_of(folder):
+    """("behind", commits that the server has and this folder does not), ("same", 0), ("alone", 0) if its branch is not
+    on a server, or ("failed", 0). It can be asked of several folders at the same time."""
+    if not run("rev-parse", "--verify", "--quiet", "@{u}", cwd=folder).ok:
+        return "alone", 0
+    try:
+        done = subprocess.run(
+            command(["fetch", "--quiet"]),
+            cwd=folder,
+            env=_network_env(),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=PATIENCE,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "failed", 0
+    if done.returncode:
+        return "failed", 0
+    behind = int(run("rev-list", "--count", "HEAD..@{u}", cwd=folder).out or 0)
+    return ("behind", behind) if behind else ("same", 0)
+
+
+def look_for_news():
+    """Asks the server what there is, without touching anything of the project."""
+    if not repo.on_a_branch() or not ensure_remote():
+        return
+    fetched = remote_run("fetch", "--quiet", "--tags", REMOTE)
+    if not fetched.ok:
+        explain_failure(fetched)
+        return
+    upstream = f"{REMOTE}/{repo.current_branch()}"
+    behind = _counts(upstream)[0] if run("rev-parse", "--verify", "--quiet", upstream).ok else 0
+    if behind:
+        ui.tell(t("sync.there_is_news", n=behind), warn=True)
+    else:
+        ui.tell(t("sync.nothing_to_bring"))
 
 
 def clone(parent):

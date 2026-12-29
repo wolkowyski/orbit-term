@@ -31,7 +31,7 @@ class Look:
         self.wide = min(WIDEST, usable - 2) if usable > 40 else usable
         self.left = (usable - self.wide) // 2
         self.zones, self.cuts, self.bars = {}, {}, []
-        self.lit, self.logo_at = screen.lit(), None
+        self.lit, self.aimed, self.logo_at = screen.lit(), screen.aimed(), None
         self.shown, self.current = screen.shown(), screen.current()
         self.count = len(screen.projects)
         self.digits = len(str(self.count))
@@ -42,6 +42,9 @@ class Look:
 
     def frame(self):
         options, places = self._options()
+        if self.screen.query():  # as tall as with all of them, so nothing moves
+            found, places = self._found_options()
+            options = found + [""] * (len(options) - len(found))
         needs = self._needs()
         least = needs - max(0, self._rows_of_properties() - 5) if self.rows < 30 and self.count else needs
         for air, framed in AIR:
@@ -52,6 +55,9 @@ class Look:
         room = self.rows - len(under)
         brand = self._brand(max(room - needs, 2 if room > 9 else 0))
         body = self._projects_card(max(3, room - len(brand)))
+        if self.count and not self.shown:  # no project has what was typed: the options go first, if one does
+            tall, rest = len(body) + air + len(options), under[air + len(options) :]
+            under, body, air = [*self._without_projects(places and options, tall), *rest], [], 0
         lines = [*brand, *body, *under]
         top = max(0, (self.rows - len(lines)) // 2)
         margin, first = " " * self.left, top + len(brand)
@@ -62,7 +68,7 @@ class Look:
         after = first + len(body) + air
         self.screen.places = placed(places, after)
         zones = placed(self.zones, first) | {("option", i): place for i, place in self.screen.places.items()}
-        typed_at = after + len(options) + air
+        typed_at = top + len(lines) - 1 - len(box)
         if self.logo_at:
             tall, start, end = self.logo_at
             zones |= placed({(logo.ZONE, row): (row, start, end) for row in range(tall)}, top)
@@ -76,6 +82,14 @@ class Look:
             cuts=placed(self.cuts, first),
             bars=self.bars,
         )
+
+    def _without_projects(self, options, tall):
+        """The options that were found or, if there are none, that there is nothing."""
+        if options:
+            return options + [""] * (tall - len(options))
+        clock, said = self.screen.logo, (t("menu.nothing_with", query=self.screen.query()), t("menu.esc_clears"))
+        clock.shown = True
+        return logo.lost(tall, self.wide, said, clock.moment(self.screen.now()))
 
     def _needs(self):
         """Rows that the projects need so that everything important is in view."""
@@ -102,19 +116,17 @@ class Look:
     def _said(self):
         """The last row: a mistake, what choosing a project does now, or what the marked option is for."""
         screen = self.screen
-        line = ""
+        line, told = "", self.lit if self.lit[0] else self.aimed or self.lit
         if screen.field.message:
             line = screen.field.message
         elif screen.message:
             line = style.red(screen.message)
-        elif self.count and self.current is None and screen.option is None:
-            line = style.red(t("menu.no_matches", query=screen.field.text))
         elif screen.removing:
             line = style.yellow(t("list.remove_mode"))
         elif screen.notice:
             line = screen.notice
-        elif self.lit[0] == "option" and preferences.get("explanations"):
-            line = style.gray(about(f"home:{home.OPTIONS[self.lit[1]]}"))
+        elif told[0] == "option" and preferences.get("explanations"):
+            line = style.gray(about(f"home:{home.OPTIONS[told[1]]}"))
         return "  " + cut(line, self.wide - 4) if line else ""
 
     # --- what else can be done ---
@@ -136,6 +148,19 @@ class Look:
         across = max(1, (self.wide - cards.EDGES + 1) // (longest + 3))
         return self._one_card(range(first), min(across, 3))
 
+    def _found_options(self):
+        """The options that have what was typed, or no rows if none does."""
+        found = self.screen.options()
+        if not found:
+            return [], {}
+        across = min(3, len(found), max(1, (self.wide - 3) // (max(width(self._name(i)) for i in found) + 3)))
+        return self._one_card(found, across)
+
+    def _draw_option(self, position, plain, marked, soft):
+        """Which of the three ways of drawing a row is the one of an option."""
+        here = "option", position
+        return marked if self.lit == here else soft if self.aimed == here else plain
+
     def _cards(self, groups, wides):
         places, blocks, start = {}, [], 0
         for (title, positions), wide in zip(groups, wides, strict=True):
@@ -143,7 +168,7 @@ class Look:
             rows = [cards.top(wide, title, active=active)]
             for position in positions:
                 places[position] = (len(rows), start, start + wide)
-                draw = cards.marked if self.lit == ("option", position) else cards.inside
+                draw = self._draw_option(position, cards.inside, cards.marked, cards.pointed)
                 rows.append(draw(" " + self._name(position), wide, active))
             blocks.append(([*rows, cards.bottom(wide, active=active)], wide))
             start += wide + cards.GAP
@@ -151,15 +176,19 @@ class Look:
 
     def _one_card(self, positions, across):
         active, places = self.lit[0] == "option", {}
-        cell, side = (self.wide - cards.EDGES + 1) // across, cards.edge("│", active)
+        cell = (self.wide - cards.EDGES + 1) // across if across > 1 else self.wide - 2
+        side = cards.edge("│", active)
         rows = [cards.top(self.wide, t("list.options"), active=active)]
-        for first in positions[::across]:
+        for first in range(0, len(positions), across):
             row = ""
             for column, position in enumerate(positions[first : first + across]):
                 start = 1 + column * cell
                 places[position] = (len(rows), start, start + cell if across > 1 else self.wide - 1)
-                name, chosen = " " + self._name(position), self.lit == ("option", position)
-                row += (style.mark(name, cell - 1) if chosen else pad(" " + name, cell - 1)) + " "
+                name = " " + self._name(position)
+                draw = self._draw_option(
+                    position, lambda text, size: pad(" " + text, size), style.mark, style.soft_mark
+                )
+                row += draw(name, cell - 1) + " "
             rows.append(side + pad(row, self.wide - 2) + side)
         return [*rows, cards.bottom(self.wide, active=active)], places
 
@@ -204,7 +233,8 @@ class Look:
             text = self._row(*self.shown[position], sizes, 1 + len(body))
             self.zones["project", position] = (1 + len(body), 0, wide)
             # The one that the properties are about is told from the others also while something else is marked.
-            draw = cards.pointed if position == screen.focus else cards.inside
+            about = screen.focus if screen.option is None or not screen.query() else None
+            draw = cards.pointed if position == about else cards.inside
             draw = cards.marked if self.lit == ("project", position) else draw
             body.append(draw(text, wide, active, danger))
         return body + [cards.inside("", wide, active, danger)] * (fits - len(body))

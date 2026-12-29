@@ -3,7 +3,7 @@
   "home:clone": "Descarga uno con su dirección y lo suma a la lista",
   "home:search": "Un proyecto, una acción o un ajuste, escribiendo una palabra",
   "home:activity": "El mapa de tus commits de todo el año",
-  "home:tools": "Comprobar que no falte nada de lo que usa {app}",
+  "home:tools": "Puertos en uso, novedades de todos los proyectos, espacio y más",
   "home:take_out": "Solo sale de la lista: sus archivos no se tocan",
   "code:menu": "Archivos, búsqueda, tareas marcadas y estadísticas",
   "deps:menu": "Instalar, actualizar y quitar",
@@ -50,5 +50,15 @@
   "app:opening_animation": "El anillo gira y se convierte en el logo",
   "app:logo": "En la pantalla principal, en los menús y al abrir {app}",
   "app:moving_logo": "El satélite gira alrededor. Con un clic en el logo, gira más rápido",
-  "app:pointer_shapes": "Una mano en lo que se puede presionar, una barra donde se escribe. Depende de tu terminal"
+  "app:pointer_shapes": "Una mano en lo que se puede presionar, una barra donde se escribe. Depende de tu terminal",
+  "git:fetch": "Le pregunta a GitHub sin tocar tu proyecto",
+  "deps:install": "Primero mira qué falta: si está todo, no reinstala nada",
+  "deps:add": "Escribes el nombre y ves qué es antes de agregarlo",
+  "deps:remove": "Los eliges de la lista de lo instalado",
+  "tools:check": "Git, Python, el editor, los colores y tus datos",
+  "tools:ports": "Qué programa tiene cada uno, y terminar el que molesta",
+  "tools:news": "Cuáles de tus proyectos tienen algo por traer",
+  "tools:space": "Cuánto se puede borrar en cada proyecto sin perder nada",
+  "tools:problem": "La versión, tu terminal y el último error, para copiar",
+  "tools:terminal": "python tests/run.py"
 }

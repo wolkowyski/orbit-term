@@ -11,7 +11,7 @@ from orbit import stacks, ui
 from orbit.core import project as P
 from orbit.core import python, test_results
 from orbit.i18n import t
-from orbit.project import launch_screen, live_tests, venvs
+from orbit.project import launch_screen, live_tests, running, venvs
 from orbit.project.live_run import LiveRun
 from orbit.stacks import START, TEST
 from orbit.system import edit, instead_of, open_page
@@ -117,13 +117,16 @@ def prepare(task, tests=False):
 
 def run_task(task):
     """Runs a task with its output on screen. Returns its exit code, or None if it was stopped or could not run."""
+    apart = P.current.separate_terminal and task.kind == START
+    if apart and not _is_wanted_twice():
+        return None
     ready = prepare(task)
     if ready is None:
         return None
     command, folder, variables = ready
     if task.source == "Web":
         _open_page(command)
-    if P.current.separate_terminal and task.kind == START:
+    if apart:
         launch_screen.run(shown(task), command, folder, variables)
         return None
     try:
@@ -132,6 +135,19 @@ def run_task(task):
         ui.say(style.red(t("run.could_not_run", error=error)))
         return None
     return _watch(process, task)
+
+
+def _is_wanted_twice():
+    """Whether to start it, if it is already running: one may only have forgotten it."""
+    there = running.of(P.current.folder_text) if ui.current().full_screen else []
+    if not there:
+        return True
+    said = [t("run.already", name=P.current.name, time=running.clock(there[-1].seconds()))]
+    buttons = [Button(t("run.see_it"), "see"), Button(t("run.another_one"), "again"), Button(t("common.back"), "no")]
+    key, _ = ui.dialog(t("main.option_start"), said, buttons, esc="no")
+    if key == "see":
+        launch_screen.look(there[-1])
+    return key == "again"
 
 
 def _free_port():
@@ -212,13 +228,13 @@ def _start_another(program):
 
 def _live_command(task, only=None):
     """The task written so that its results can be read while it runs, or one test of it (or several, for unittest)."""
+    names = only if isinstance(only, list) else [only] if only else []
     if task.live == "unittest":
         where = P.current.tests or task.command[-1]
         top = "." if (P.folder() / where / "__init__.py").is_file() else where
-        names = only if isinstance(only, list) else [only] if only else []
         return task._replace(command=["python", str(UNITTEST_HELPER), where, top, *names])
     if task.live == "pytest":
-        return task._replace(command=[*task.command, "-p", "orbit_live", *([only] if only else [])])
+        return task._replace(command=[*task.command, "-p", "orbit_live", *names])
     if task.live in ("vitest", "jest"):
         command = [*task.command, *(["--"] if task.command[0] == "npm" else [])]
         command.append("--verbose" if task.live == "jest" else "--reporter=verbose")
@@ -275,7 +291,7 @@ def _run_live(task, only):
             title,
             LiveRun(task.live, _go_module(folder)),
             lambda failure: _open_failure(folder, failure),
-            lambda run: ui.view([color_test_output(line) for line in run.output]),
+            lambda run: ui.view([color_test_output(line) for line in run.output], last=False),
         )
         process.wait()
     except KeyboardInterrupt:

@@ -22,7 +22,7 @@
         ],
         [
           "Esc",
-          "volver, o borrar lo escrito"
+          "dejar de moverse con el teclado; después, volver"
         ],
         [
           "Inicio Fin",
@@ -48,6 +48,10 @@
         [
           "F1",
           "esta ayuda"
+        ],
+        [
+          "F2",
+          "los programas en marcha"
         ]
       ]
     },

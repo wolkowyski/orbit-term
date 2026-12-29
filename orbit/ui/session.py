@@ -48,33 +48,43 @@ class Session:
         """How tall the window is (a common height in plain text)."""
         return self.terminal.size()[1] if self.full_screen else 24
 
-    def run(self, screen, slide=0):
-        """Shows a screen and returns its result."""
-        screen.session = self
+    def run(self, screen):
+        """Shows a screen and returns its result. It slides in from the right if it is deeper than the last one, and
+        from the left if it was already on the way here."""
+        screen.session, slide = self, self._direction(screen)
         if self._going_to is not None and not self._arrived(screen):
             screen.leave()
             if screen.done:
                 return screen.result
         self._going_to = None
+        if (head := screen.head()) and self._trail:
+            head.way = self._trail[-1][1] or self.way_of(head)
         return run(screen, self.terminal, self.painter, slide=slide if self.slides else 0)
 
     def run_home(self, screen):
         """The first screen (the list of projects): coming back to it slides in from the left."""
-        slide = -1 if self._trail else 0
-        self._trail, self._going_to = [], None
-        return self.run(screen, slide=slide)
+        home = screen.signature()
+        self._trail = [(home, ()), *(step for step in self._trail if step[0] != home)]
+        self._going_to = None
+        return self.run(screen)
+
+    def back_to(self, screen):
+        """One that had others over it is the one that is seen again."""
+        self._direction(screen)
 
     def _direction(self, screen):
-        """1 for a menu not seen on the way here (deeper), -1 for one seen before (back), 0 for the same menu
-        drawn again after one of its actions."""
+        """1 for a screen not seen on the way here (deeper), -1 for one seen before (back), 0 for the same one drawn
+        again after one of its actions, and for the ones that only come over another."""
         mark, marks = screen.signature(), [mark for mark, _ in self._trail]
+        if mark is None:
+            return 0
         if mark in marks:
             place = marks.index(mark)
             del self._trail[place + 1 :]
             return 0 if place == len(marks) - 1 else -1
         head = screen.head()
-        self._trail.append((mark, self.way_of(head) if head and not screen.asks else ()))
-        return 1
+        self._trail.append((mark, self.way_of(head) if head and not getattr(screen, "asks", False) else ()))
+        return 1 if marks else 0
 
     # --- the way at the top of the screens ---
 
@@ -230,11 +240,7 @@ class Session:
         """A menu. Returns the chosen key."""
         screen = screen_class(entries, header=header, **options)
         if self.full_screen:
-            screen.notice = self.take_notice()
-            slide = self._direction(screen)
-            if head := screen.head():
-                head.way = self._trail[-1][1] or self.way_of(head)
-            return self.run(screen, slide=slide)
+            return self.show_menu(screen)
         for line in screen.plain_lines():
             self._print(line)
         valid = screen.plain_keys()
@@ -246,12 +252,16 @@ class Session:
             if answer:
                 self._print(style.red(t("common.invalid_option")))
 
+    def show_menu(self, screen):
+        screen.notice = self.take_notice()
+        return self.run(screen)
+
     def check(self, things, go, marked=None, header=()):
         """A list to mark several things. Returns the positions of the marked ones, or None."""
         from orbit.ui import checklist
 
         screen = checklist.Checklist(things, go, marked, header)
-        return self.run(screen, slide=1) if self.full_screen else checklist.plain(self, screen)
+        return self.run(screen) if self.full_screen else checklist.plain(self, screen)
 
     def dialog(self, title, lines, buttons, **options):
         """A question in the middle of the screen. Returns (key of the button, value typed or None)."""

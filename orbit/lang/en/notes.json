@@ -3,7 +3,9 @@
   "field": "What is left to do",
   "pending": "To do",
   "done": "Done",
-  "clear_done": "Clear what is done",
-  "help_bar": "[↑↓] move  [Enter] mark  [Del] delete  [Esc] back",
-  "empty": "There is nothing written down yet."
+  "clear_done": "Delete what is done ({n})",
+  "help_bar": "[↑↓←→] move  [Enter] done or to do  [Ctrl+E] change  [Del] delete  [Esc] back",
+  "empty": "Nothing to do",
+  "nothing_done": "Nothing yet",
+  "change": "Change the note"
 }

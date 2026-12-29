@@ -26,5 +26,8 @@
   "trash": "Papelera",
   "pointer": "Barras, enlaces y textos que se deslizan",
   "cursor": "El cursor del texto",
-  "settings": "Los ajustes, el logo y abrir con otros programas"
+  "settings": "Los ajustes, el logo y abrir con otros programas",
+  "keyboard": "Teclado y mouse, de a uno",
+  "running": "Programas en marcha",
+  "tools": "Herramientas y dos Orbit abiertos"
 }

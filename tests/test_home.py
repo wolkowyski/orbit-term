@@ -174,7 +174,7 @@ class ListTests(ProgramTestCase):
     def test_no_results_and_a_number_that_is_not_there(self):
         self.run_program(
             *text("xyz"),
-            assert_on_screen("No option has «xyz»"),
+            assert_on_screen("Nothing with «xyz»"),
             enter(),
             esc(),
             *text("99"),
@@ -218,19 +218,19 @@ class ListTests(ProgramTestCase):
             key("left"),
             key("left"),
             key("backspace"),
-            wait_for("▌ 2    Zeta"),
+            wait_for("▎ 2    Zeta"),
             lambda t: self.assertTrue(t.screen.cursor_visible) or [],
             ctrl("a"),
             *text("dem"),
-            assert_on_screen("▌ 1    Demo"),
+            assert_on_screen("▎ 1    Demo"),
             esc(),
             LEAVE,
         )
 
-    def test_a_number_lights_up_the_project_it_chooses(self):
+    def test_a_number_marks_the_project_it_chooses(self):
         self.run_program(
             char("2"),
-            assert_on_screen("▌ 2    Zeta"),
+            assert_on_screen("▎ 2    Zeta"),
             *text("7"),
             lambda t: self.assertIsNone(t.screen.find("▌")) or [],
             enter(),
@@ -243,7 +243,8 @@ class ListTests(ProgramTestCase):
         self.run_program(lambda t: self.assertRegex(t.screen.text(), r"│  Add a project") or [], LEAVE)
 
     def test_typing_the_name_of_an_option_marks_it_and_leaves_the_list(self):
-        self.run_program(*text("exi"), assert_on_screen("▌ Exit"), assert_on_screen("Demo"), enter())
+        no_projects = lambda t: self.assertIsNone(t.screen.find("Demo")) or []  # noqa: E731
+        self.run_program(*text("exi"), assert_on_screen("▎ Exit"), no_projects, enter())
 
     def test_the_properties_of_the_marked_project_are_in_the_same_card(self):
         folder = {"Demo": self.folder.name, "Zeta": self.other.name}
@@ -334,12 +335,15 @@ class ListTests(ProgramTestCase):
             ctrl("k"),
             *text("zet"),
             enter(),
-            assert_on_screen("Zeta"),
+            assert_on_screen("Orbit › Zeta"),
             esc(),
-            ctrl("k"),
+            assert_on_screen("› zet"),  # back in the search, with what was typed ready to be changed
             *text("activity"),
             enter(),
-            assert_on_screen("Your activity"),
+            assert_on_screen("Orbit › Your activity"),
+            esc(),
+            assert_on_screen("Orbit › Search everything"),
+            esc(),
             esc(),
             LEAVE,
         )
@@ -550,6 +554,9 @@ class SearchEverywhereTests(ProgramTestCase):
             enter(),
             assert_on_screen("Write something down"),
             esc(),
+            assert_on_screen("Search everything"),
+            esc(),
+            esc(),
             esc(),
             LEAVE,
         )
@@ -561,14 +568,13 @@ class SearchEverywhereTests(ProgramTestCase):
             *text("statistics"),
             enter(),
             enter(),
-            ctrl("k"),
+            esc(),
             assert_on_screen("Used recently"),
             on_text("Statistics"),
             enter(),
             *text("to-do"),
             enter(),
-            esc(),
-            esc(),
+            *[esc()] * 4,
             LEAVE,
         )
         self.assertEqual(recents.get(str(self.folder)), ["notes:open", "code:stats"])
@@ -609,12 +615,21 @@ class NotesTests(ProgramTestCase):
             esc(),
             *text("to-do"),
             enter(),
-            on_text("Unmark all"),
-            assert_on_screen("□ buy bread"),
+            assert_on_screen("Done (1)"),
+            on_text("buy bread"),
+            assert_on_screen("○ buy bread"),
+            assert_on_screen("To do (1)"),
             on_text("Mark all"),
-            assert_on_screen("■ buy bread"),
-            key("home"),
-            key("delete"),
+            assert_on_screen("✓ buy bread"),
+            on_text("Unmark all"),
+            assert_on_screen("○ buy bread"),
+            on_text("buy bread", "move"),
+            on_text("✎"),
+            *text(" and milk"),
+            enter(),
+            on_text("bread and milk", "move"),
+            on_text("✕"),
+            assert_on_screen("Nothing to do"),
             esc(),
             esc(),
             LEAVE,

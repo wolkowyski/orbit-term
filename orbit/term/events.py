@@ -26,8 +26,8 @@ class Key(namedtuple("Key", "name char ctrl shift alt", defaults=("", False, Fal
 class Mouse(namedtuple("Mouse", "x y kind double wheel", defaults=(False, 0))):
     """A mouse event in window coordinates (column x, row y, both from 0).
 
-    kind: "press" (left button goes down), "release", "drag" (moves with the button down), "move", "wheel" or "tilt"
-    (the wheel that goes sideways, or the usual one with Shift).
+    kind: "press" (left button goes down), "release", "drag" (moves with the button down), "move", "wheel", "tilt"
+    (the wheel that goes sideways, or the usual one with Shift) or "leave" (it is not over the window any more).
     `double`: the press is the second one of a double click (when the system says so).
     `wheel`: 1 up or to the left, -1 down or to the right."""
 

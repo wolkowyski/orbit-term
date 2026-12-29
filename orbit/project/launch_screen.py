@@ -1,9 +1,13 @@
 """What is seen after starting a program in a terminal of its own: that it is open there, what it runs and how it goes.
-One can go back at any moment: the program does not depend on Orbit."""
+One can go back at any moment: the program does not depend on
+this screen, and the panel at the top of all of them (ui/dock.py) has it until it ends."""
 
 from orbit import ui
+from orbit.core import project as P
 from orbit.i18n import t
+from orbit.project import running
 from orbit.project.own_terminal import Launched
+from orbit.project.running import clock
 from orbit.ui import buttons, cards, style
 from orbit.ui.menu_look import block_of
 from orbit.ui.screen import Frame, Screen
@@ -34,20 +38,14 @@ SAID = {
 }
 
 
-def clock(seconds):
-    """«0:42»."""
-    return f"{int(seconds) // 60}:{int(seconds) % 60:02}"
-
-
 class LaunchScreen(Screen):
     """Finishes with "again" to start it once more, or with None."""
 
-    def __init__(self, launched, shown, folder):
+    def __init__(self, launched, shown, folder, name=""):
         super().__init__()
-        self.launched, self.shown, self.folder = launched, shown, str(folder)
+        self.launched, self.shown, self.folder, self.name = launched, shown, str(folder), name
         self.state = launched.state()
         self.focus, self.hover = 0, None  # the button with the keyboard, and the one under the mouse
-        self.mouse_mode = False
         self.keys_help = t("run.help_bar")
 
     def labels(self):
@@ -71,9 +69,17 @@ class LaunchScreen(Screen):
             wake = min(wake or now + LOOK_AGAIN, now + LOOK_AGAIN)
         return moved or changed, wake
 
+    def moves(self, key):
+        return key.name in ("left", "right", "tab")
+
+    def wakes(self, key):
+        return self.mouse_mode and self.hover is None and (self.moves(key) or key.name == "enter")
+
+    def lets_go(self):
+        return True
+
     def on_key(self, key):
         super().on_key(key)
-        self.mouse_mode = False
         if key.name in ("left", "right", "tab"):
             self.focus = 1 - self.focus
         elif key.name == "enter":
@@ -84,7 +90,7 @@ class LaunchScreen(Screen):
             self.press("stop")
 
     def on_mouse(self, mouse, line, frame):
-        self.mouse_mode, zone = True, frame.zone_at(line, mouse.x)
+        zone = frame.zone_at(line, mouse.x)
         self.hover = zone if isinstance(zone, int) else None
         if mouse.kind == "press" and self.hover is not None:
             self.press(self.labels()[self.hover][0])
@@ -105,7 +111,7 @@ class LaunchScreen(Screen):
     def render(self, columns, rows):
         left, wide = block_of(columns, WIDEST)
         room, airy = wide - cards.EDGES - 2, [""] if rows > 18 else []
-        head = style.head(*ui.current().place)
+        head = style.head(*(ui.current().place or (self.name, t("main.option_start"))))
         said = split_rows_by_words(t(SAID[self.state]), room)
         body = [*airy, style.green("✓ " + t("run.opened_separate")), ""]
         facts, cuts = self._facts(room, len(body))
@@ -127,17 +133,35 @@ class LaunchScreen(Screen):
 
 def run(shown, command, folder, variables):
     """Runs a command in a terminal of its own. `shown`: how it is written."""
-    while True:
-        try:
-            launched = Launched(shown, command, folder, variables)
-        except OSError as error:
-            ui.say(style.red(t("run.could_not_run", error=error)))
-            return
-        try:
-            if not ui.current().full_screen:
-                ui.say(style.green("✓ " + t("run.opened_separate")))
-                return
-            if ui.run(LaunchScreen(launched, shown, folder)) != "again":
-                return
-        finally:
-            launched.forget()
+    if ui.current().full_screen:
+        project = P.current
+        _started(lambda: running.Program(project.folder_text, project.name, shown, command, folder, variables))
+        return
+    try:
+        Launched(shown, command, folder, variables).forget()
+        ui.say(style.green("✓ " + t("run.opened_separate")))
+    except OSError as error:
+        ui.say(style.red(t("run.could_not_run", error=error)))
+
+
+def start_again(program):
+    _started(program.again)
+    ui.pause_if_unseen()
+
+
+def _started(start):
+    try:
+        program = start()
+    except OSError as error:
+        ui.say(style.red(t("run.could_not_run", error=error)))
+        return
+    look(program)
+
+
+def look(program):
+    """How it goes. Going back from here does not stop it: it is still in the panel of the top."""
+    screen = LaunchScreen(program.launched, program.shown, program.how[1], program.name)
+    if ui.run(screen) == "again":
+        start_again(program)
+    elif program.state() == "badly":
+        running.forget(program)  # it was seen here: no need of a warning

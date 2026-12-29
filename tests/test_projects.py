@@ -182,7 +182,8 @@ class SettingsTests(UITestCase):
     def test_text_value_is_typed_in_its_row_and_saved(self):
         self.install(
             enter(),
-            assert_on_screen("Enter saves"),
+            assert_on_screen("Save (Enter)"),
+            assert_on_screen("Where the version is written"),  # what it is for stays while it is typed
             ctrl("a"),
             *text("docs/version.txt"),
             enter(),

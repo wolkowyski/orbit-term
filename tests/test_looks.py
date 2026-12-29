@@ -290,7 +290,7 @@ class TransitionTests(UITestCase):
     def test_deeper_back_and_the_same_menu_again(self):
         session = self.session()
         main, git, commit = self.menu_of("Git", "Settings"), self.menu_of("Commit", "Branches"), self.menu_of("Yes")
-        self.assertEqual(session._direction(main), 1)
+        self.assertEqual(session._direction(main), 0)  # there was nothing before it
         self.assertEqual(session._direction(git), 1)
         self.assertEqual(session._direction(self.menu_of("Commit", "Branches")), 0)  # after one of its actions
         self.assertEqual(session._direction(commit), 1)
@@ -300,6 +300,7 @@ class TransitionTests(UITestCase):
     def test_a_slide_draws_the_menu_moving_into_place(self):
         session = self.install(enter())
         session.slides = True
+        session._direction(self.menu_of("The one before"))
         frames = []
         original = self.terminal.write
         self.terminal.write = lambda data: (frames.append(data), original(data))

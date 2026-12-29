@@ -63,6 +63,14 @@ def remember_repeated(project_key, repeated, failures):
         _write(data)
 
 
+def forget(project_key):
+    """How the last run ended is not said any more. The ones before it are still known."""
+    data = _read()
+    if isinstance(data.get(project_key), dict):
+        data[project_key] = {"history": history(project_key)[:-1]}
+        _write(data)
+
+
 def _write(data):
     try:
         files.write_json(_path(), data)
