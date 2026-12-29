@@ -27,6 +27,7 @@ SIDE_ALONE = 46  # and when there is one card: a menu is not wider only for a lo
 # What goes under the options, from the most comfortable: (the box to search has its frame, there are rows in between)
 UNDER = ((True, True), (False, True), (False, False))
 ROOMY = 24  # rows of a window from which nothing loses its frame nor its air: a long list has a bar
+TOOL = 3  # columns of the small buttons of a row
 SAVE, CANCEL = "@save", "@cancel"  # the buttons under a value that is being typed in its row
 NO_FIT, SMALLER, WHOLE = range(3)  # how a menu fits in a window
 # (columns of cards, columns of options in each card, with frames)
@@ -283,29 +284,9 @@ class MenuLook:
         if self.menu.query():
             now = None
 
-        def button(number, text, size):
-            if number == now and text == names[number]:
-                return style.box(text, True)
-            return style.box(text, False, lit=self.lit == ("@tab", number)) if size else ""
-
-        if buttons.size(names) <= self.wide:
-            row, start = "", (self.wide - buttons.size(names)) // 2
-            for number, name in enumerate(names):
-                self._tab_places[number] = start, start + width(name) + buttons.PADDING
-                row = pad(row, start) + button(number, name, 1)
-                start += width(name) + buttons.PADDING + buttons.GAP
-            return [row, ""]
-        here = self.menu.tab
-        count = f"{here + 1}/{len(names)}"
-        name = cut(names[here], max(4, self.wide - 20))
-        size = 2 * (5 + buttons.GAP) + width(name) + buttons.PADDING + 2 + width(count)
-        first = max(0, (self.wide - size) // 2)
-        before, following = (here - 1) % len(names), (here + 1) % len(names)
-        after = first + 5 + buttons.GAP + width(name) + buttons.PADDING + buttons.GAP
-        self._tab_places = {before: (first, first + 5), following: (after, after + 5)}
-        gap = " " * buttons.GAP
-        parts = button(before, "‹", 1), style.box(name, now is not None), button(following, "›", 1)
-        return [" " * first + gap.join(parts) + f"  {style.gray(count)}", ""]
+        lit = self.lit[1] if isinstance(self.lit, tuple) and self.lit[0] == "@tab" else None
+        row, self._tab_places = buttons.tabs(names, self.menu.tab, lit, self.wide, off=now is None)
+        return [row, ""]
 
     def _buttons(self, airy):
         """The rows of the buttons under the options, and where each one is."""
@@ -443,6 +424,8 @@ class MenuLook:
 
     def _option(self, entry, group, room, names, corner):
         """« 3  Name              extra »."""
+        if entry.tools:
+            return self._with_tools(entry, group, room, names, corner)
         lead = f" {style.yellow(entry.number.rjust(self.digits))}  " if group.lead > 1 else " "
         room -= group.lead
         side = group.extra if names else 0
@@ -464,6 +447,20 @@ class MenuLook:
             start = group.lead + names + BESIDE
             extra = self._slide((entry.key, "extra"), entry.extra, side, corner, start)
             text = pad(text, start) + (extra if "\033[" in entry.extra else style.gray(extra))
+        return text
+
+    def _with_tools(self, entry, group, room, names, corner):
+        """Its row, that ends with its small buttons while it is marked."""
+        tools, (row, column) = entry.tools, corner
+        plain = copy(entry)
+        plain.tools = ()
+        room -= TOOL * len(tools)
+        text = pad(self._option(plain, group, room, names, corner), room)
+        for number, (action, sign) in enumerate(tools if entry.key == self.lit else ()):
+            zone, start = ("@tool", entry.key, action), column + room + TOOL * number
+            self.zones[zone] = (row, start, start + TOOL)
+            on = self.menu.mouse_mode and self.menu.hover == zone
+            text += style.box(sign, True).replace("  ", " ") if on else f" {style.gray(sign)} "
         return text
 
     def _slide(self, part, text, room, corner, start, shown=None):

@@ -176,7 +176,8 @@ class Look:
 
     def _one_card(self, positions, across):
         active, places = self.lit[0] == "option", {}
-        cell, side = (self.wide - cards.EDGES + 1) // across, cards.edge("│", active)
+        cell = (self.wide - cards.EDGES + 1) // across if across > 1 else self.wide - 1
+        side = cards.edge("│", active)
         rows = [cards.top(self.wide, t("list.options"), active=active)]
         for first in range(0, len(positions), across):
             row = ""

@@ -3,12 +3,11 @@ one is a card, with a bar when there is more than what is in view. In a narrow w
 list. What the detail says can be selected with the mouse and copied."""
 
 from orbit.i18n import t
-from orbit.ui import buttons, cards, clip, style
-from orbit.ui.pointer import inside
+from orbit.ui import buttons, cards, style
 from orbit.ui.screen import Frame, Screen
 from orbit.ui.scrollbar import Bar
-from orbit.ui.selection import TextSelection
-from orbit.ui.text import cut, highlight_range, sanitize, width, window
+from orbit.ui.selection import Area
+from orbit.ui.text import cut, sanitize, width, window
 
 SIDE_FROM = 92  # width from which the detail goes beside the list
 BACK = "back"
@@ -33,6 +32,7 @@ class SplitScreen(Screen):
 
     crumbs, right, list_title = (), "", ""
     keys = {}
+    tabs = ()  # names of the buttons that change what is in the list: `tab` is the number of the one in view
     list_part = 0.5  # how much of the width the list takes
 
     def __init__(self, selected=0):
@@ -40,10 +40,11 @@ class SplitScreen(Screen):
         self.selected = selected  # position among the rows that can be chosen
         self.top, self.follow = 0, True  # the first row in view, and whether the view goes after the marked one
         self.list_left = self.detail_top = self.detail_left = 0
-        self.selection, self._detail_at = TextSelection(), None  # of the detail, and where its text is
+        self.area = Area()  # the text of the detail, that can be selected
+        self.tab = 0
         self.hover = None
         self.message = ""
-        self._details, self._detail_shown = {}, []  # the ones already read, and the lines of the one in view
+        self._details = {}  # the ones already read
         self._choosable = []  # keys of the rows, as they were last drawn
         self._list_size = 0, 0  # how many rows there are, and how many are in view
         self._detail_from = True, 0  # (it is beside the list and not under it, its first column or row)
@@ -92,7 +93,7 @@ class SplitScreen(Screen):
     def _from_the_beginning(self):
         """The detail is about another thing now."""
         self.detail_top = self.detail_left = 0
-        self.selection.clear()
+        self.area.clear()
 
     # --- keys and mouse ---
 
@@ -107,10 +108,11 @@ class SplitScreen(Screen):
         spec = key.spec()
         steps = {"up": -1, "down": 1, "pageup": -self._page, "pagedown": self._page, "home": -(10**6), "end": 10**6}
         if key.is_ctrl("c"):
-            if not self.selection.active():
+            if not self.area.active():
                 raise KeyboardInterrupt
-            lines = self._detail_shown
-            self.message = clip.copy(self.selection.text(lines, [False] * len(lines)))
+            self.message = self.area.copy()
+        elif self.tabs and spec in ("left", "right", "tab", "shift+tab"):
+            self.show_tab(self.tab + (1 if spec in ("right", "tab") else -1))
         elif spec in steps:
             self.select(self.selected + steps[spec])
         elif spec in ("shift+up", "shift+down"):
@@ -129,25 +131,19 @@ class SplitScreen(Screen):
             else:
                 self.scroll_to(self.top - mouse.wheel)
             return
-        if self.selection.dragging:
-            if mouse.kind == "drag":
-                self.selection.drag(self._place_of(mouse.x, mouse.y))
-                return
-            self.selection.release()
+        if self.area.takes(mouse, line):
+            self.message = ""
+            return
         zone = frame.zone_at(line, mouse.x)
         self.hover = zone if isinstance(zone, tuple) else None
-        if mouse.kind != "press":
+        if mouse.kind != "press" or self.hover is None:
             return
         self.message = ""
-        if inside(frame.reading, line, mouse.x):
-            self.selection.press(self._place_of(mouse.x, mouse.y), self._detail_shown, mouse.double)
-            return
-        self.selection.clear()
-        if self.hover is None:
-            return
         kind, value = self.hover
         if value == BACK:
             self.finish(None)
+        elif kind == "tab":
+            self.show_tab(value)
         elif kind == "row":
             self.select(value)
             if mouse.double:
@@ -159,17 +155,13 @@ class SplitScreen(Screen):
         beside, first = self._detail_from
         return mouse.x >= first if beside else mouse.y >= first
 
-    def _place_of(self, x, y):
-        """(line, column) of the text of the detail that is there, or the closest one."""
-        first, _, left, _ = self._detail_at
-        line = max(0, min(len(self._detail_shown) - 1, self.detail_top + y - first))
-        return line, max(0, self.detail_left + x - left)
-
     def pull(self, x, y):
-        if not self.selection.dragging:
-            return 0
-        first, last, _, _ = self._detail_at
-        return 1 if y < first else -1 if y > last else 0
+        return self.area.pull(y)
+
+    def show_tab(self, number):
+        self.tab = number % len(self.tabs)
+        self.selected = self.top = self.list_left = 0
+        self._from_the_beginning()
 
     def on_tilt(self, step, mouse):
         if not self._over_the_detail(mouse):
@@ -203,6 +195,12 @@ class SplitScreen(Screen):
         head.way = self.session.way_of(head) if self.session else head.crumbs
         header = [head.line(wide), *([""] if rows > 24 else [])]
         header += self.head_lines(wide)
+        places = {}
+        if self.tabs:
+            lit = self.hover[1] if self.hover and self.hover[0] == "tab" else None
+            row, places = buttons.tabs(self.tabs, self.tab, lit, wide)
+            places = {("tab", number): (len(header), *place) for number, place in places.items()}
+            header += [row, *([""] if rows > 24 else [])]
         body = self.rows()
         self._choosable = [key for _, key in body if key is not None]
         self.selected = max(0, min(self.selected, len(self._choosable) - 1))
@@ -210,7 +208,7 @@ class SplitScreen(Screen):
         height = max(5, rows - len(header) - len(footer))
         under = 0 if beside else max(0, min(height - LIST_ROWS, height // 2))
         under = under if under > 3 else 0
-        zones = {key: (row + len(header) + height, a, b) for key, (row, a, b) in zones.items()}
+        zones = {key: (row + len(header) + height, a, b) for key, (row, a, b) in zones.items()} | places
         cuts, bars = {}, []
         lines = self._list(body, height - under, room, len(header), (zones, cuts, bars))
         self._page = max(1, height - under - 3)
@@ -220,6 +218,9 @@ class SplitScreen(Screen):
         elif under:
             corner = len(header) + height - under, 0
             lines += self._detail_card(wide, under, corner, bars)
+        if self.area.place:
+            first, last, start, end = self.area.place
+            self.area.place = first, last, start + left, end + left
         self._detail_from = beside, left + room + cards.GAP if beside else len(header) + height - under
         for bar in bars:
             if bar.lying:
@@ -232,17 +233,9 @@ class SplitScreen(Screen):
             cursor=(cursor[0] + len(header) + height, cursor[1] + left) if cursor else None,
             cuts={key: (row, a + left, b + left) for key, (row, a, b) in cuts.items()},
             bars=bars,
-            still={("row", self.selected)},
-            reading=self._reading(left),
+            still={("row", self.selected), ("tab", self.tab)},
+            reading=self.area.place,
         ).with_way(head, 0, left, wide)
-
-    def _reading(self, left):
-        """The place of the text of the detail."""
-        if self._detail_at is None:
-            return None
-        first, last, start, end = self._detail_at
-        self._detail_at = first, last, start + left, end + left
-        return self._detail_at
 
     def _list(self, body, height, room, first, found):
         """The part of the list in view, always with the marked row in it. What it has goes to `found`: (zones, cuts,
@@ -285,35 +278,27 @@ class SplitScreen(Screen):
 
     def _detail_card(self, columns, height, corner, bars):
         key, room = self.current(), columns - cards.EDGES
-        self._detail_at, self._detail_shown = None, []
         if key is None:
+            self.area.show([], None)
             return cards.card([], columns, height=height)
         if (key, room) not in self._details:
             lines = [sanitize(line) for line in self.detail(key, room)]
             self._details[key, room] = lines, max(map(width, lines), default=0)
         (lines, longest), inner = self._details[key, room], height - 2
-        self._detail_shown = lines
         self.detail_top = max(0, min(self.detail_top, len(lines) - inner))
         self.detail_left = max(0, min(self.detail_left, longest - room))
-        shown = [
-            self._with_selection(number, line)
-            for number, line in enumerate(lines[self.detail_top : self.detail_top + inner], self.detail_top)
-        ]
+        (row, column), seen = corner, lines[self.detail_top : self.detail_top + inner]
+        place = (row + 1, row + len(seen), column + 2, column + 2 + room) if seen else None
+        self.area.show(lines, place, self.detail_top, self.detail_left)
+        shown = [self.area.painted(number, line) for number, line in enumerate(seen, self.detail_top)]
         if self.detail_left:
             shown = [window(line, self.detail_left, room + 1) for line in shown]
-        row, column = corner
-        if shown:
-            self._detail_at = row + 1, row + len(shown), column + 2, column + 2 + room
         bars.append(
             Bar(column + columns - 1, row + 1, inner, len(lines), inner, self.detail_top, self.scroll_detail_to)
         )
         slide = self.slide_detail_to
         bars.append(Bar(row + height - 1, column + 2, room, longest, room, self.detail_left, slide, lying=True))
         return cards.card([cut(line, room) for line in shown], columns, self.title_of(key), height=height)
-
-    def _with_selection(self, number, line):
-        span = self.selection.range_in_row(number, width(line))
-        return highlight_range(line, *span, style.SELECTION if style.enabled() else style.INVERSE) if span else line
 
     def _footer(self, wide, airy):
         """(lines, zones, cursor), counted from the first of its lines: what the screen has to say, its buttons and

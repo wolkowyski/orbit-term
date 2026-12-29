@@ -2,7 +2,7 @@
 
 from orbit import actions, app_settings, catalog, i18n, ui
 from orbit.constants import env
-from orbit.core import preferences, recents
+from orbit.core import preferences, recents, test_results
 from orbit.core import project as P
 from orbit.home import HomeScreen, Reader, in_order, plain_home
 from orbit.i18n import t
@@ -122,6 +122,8 @@ def project_menu(data):
                     rows.append(item(action_id, t(label), extra, about=actions.get(action_id).about()))
             if not status.has_git:
                 rows.append(Entry(key="git:menu", label=t("main.start_git"), foot=True))
+            if status.tests and not status.tests[0]:
+                rows.append(Entry(key="@forget", label=t("main.forget_tests"), foot=True))
             rows += [Entry(key="@search", label=t("main.search_title"), foot=True), back()]
             choice = ui.menu(
                 rows,
@@ -140,6 +142,8 @@ def project_menu(data):
             ui.clear()
             if choice == "@search":
                 search_everything()
+            elif choice == "@forget":
+                test_results.forget(P.current.folder_text)
             elif choice != "@again":
                 actions.run(choice)
     finally:

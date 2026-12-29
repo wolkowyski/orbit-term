@@ -2,7 +2,8 @@
 
 import time
 
-from orbit.ui.text import columns_to_index, strip_ansi, width, word_at
+from orbit.ui import clip, style
+from orbit.ui.text import columns_to_index, highlight_range, strip_ansi, width, word_at
 
 DOUBLE_CLICK_SECONDS = 0.4  # two clicks on the same spot within this time are a double click
 
@@ -100,3 +101,61 @@ class TextSelection:
             else:
                 lines.append(piece)
         return "\n".join(line.rstrip() for line in lines)
+
+
+class Area(TextSelection):
+    """A text in a part of the screen, that may be longer and wider than its place, and what is selected of it.
+
+    lines: all of it.  place: (first row, last row, first column, column after the last) of what is in view.  top, left:
+    the first line and the first column in view."""
+
+    def __init__(self):
+        super().__init__()
+        self.lines, self.place, self.top, self.left = [], None, 0, 0
+        self.out = 0  # rows of the screen over the window, if it does not fit in it
+
+    def show(self, lines, place, top=0, left=0):
+        """What is drawn now. Another text has nothing selected."""
+        if lines is not self.lines and lines != self.lines:
+            self.clear()
+        self.lines, self.place, self.top, self.left = lines, place, top, left
+
+    def _at(self, x, y):
+        """(line, column) of the text that is there, or the closest one."""
+        first, _, start, _ = self.place
+        return max(0, min(len(self.lines) - 1, self.top + y - first)), max(0, self.left + x - start)
+
+    def takes(self, mouse, row):
+        """True if a mouse event was to select something of here. row: the one of the screen where the mouse is."""
+        if self.dragging:
+            if mouse.kind == "drag":
+                self.drag(self._at(mouse.x, mouse.y + self.out))
+                return True
+            self.release()
+        if mouse.kind != "press":
+            return False
+        if row is None or self.place is None or not self.lines:
+            self.clear()
+            return False
+        first, last, start, end = self.place
+        if not (first <= row <= last and start <= mouse.x < end):
+            self.clear()
+            return False
+        self.out = row - mouse.y
+        self.press(self._at(mouse.x, row), self.lines, mouse.double)
+        return True
+
+    def pull(self, y):
+        """1 or -1 if the mouse is over or under it while something is being selected."""
+        if not self.dragging or self.place is None:
+            return 0
+        return 1 if y + self.out < self.place[0] else -1 if y + self.out > self.place[1] else 0
+
+    def painted(self, number, line):
+        """A line with what is selected of it."""
+        span = self.range_in_row(number, width(line))
+        return highlight_range(line, *span, style.SELECTION if style.enabled() else style.INVERSE) if span else line
+
+    def copy(self):
+        """Copies it and returns what to say."""
+        return clip.copy(self.text(self.lines, [False] * len(self.lines)))

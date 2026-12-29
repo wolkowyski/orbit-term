@@ -228,13 +228,13 @@ def _start_another(program):
 
 def _live_command(task, only=None):
     """The task written so that its results can be read while it runs, or one test of it (or several, for unittest)."""
+    names = only if isinstance(only, list) else [only] if only else []
     if task.live == "unittest":
         where = P.current.tests or task.command[-1]
         top = "." if (P.folder() / where / "__init__.py").is_file() else where
-        names = only if isinstance(only, list) else [only] if only else []
         return task._replace(command=["python", str(UNITTEST_HELPER), where, top, *names])
     if task.live == "pytest":
-        return task._replace(command=[*task.command, "-p", "orbit_live", *([only] if only else [])])
+        return task._replace(command=[*task.command, "-p", "orbit_live", *names])
     if task.live in ("vitest", "jest"):
         command = [*task.command, *(["--"] if task.command[0] == "npm" else [])]
         command.append("--verbose" if task.live == "jest" else "--reporter=verbose")
@@ -291,7 +291,7 @@ def _run_live(task, only):
             title,
             LiveRun(task.live, _go_module(folder)),
             lambda failure: _open_failure(folder, failure),
-            lambda run: ui.view([color_test_output(line) for line in run.output]),
+            lambda run: ui.view([color_test_output(line) for line in run.output], last=False),
         )
         process.wait()
     except KeyboardInterrupt:

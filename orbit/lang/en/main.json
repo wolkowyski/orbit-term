@@ -45,5 +45,6 @@
   "logo": "Show the logo",
   "hints": "About each screen",
   "pointer_shapes": "Let the pointer change",
-  "needs": "First switch on «{name}»"
+  "needs": "First switch on «{name}»",
+  "forget_tests": "Clear the failed tests"
 }

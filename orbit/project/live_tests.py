@@ -1,5 +1,6 @@
 """Tests seen while they run: a progress bar, one row per file with a dot per test (green passed, red failed, gray
-still to run) and the first failure always in view, with buttons to open it in the editor or run only it again."""
+still to run) and the first failure always in view, that can be selected and copied. When they end, each file and a
+button open the tests one by one (results_screen.py)."""
 
 from orbit import ui
 from orbit.i18n import t
@@ -8,11 +9,14 @@ from orbit.ui import buttons, cards, programs, style
 from orbit.ui.console import LINES_PER_FRAME, take
 from orbit.ui.menu_look import block_of
 from orbit.ui.screen import Frame, Screen
-from orbit.ui.text import cut, pad, width
+from orbit.ui.scrollbar import Bar
+from orbit.ui.selection import Area
+from orbit.ui.text import cut, pad, sanitize, split_rows, width
 
 NAME_ROOM = 34  # widest group name shown
-RESULT_ROWS = 4  # rows of the card with the failure in view
+RESULT_ROWS = 6  # rows of the card with the failure in view, with frames
 CAN_RUN_ONE = ("unittest", "pytest", "cargo", "go", "jest", "vitest")
+CAN_RUN_SOME = ("unittest", "pytest")  # and the ones that can run several by their names
 
 
 def dots(group, room):
@@ -50,7 +54,8 @@ def bar(done, total, room):
 
 
 class LiveTestsScreen(Screen):
-    """Returns (what to do, test or None): "again" (all of them, or one), "details", "back" or "stopped"."""
+    """Returns (what to do, what with): "again" (None for all of them, a test or a list of them), "each" (a file or
+    None), "details", "back" or "stopped"."""
 
     def __init__(self, title, source, run, open_failure=None):
         super().__init__()
@@ -58,8 +63,8 @@ class LiveTestsScreen(Screen):
         self.open_failure = open_failure  # opens a failing test's file and returns a message for the screen
         self.shown = 0  # which failure is in view
         self.focus = None  # which button has the keyboard focus; until the arrows move it, the last one
-        self.hover = -1
-        self.mouse_mode = False
+        self.hover, self.hover_group = -1, None
+        self.area, self.top = Area(), 0  # the text of the failure in view, and its first line in view
         self.message = ""
         self.keys_help = t("live.help_bar")
 
@@ -85,39 +90,58 @@ class LiveTestsScreen(Screen):
         return self.run.failures[min(self.shown, len(self.run.failures) - 1)] if self.run.failures else None
 
     def labels(self):
-        """[(what it does, its name)] of the buttons, in one row."""
-        failure, names = self.failure(), []
-        if failure:
-            if self.open_failure and failure["file"]:
-                names.append(("open", t("live.open_in_editor")))
-            if self.run.tool in CAN_RUN_ONE and self.run.finished:
-                names.append(("one", t("live.rerun_this")))
-        if self.run.finished:
-            return [*names, ("again", t("live.rerun_all")), ("details", t("live.details")), ("back", t("common.back"))]
-        return [*names, ("stopped", t("console.stop_process"))]
+        """[(what it does, its name)] of the buttons."""
+        run, failure = self.run, self.failure()
+        if not run.finished:
+            return [("stopped", t("console.stop_process"))]
+        names = [("each", t("live.one_by_one"))] if run.tests else []
+        if failure and self.open_failure and failure["file"]:
+            names.append(("open", t("live.open_test")))
+        if len(run.failures) == 1 and run.tool in CAN_RUN_ONE or run.failures and run.tool in CAN_RUN_SOME:
+            names.append(("failed", t("live.rerun_failed", n=len(run.failures))))
+        return [*names, ("again", t("live.rerun_all")), ("details", t("live.details")), ("back", t("common.back"))]
 
     def press(self, action):
         if action == "open":
             self.message = self.open_failure(self.failure())
-        elif action == "one":
-            self.finish(("again", self.failure()["id"]))
+        elif action == "failed":
+            names = [failure["id"] for failure in self.run.failures]
+            self.finish(("again", names if len(names) > 1 else names[0]))
         else:
             self.finish((action, None))
 
     def leave(self):
         self.press("back" if self.run.finished else "stopped")
 
+    def moves(self, key):
+        return key.name in ("left", "right")
+
+    def wakes(self, key):
+        return self.mouse_mode and self.hover < 0 and (self.moves(key) or key.name == "enter")
+
+    def lets_go(self):
+        return self.run.finished  # to stop them, once is enough
+
+    def pull(self, x, y):
+        return self.area.pull(y)
+
+    def _see(self, number):
+        self.shown, self.top = number % len(self.run.failures), 0
+
     def _focused(self, labels):
         return len(labels) - 1 if self.focus is None else min(self.focus, len(labels) - 1)
 
     def on_key(self, key):
+        if key.is_ctrl("c") and self.area.active():
+            self.message = self.area.copy()
+            return
         super().on_key(key)
-        self.mouse_mode = False
+        self.message = ""
         labels = self.labels()
         if key.name in ("left", "right"):
             self.focus = (self._focused(labels) + (1 if key.name == "right" else -1)) % len(labels)
         elif key.name in ("up", "down") and self.run.failures:
-            self.shown = (self.shown + (1 if key.name == "down" else -1)) % len(self.run.failures)
+            self._see(self.shown + (1 if key.name == "down" else -1))
         elif key.name == "enter":
             self.press(labels[self._focused(labels)][0])
         elif key.name == "esc":
@@ -125,23 +149,34 @@ class LiveTestsScreen(Screen):
 
     def on_mouse(self, mouse, line, frame):
         if mouse.kind == "wheel":
+            place = self.area.place
+            if place and (self.area.dragging or (line is not None and place[0] <= line <= place[1])):
+                self.scroll_to(self.top - mouse.wheel)
             return
-        self.mouse_mode = True
+        if self.area.takes(mouse, line):
+            return
         zone = frame.zone_at(line, mouse.x)
         kind, value = zone if isinstance(zone, tuple) else (None, None)
         self.hover = value if kind == "button" else -1
+        self.hover_group = value if kind == "group" else None
         if mouse.kind != "press":
             return
+        self.message = ""
         if kind == "button":
             self.press(self.labels()[value][0])
-        elif kind == "group":
-            self.shown = next((i for i, f in enumerate(self.run.failures) if f["group"] == value), self.shown)
+        elif kind == "group" and self.run.finished:
+            self.finish(("each", value))
+        elif kind == "step":
+            self._see(self.shown + value)
+
+    def scroll_to(self, top):
+        self.top = top  # the drawing keeps it inside the text
 
     # --- drawing ---
 
     def render(self, columns, rows):
         left, wide = block_of(columns)
-        run, zones, room = self.run, {}, wide - cards.EDGES
+        run, zones, room, bars = self.run, {}, wide - cards.EDGES, []
         total, done = run.total(), run.done()
         count = f"{done}/{total} · {t('live.seconds', n=f'{run.elapsed():.0f}')}"
         groups = list(run.groups.values())
@@ -152,21 +187,23 @@ class LiveTestsScreen(Screen):
             passed = f"{group.done() - group.failed()}/{group.count}"
             passed = style.red(passed) if group.failed() else style.gray(passed)
             name = pad(cut(group.name, name_room), name_room)
-            body.append(
-                f"{group_icon(group, not run.finished)} {name}  {dots(group, max(4, room - name_room - 14))}  {passed}"
-            )
+            row = f"{group_icon(group, not run.finished)} {name}  {dots(group, max(4, room - name_room - 14))}  {passed}"
+            body.append(row)
         if not groups:  # nothing yet, or a tool whose results Orbit cannot read
             body += [style.gray(cut(line, room)) for line in run.output[-8:]] or [style.gray(t("live.waiting"))]
         head = style.head(*ui.current().place[:1], t("live.title"))
         edge = {"active": not run.finished}
         header = [head.line(wide), *([""] if rows > 20 else []), cards.top(wide, self.title, count, **edge)]
-        lines = [*header, *(cards.inside(row, wide, **edge) for row in body), cards.bottom(wide, **edge)]
-        for n, group in enumerate(groups):
-            if not group.failed():
-                continue
+        lit_row = first_group + next((n for n, g in enumerate(groups) if g.key == self.hover_group), -1 - first_group)
+        lines = [*header, *(self._row(row, wide, n == lit_row, edge) for n, row in enumerate(body))]
+        lines.append(cards.bottom(wide, **edge))
+        for n, group in enumerate(groups if run.finished else ()):
             zones[("group", group.key)] = (len(header) + first_group + n, left, left + wide)
         first_footer = len(lines) - 1
-        lines += self._result_card(wide)
+        result_at = len(lines)
+        lines += self._result_card(wide, RESULT_ROWS if rows > 24 else 5, bars)
+        for step, (start, end) in self._steps.items():
+            zones["step", step] = result_at, left + start, left + end
         labels = self.labels()
         lit = self.hover if self.mouse_mode else self._focused(labels)
         boxes, places, helps = buttons.footer([label for _, label in labels], lit, wide)
@@ -176,9 +213,19 @@ class LiveTestsScreen(Screen):
         lines += boxes
         top = max(0, (rows - len(lines)) // 2)
         zones = {key: (row + top, a, b) for key, (row, a, b) in zones.items()}
+        # The card of the result and the buttons are always in view, also when the files do not fit.
+        above = len(lines) + top - rows if len(lines) > rows else 0
+        first = result_at + top + 1
+        if self.area.lines:
+            seen = len(self.area.lines[self.top : self.top + self._result_rows])
+            self.area.place = first, first + seen - 1, left + 2, left + 2 + room
+        for moving in bars:
+            moving.at, moving.first = left + moving.at, first - above
         frame = Frame(
             [""] * top + [" " * left + line for line in lines],
             zones,
+            bars=bars,
+            reading=self.area.place if self.area.lines else None,
             header=0 if top else len(header),
             footer=len(lines) - first_footer,
             edge=left + wide - 1,
@@ -186,23 +233,37 @@ class LiveTestsScreen(Screen):
         # While they run they are stopped with the button, and not by going to another place.
         return frame.with_way(head, top, left, wide) if run.finished else frame
 
-    def _result_card(self, wide):
-        """How it goes: the failure in view, or that there is none. As tall in every case, so nothing jumps."""
+    @staticmethod
+    def _row(row, wide, lit, edge):
+        return (cards.marked if lit else cards.inside)(row, wide, **edge)
+
+    def _result_card(self, wide, tall, bars):
+        """How it goes: the failure in view, whole, or that there is none. As tall in every case, so nothing jumps."""
         failure, room = self.failure(), wide - cards.EDGES
-        lines = self._result(room)
-        lines += [""] * (RESULT_ROWS - len(lines))
-        many = len(self.run.failures)
-        count = style.gray(t("live.failure_of", n=self.shown + 1, total=many)) if many > 1 else ""
-        return cards.card(lines, wide, t("live.results"), count, danger=failure is not None)
+        lines, self._steps, count = self._result(room), {}, ""
+        self._result_rows, many = tall - 2, len(self.run.failures)
+        self.top = max(0, min(self.top, len(lines) - self._result_rows))
+        self.area.show(lines if failure else [], None, self.top)
+        seen = lines[self.top : self.top + self._result_rows]
+        seen = [self.area.painted(number, line) for number, line in enumerate(seen, self.top)] if failure else seen
+        if many > 1:
+            count = f"{style.box('‹', False)} {t('live.failure_of', n=self.shown + 1, total=many)} {style.box('›', False)}"
+            end = wide - 3
+            self._steps = {-1: (end - width(count), end - width(count) + 5), 1: (end - 5, end)}
+        bars.append(Bar(wide - 1, 0, self._result_rows, len(lines), self._result_rows, self.top, self.scroll_to))
+        foot = self.message
+        return cards.card(seen, wide, t("live.results"), count, foot, tall, danger=failure is not None)
 
     def _result(self, room):
         run, failure, lines = self.run, self.failure(), []
         if failure:
-            lines.append(cut(style.red(f"✘ {failure['group']} · {failure['description']}"), room))
-            if failure["reason"]:
-                lines.append("  " + style.yellow(cut(failure["reason"], room - 2)))
+            lines += [style.red(row) for row in split_rows(f"✘ {failure['group']} · {failure['description']}", room)]
             if failure["file"]:
-                lines.append("  " + style.gray(cut(f"{failure['file']}:{failure['line']}", room - 2)))
+                lines.append(style.gray(cut(f"  {failure['file']}:{failure['line']}", room)))
+            if failure["reason"]:
+                lines += [style.yellow("  " + row) for row in split_rows(failure["reason"], room - 2)]
+            for line in failure.get("trace", "").splitlines():
+                lines += [style.gray("  " + row) for row in split_rows(sanitize(line), room - 2)]
         elif not run.finished:
             lines.append(style.gray(t("live.going_well")))
         elif not run.cut_short():
@@ -211,9 +272,7 @@ class LiveTestsScreen(Screen):
                 style.yellow(t("live.none_ran")) if total == 0 else style.green("✓ " + (t("live.all_passed", n=total)))
             )
         if run.cut_short():
-            lines.append(cut(style.red(t("live.cut_short", done=run.done(), total=run.total())), room))
-        if self.message:
-            lines.append(style.gray(cut(self.message, room)))
+            lines.insert(0, cut(style.red(t("live.cut_short", done=run.done(), total=run.total())), room))
         return lines
 
 
@@ -227,8 +286,13 @@ def watch(process, title, run, open_failure=None, details=None):
         return _plain(source, run, title)
     try:
         result = session.run(screen)
-        while result[0] == "details":
-            details(run)
+        while result[0] in ("details", "each"):
+            if result[0] == "details":
+                details(run)
+            else:
+                again = _one_by_one(run, title, open_failure, result[1])
+                if again is not None:
+                    return again, run
             screen.done = False
             result = session.run(screen)
     finally:
@@ -236,6 +300,13 @@ def watch(process, title, run, open_failure=None, details=None):
     if result[0] == "stopped":
         programs.stop(process)
     return result, run
+
+
+def _one_by_one(run, title, open_failure, group):
+    """Returns what to run again, or None if the user went back."""
+    from orbit.project.results_screen import ResultsScreen
+
+    return ui.run(ResultsScreen(run, title, open_failure, run.tool in CAN_RUN_ONE, group))
 
 
 def _plain(source, run, title):

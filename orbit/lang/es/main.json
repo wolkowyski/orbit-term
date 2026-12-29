@@ -45,5 +45,6 @@
   "logo": "Mostrar el logo",
   "hints": "De cada pantalla",
   "pointer_shapes": "Habilitar cambios de cursor",
-  "needs": "Primero activa «{name}»"
+  "needs": "Primero activa «{name}»",
+  "forget_tests": "Quitar el aviso de los tests"
 }

@@ -63,6 +63,31 @@ def draw(labels, lit, columns, step=None, air=1):
     return lines, places
 
 
+def tabs(names, now, lit, columns, off=False):
+    """The buttons that change what is in view, in the middle: (row, {number: (first column, the one after the last)}).
+    now: the one in view, that is highlighted.  lit: the one under the mouse.  off: none of them is in view. If they do
+    not fit, the one in view between two arrows."""
+    if size(names) <= columns:
+        row, places, start = "", {}, (columns - size(names)) // 2
+        for number, name in enumerate(names):
+            places[number] = start, start + width(name) + PADDING
+            row = pad(row, start) + style.box(name, number == now and not off, lit=number == lit)
+            start += width(name) + PADDING + GAP
+        return row, places
+    arrow, count = 1 + PADDING, f"{now + 1}/{len(names)}"
+    name = cut(names[now], max(4, columns - 2 * (arrow + GAP) - PADDING - 2 - width(count))).removesuffix(style.RESET)
+    first = max(0, (columns - 2 * (arrow + GAP) - width(name) - PADDING - 2 - width(count)) // 2)
+    after = first + arrow + GAP + width(name) + PADDING + GAP
+    before, following = (now - 1) % len(names), (now + 1) % len(names)
+    parts = (
+        style.box("‹", False, lit=lit == before),
+        style.box(name, not off),
+        style.box("›", False, lit=lit == following),
+    )
+    row = " " * first + (" " * GAP).join(parts) + f"  {style.gray(count)}"
+    return row, {before: (first, first + arrow), following: (after, after + arrow)}
+
+
 def footer(labels, lit, columns, step=None):
     """The last rows of a screen without a box to search: its buttons and, at the end, «F1 help». (lines, places of the
     buttons, zones of the help)."""

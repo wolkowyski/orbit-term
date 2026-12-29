@@ -8,6 +8,9 @@ import os
 _output = os.fdopen(os.dup(1), "w", encoding="utf-8")
 
 
+LONGEST = 8000  # letters of what is said of a failure
+
+
 def emit(kind, **data):
     _output.write("@orbit " + json.dumps({"kind": kind, **data}) + "\n")
     _output.flush()
@@ -24,7 +27,12 @@ def _tell(report, outcome):
         "outcome": outcome,
         "description": report.nodeid.split("::", 1)[-1].replace("::", " · "),
     }
+    file, line = (getattr(report, "location", None) or ("", None))[:2]
+    data["file"], data["starts"] = file or "", (line or 0) + 1 if file else 0
+    if getattr(report, "duration", None) is not None:
+        data["seconds"] = round(report.duration, 3)
     if outcome in ("fail", "error"):
+        data["trace"] = str(getattr(report, "longreprtext", ""))[-LONGEST:]
         crash = getattr(report.longrepr, "reprcrash", None)
         text = crash.message if crash else str(report.longrepr)
         lines = [line.strip() for line in text.splitlines() if line.strip()]

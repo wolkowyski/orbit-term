@@ -101,7 +101,7 @@ class Dock:
             return
         running = sum(1 for item in self.items if item[4])
         failed = len(self.items) - running
-        parts = [style.cyan(f"● {running}")] if running else []
+        parts = [style.green(f"● {running}")] if running else []
         parts += [style.red(f"✘ {failed}")] if failed else []
         handle = style.box(" ".join(parts), False, lit=self.opened)
         end = columns - 1
@@ -120,7 +120,7 @@ class Dock:
         lines = []
         for number, (_, name, about, time, running, actions) in enumerate(self.items):
             row = len(lines) + 2  # under the button that opens it and the edge of the card
-            sign = style.cyan("●") if running else style.red("✘")
+            sign = style.green("●") if running else style.red("✘")
             on_name = lit == (number, None)
             name = cut(name, room - width(time) - 5)
             shown = style.lit_text(name) + style.RESET if on_name and style.enabled() else name

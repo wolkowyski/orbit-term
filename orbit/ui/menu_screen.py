@@ -36,6 +36,8 @@ class Entry:
     keywords: more words that the search should find.
     foot: a button under the options, always there, even when searching (going back, applying...).
     off: it does nothing now: it is never marked, and with the mouse on it the line under the menu says what is missing.
+    tools: [(action, sign)] that can be done with it, as small buttons at the end of its row while it is marked. The
+    menu returns (action, key).
     still: it is the one that is chosen now, so choosing it does nothing.
     hidden: only seen by searching it."""
 
@@ -55,10 +57,11 @@ class Entry:
         hidden=False,
         off=False,
         still=False,
+        tools=(),
     ):
         self.key, self.label, self.extra, self.sign, self.title = key, label, extra, sign, title
         self.danger, self.gray, self.full, self.keywords, self.foot = danger, gray or off, full or label, keywords, foot
-        self.off, self.still = off, still
+        self.off, self.still, self.tools = off, still, tools
         self.about, self.hidden = about, hidden
         self.number, self.tab, self.section = "", 0, 0  # the menu says them
 
@@ -309,6 +312,8 @@ class MenuScreen(Screen):
             for part in self.header:
                 if hasattr(part, "unfold"):
                     part.unfold()
+        elif isinstance(key, tuple) and key[0] == "@tool":
+            self.finish((key[2], key[1]))
         elif isinstance(key, tuple):
             self.show_tab(key[1])
         elif entry := next((e for e in self.entries if e.key == key and e.off), None):
@@ -465,6 +470,8 @@ class MenuScreen(Screen):
         """What is marked: what is under the mouse or, moving with the keyboard, what the arrows chose. What does
         nothing now never is."""
         if self.mouse_mode:
+            if isinstance(self.hover, tuple) and self.hover[0] == "@tool":
+                return self.hover[1]
             dead = self.hover is None or self.hover == ("@tab", self.tab) or self.is_off(self.hover)
             return None if dead else self.hover
         return self.focused() if not self.query() or self.match_count() else None
