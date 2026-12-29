@@ -250,7 +250,6 @@
   "pick_commit_to_see": "Which commit?",
   "nothing_to_compare": "There are no commits to compare with yet.",
   "section_repository": "Repository",
-  "state": "State",
   "option_fetch": "See if there is something new",
   "next_merge": "Finish the merge",
   "next_download": "Bring {n} {n:commit|commits}",

@@ -250,7 +250,6 @@
   "pick_commit_to_see": "¿De qué commit?",
   "nothing_to_compare": "Todavía no hay commits con los que comparar.",
   "section_repository": "Repositorio",
-  "state": "Estado",
   "option_fetch": "Ver si hay novedades",
   "next_merge": "Terminar la fusión",
   "next_download": "Traer {n} {n:commit|commits}",

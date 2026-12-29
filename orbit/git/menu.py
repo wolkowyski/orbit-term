@@ -10,10 +10,9 @@ from orbit.git import repo, stash, versions
 from orbit.git.runner import run
 from orbit.i18n import t
 from orbit.project import status as state
-from orbit.ui import cards, panel, style
+from orbit.ui import panel, style
 from orbit.ui.menu_screen import back, item, section
-
-ROOMY = 30  # rows of a window from which how the repository is goes over the options
+from orbit.ui.text import cut, width
 
 
 def ensure_repository():
@@ -61,17 +60,16 @@ def _beside(status):
 
 
 def _state(status):
-    """The card with how the repository is, for the top of the menu. In a low window the options go first."""
+    """How the repository is, in one row: what is not saved, what is not on GitHub and the last commit, that is cut if
+    it does not fit. The branch is already at the top."""
 
-    def card(columns):
-        if ui.current().rows() < ROOMY:
-            return []
-        wanted = ("panel.changes_title", "panel.github", "panel.branch", "panel.last_commit")
-        facts = [fact for fact in panel.facts(status, "") if fact[0] in wanted]
-        rows, _ = panel.grid(facts, columns - cards.EDGES, lambda _: None)
-        return [*cards.card(rows, columns, t("git.state")), ""]
+    def row(columns):
+        between = style.gray("  ·  ")
+        first = between.join([panel.changes(status), panel.github(status)])
+        commit = panel.last_commit(status, max(20, columns - width(first) - width(between)))
+        return [cut(first + between + commit, columns), ""]
 
-    return card
+    return row
 
 
 def git_menu():

@@ -7,7 +7,7 @@ from orbit.core import notes as N
 from orbit.core import project as P
 from orbit.i18n import t
 from orbit.project.status import ago
-from orbit.ui import style
+from orbit.ui import buttons, style
 from orbit.ui.menu_screen import Entry, MenuScreen, back, item, section
 
 EDIT, DELETE = "edit", "delete"
@@ -41,7 +41,11 @@ def _rows(notes):
         if not some:
             rows.append(Entry(label=t(nothing)))
     rows.append(item("+", t("notes.add"), foot=True))
-    if done := sum(1 for note in notes if note.get("done")):
+    done = sum(1 for note in notes if note.get("done"))
+    if notes:
+        every, none = t("menu.mark_all"), t("menu.unmark_all")
+        rows.append(item("*", buttons.steady(none if done == len(notes) else every, every, none), foot=True))
+    if done:
         rows.append(item("-", t("notes.clear_done", n=done), foot=True))
     return [*rows, back()]
 
@@ -81,6 +85,11 @@ def _do(choice, notes):
         if not text:
             return
         notes.append({"text": text, "done": False, "when": time.time()})
+    elif choice == "*":
+        everything = all(note.get("done") for note in notes)
+        for note in notes:
+            if bool(note.get("done")) == everything:
+                note["done"], note["done_at"] = not everything, time.time()
     elif choice == "-":
         notes = [note for note in notes if not note.get("done")]
     elif isinstance(choice, tuple):

@@ -183,6 +183,7 @@ class SettingsTests(UITestCase):
         self.install(
             enter(),
             assert_on_screen("Save (Enter)"),
+            assert_on_screen("Where the version is written"),  # what it is for stays while it is typed
             ctrl("a"),
             *text("docs/version.txt"),
             enter(),

@@ -490,7 +490,10 @@ class MenuScreen(Screen):
         return self.focused() if self.query() and self.match_count() else None
 
     def told(self):
-        """The option that the last row is about: the marked one, also if it does nothing now."""
+        """The option that the last row is about: the marked one, also if it does nothing now, or the one
+        whose value is being typed."""
+        if self.editing:
+            return self.editing[0]
         return (self.hover if self.mouse_mode else self.focused()) or self.aimed()
 
     def render(self, columns, rows):

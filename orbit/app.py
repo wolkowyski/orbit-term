@@ -77,7 +77,7 @@ def _options(status):
     commands = len(status.tasks) + len(P.current.commands)
     start = runner.beside(runner.start_task(status.tasks))
     if running.of(P.current.folder_text):
-        start = style.cyan("● " + t("run.is_running"))
+        start = style.green("● " + t("run.is_running"))
     cards = [
         (
             "main.section_work",
