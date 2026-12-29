@@ -66,8 +66,8 @@ def show_commit(commit):
 
 def choose_and_show():
     """What an older commit changed, chosen from a list."""
-    commit = choose_commit(t("git.pick_commit_to_see"))
-    if commit:
+    commit = None
+    while commit := choose_commit(t("git.pick_commit_to_see"), marked=commit):
         ui.clear()
         show_commit(commit)
 
@@ -306,22 +306,28 @@ def delete_forever(commit):
 def recover_commits():
     """Commits that left the current branch (for example, removed with option 12). One can come back on a new
     branch, or be deleted forever."""
+    while _recover_one():
+        ui.pause_if_unseen()
+
+
+def _recover_one():
+    """False when there is nothing more to do in the list."""
     if not repo.has_commits():
         ui.say(style.red(t("git.no_commits_branch")))
-        return
+        return False
     candidates = deleted_commits()
     if not candidates:
         ui.say(t("git.recover_none"))
-        return
+        return False
     entries = [
         item(str(i), f"{full[:7]}  {subject}", style.gray(date))
         for i, (full, date, subject) in enumerate(candidates, 1)
     ]
     entries.append(back(t("common.cancel")))
-    header = [style.head(P.current.name, t("git.option_recover")), style.gray(t("git.recover_header")), ""]
+    header = [style.head(P.current.name, t("git.option_recover")), *ui.hint(t("git.recover_header"))]
     choice = ui.menu(entries, header=header, numbers=True)
     if choice == "0":
-        return
+        return False
     commit, _, subject = candidates[int(choice) - 1]
     action = ui.menu(
         [
@@ -334,12 +340,10 @@ def recover_commits():
     )
     if action == "2":
         delete_forever(commit)
-        return
-    if action != "1":
-        return
-    name = ui.ask(t("git.recover_branch_question"), new_branch_validator(t("git.empty_cancels")))
+        return True
+    name = action == "1" and ui.ask(t("git.recover_branch_question"), new_branch_validator(t("git.empty_cancels")))
     if not name:
-        return
+        return True
     result = run("branch", name, commit)
     if result.ok:
         ui.say(style.green(t("git.recover_done", name=name)))
@@ -347,3 +351,4 @@ def recover_commits():
     else:
         ui.say(style.red(t("git.branch_create_failed")))
         ui.say(result.error)
+    return True

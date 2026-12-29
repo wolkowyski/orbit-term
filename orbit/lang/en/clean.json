@@ -6,5 +6,6 @@
   "nothing": "There is nothing to clean.",
   "alone": "comes back by itself",
   "install": "comes back when installing",
-  "build": "comes back when building"
+  "build": "comes back when building",
+  "looking": "Looking at how big each folder is…"
 }

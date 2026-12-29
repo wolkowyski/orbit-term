@@ -24,5 +24,7 @@
   "terminal": "Windows and Linux terminal",
   "texts": "Texts and languages",
   "trash": "Trash",
-  "pointer": "Bars, links and texts that slide"
+  "pointer": "Bars, links and texts that slide",
+  "cursor": "The cursor of the text",
+  "settings": "The settings, the logo and opening with other programs"
 }

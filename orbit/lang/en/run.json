@@ -26,5 +26,8 @@
   "goes_on": "You can go back or close {app}: the program stays open in its terminal.",
   "said_well": "What it wrote is still in its terminal until you press Enter there.",
   "said_badly": "The reason is in its terminal. Enter closes it.",
-  "said_closed": "You can start it again whenever you want."
+  "said_closed": "You can start it again whenever you want.",
+  "ended_from_orbit": "You stopped it from {app}. Enter closes this terminal.",
+  "is_stopped": "you stopped it",
+  "said_stopped": "If its terminal is still open, Enter closes it."
 }

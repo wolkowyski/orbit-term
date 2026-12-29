@@ -193,7 +193,7 @@ def change(title, command, inside):
     """Adds or removes the packages the user types."""
     key, names = ui.dialog(
         t(title),
-        [t("deps.which"), (t("deps.which_hint"), "gray")],
+        [t("deps.which"), (t("deps.which_hint"), "hint")],
         [Button(t("common.continue"), "ok", True), Button(t("common.cancel"), "no")],
         field=t("deps.names"),
         validate=package_names,

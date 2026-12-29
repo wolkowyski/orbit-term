@@ -12,6 +12,7 @@ SIDE_FROM = 92  # width from which the detail goes beside the list
 BACK = "back"
 LIST_ROWS = 8  # rows of the card of the list, as few as possible, when the detail goes under it
 SIDE_STEP = 8  # columns that the detail moves with each key
+TILT_STEP = 4  # and with each step of the wheel to a side
 
 
 class SplitScreen(Screen):
@@ -34,13 +35,13 @@ class SplitScreen(Screen):
     def __init__(self, selected=0):
         super().__init__()
         self.selected = selected  # position among the rows that can be chosen
-        self.top = 0
+        self.top, self.follow = 0, True  # the first row in view, and whether the view goes after the marked one
         self.detail_top = self.detail_left = 0
         self.hover = None
         self.message = ""
         self._details = {}
         self._choosable = []  # keys of the rows, as they were last drawn
-        self._places, self._list_size = [], (0, 0)  # the rows that can be chosen; how many there are and are in view
+        self._list_size = 0, 0  # how many rows there are, and how many are in view
         self._detail_from = True, 0  # (it is beside the list and not under it, its first column or row)
         self._page = 10
 
@@ -83,7 +84,7 @@ class SplitScreen(Screen):
     # --- keys and mouse ---
 
     def on_key(self, key):
-        self.message = ""
+        self.message, self.follow = "", True
         spec = key.spec()
         steps = {"up": -1, "down": 1, "pageup": -self._page, "pagedown": self._page, "home": -(10**6), "end": 10**6}
         if key.is_ctrl("c"):
@@ -102,12 +103,9 @@ class SplitScreen(Screen):
     def on_mouse(self, mouse, line, frame):
         if mouse.kind == "wheel":
             if self._over_the_detail(mouse):
-                self.detail_top -= 3 * mouse.wheel
+                self.detail_top -= mouse.wheel
             else:
-                before = self.top
                 self.scroll_to(self.top - mouse.wheel)
-                if self.top == before:  # everything is in view, or it is at one end
-                    self.select(self.selected - mouse.wheel)
             return
         zone = frame.zone_at(line, mouse.x)
         self.hover = zone if isinstance(zone, tuple) else None
@@ -127,13 +125,13 @@ class SplitScreen(Screen):
         beside, first = self._detail_from
         return mouse.x >= first if beside else mouse.y >= first
 
+    def on_tilt(self, step):
+        self.detail_left += TILT_STEP * step
+
     def scroll_to(self, top):
-        """Moves the list. The mark stays in it: what goes out of view leaves it to the closest row."""
+        """Moves the list, to look at it: what is marked does not change, and can be out of view."""
         total, shown = self._list_size
-        self.top = max(0, min(top, total - shown))
-        in_view = [n for n, place in enumerate(self._places) if self.top <= place < self.top + shown]
-        if in_view:
-            self.select(max(in_view[0], min(in_view[-1], self.selected)))
+        self.top, self.follow = max(0, min(top, total - shown)), False
 
     def scroll_detail_to(self, top):
         self.detail_top = top
@@ -191,8 +189,9 @@ class SplitScreen(Screen):
         inner = height - 2
         places = [i for i, (_, key) in enumerate(body) if key is not None]
         marked = places[self.selected] if places else 0
-        self.top = max(0, min(max(marked - inner + 1, min(self.top, marked)), len(body) - inner))
-        self._places, self._list_size = places, (len(body), inner)
+        if self.follow:
+            self.top = max(marked - inner + 1, min(self.top, marked))
+        self.top, self._list_size = max(0, min(self.top, len(body) - inner)), (len(body), inner)
         position = {place: n for n, place in enumerate(places)}
         bars.append(Bar(room - 1, first + 1, inner, len(body), inner, self.top, self.scroll_to))
         lines = [cards.top(room, self.list_title, active=True)]

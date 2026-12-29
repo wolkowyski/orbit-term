@@ -90,18 +90,22 @@ def show_places(found, title, about):
         name, number, _ = found[int(choice[1:])]
         ui.clear()
         open_in_editor(P.folder() / name, number)
-        ui.pause()
+        ui.pause_if_unseen()
         ui.clear()
 
 
 def search_text():
-    text = ui.ask_text(t("code.option_search"), t("code.search_field"), [(t("code.search_hint"), "gray")])
+    text = ui.ask_text(t("code.option_search"), t("code.search_field"), [(t("code.search_hint"), "hint")])
     if not text:
         return
     exact = text != text.lower()  # with a capital, capitals matter
     wanted = text if exact else text.lower()
     ui.clear()
-    found = find(lambda line: line if wanted in (line if exact else line.lower()) else None)
+    found = ui.wait(
+        t("code.searching"), find, lambda line: line if wanted in (line if exact else line.lower()) else None
+    )
+    if found is None:
+        return
     if not found:
         ui.say(t("code.nothing", text=text))
         return
@@ -116,7 +120,9 @@ def show_marks():
         said = MARKS.search(line)
         return f"{said.group(1)}  {said.group(2)}" if said else None
 
-    found = find(mark)
+    found = ui.wait(t("code.searching"), find, mark)
+    if found is None:
+        return
     if not found:
         ui.say(style.green("✓ " + t("code.no_marks")))
         return
@@ -151,8 +157,16 @@ def bars(rows, room, color="green"):
 
 
 def show_statistics():
+    lines = ui.wait(t("code.counting"), statistics)
+    if lines:
+        ui.view(lines)
+    elif lines is not None:
+        ui.say(t("code.nothing_to_count"))
+
+
+def statistics():
     """What the project is made of and how it was made: languages, authors, days and hours, and the files that change
-    the most."""
+    the most. The lines to show, or none."""
     lines = []
 
     def part(title, rows, color="green"):
@@ -184,8 +198,7 @@ def show_statistics():
                 changed[name] = changed.get(name, 0) + 1
         part(t("code.stats_files"), sorted(changed.items(), key=lambda f: -f[1])[:8], "cyan")
     if not lines:
-        ui.say(t("code.nothing_to_count"))
-        return
+        return []
     total = sum(row[2] for row in found)
     summary = t(
         "code.stats_summary",
@@ -193,4 +206,4 @@ def show_statistics():
         files=sum(r[1] for r in found),
         commits=run("rev-list", "--count", "HEAD").out or 0,
     )
-    ui.view([summary, "", *lines])
+    return [summary, "", *lines]

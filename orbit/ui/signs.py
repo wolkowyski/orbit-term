@@ -6,6 +6,7 @@ ALWAYS = {
     **dict(zip("▁▂▃▅▆▇", "_▄▄███", strict=True)),
     **dict(zip("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "|/-\\|/-\\|/", strict=True)),
     "❯": ">",
+    "▎": "▌",
     "▏": "│",
     "◍": "●",
     "◐": "○",
@@ -14,7 +15,7 @@ ALWAYS = {
     "✓": "√",
     "✘": "x",
 }
-CORNERS = dict(zip("╭╮╰╯┃□", "┌┐└┘│-", strict=True))
+CORNERS = dict(zip("╭╮╰╯□┃━", "┌┐└┘-█▄", strict=True))
 
 
 def table(corners=True):

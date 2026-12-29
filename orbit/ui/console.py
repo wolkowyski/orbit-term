@@ -95,19 +95,23 @@ class Prompt:
 
 
 class PausePrompt(Prompt):
+    """«Press Enter to go on», that can be clicked too: it lights up under the mouse."""
+
     def __init__(self, text):
-        self.text = text
+        self.text, self.hover = text, False
 
     def rows(self, screen, columns):
-        lines = [style.gray(part) for part in wrap_words(self.text, columns)]
-        return ["", *lines], {"continue": (1, 0, width(lines[0]))}, None
+        paint = style.lit_text if self.hover and screen.mouse_mode else style.gray
+        lines = [paint(part) for part in wrap_words(self.text, columns)]
+        return ["", *lines], {("continue", n): (n, 0, width(line)) for n, line in enumerate(lines, 1)}, None
 
     def key(self, screen, key):
         if key.name in ("enter", "esc"):
             screen.finish(None)
 
     def mouse(self, screen, mouse, target, row, column):
-        if target == "continue" and mouse.kind == "press":
+        self.hover = target is not None
+        if self.hover and mouse.kind == "press":
             screen.finish(None)
 
 
@@ -437,6 +441,7 @@ class ConsoleScreen(Screen):
             decorate=self._decorate,
             cuts={key: zone for key, zone in zones.items() if isinstance(key, tuple)},
             edge=left + wide - 1 if frame else None,
+            reading=(len(header), first_prompt - 1) if self._rows else None,
         )
         # A program that is running is stopped with its button, and not by going to another place.
         return result.with_way(self.crumbs, top, left, wide) if crumbs and self.finished else result
@@ -568,13 +573,18 @@ class WaitScreen(ConsoleScreen):
     """While something with nothing to show is going on: what it is, a mark that turns, and a way out."""
 
     MARKS = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+    waiting = True
 
     def __init__(self, lines, text, is_done, header=()):
         super().__init__(lines, ChoicePrompt("", [t("common.cancel")]), header=header)
         self.text, self.is_done = text, is_done
 
+    def render(self, columns, rows):
+        mark = self.MARKS[int(self.now() * 10) % len(self.MARKS)]
+        self.prompt.question = f"{style.cyan(mark)} {self.text}"
+        return super().render(columns, rows)
+
     def tick(self, now):
-        self.prompt.question = f"{style.cyan(self.MARKS[int(now * 10) % len(self.MARKS)])} {self.text}"
         if self.is_done():
             self.finish()
             return True, None

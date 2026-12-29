@@ -93,7 +93,9 @@ def written(size):
 
 
 def clean():
-    found = [(path, size_of(path)) for path in candidates()]
+    found = ui.wait(t("clean.looking"), lambda: [(path, size_of(path)) for path in candidates()])
+    if found is None:
+        return
     found = sorted((pair for pair in found if pair[1]), key=lambda pair: -pair[1])
     if not found:
         ui.say(style.green("✓ " + t("clean.nothing")))
@@ -107,8 +109,7 @@ def clean():
         lambda n: t("clean.go", n=n),
         header=[
             style.head(P.current.name, t("code.option_clean"), right=written(sum(size for _, size in found))),
-            style.gray(t("clean.intro")),
-            "",
+            *ui.hint(t("clean.intro")),
         ],
         marked=[i for i, (path, _) in enumerate(found) if CACHES[path.name] == "alone"],
     )

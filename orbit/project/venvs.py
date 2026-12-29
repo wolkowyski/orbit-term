@@ -107,7 +107,7 @@ def create_and_register():
     version = list(pythons)[int(choice) - 1]
     key, packages = ui.dialog(
         t("venv.create_new"),
-        [t("venv.packages_question"), (t("venv.packages_hint"), "gray")],
+        [t("venv.packages_question"), (t("venv.packages_hint"), "hint")],
         [Button(t("venv.create"), "ok", True), Button(t("common.cancel"), "no")],
         field=t("venv.packages_field"),
         esc="no",
@@ -176,7 +176,7 @@ def environments_menu():
         ui.clear()
         saved = [dict(e) for e in P.current.environments]
         rows = [*numbered((e["name"], _state(e)) for e in saved), item("+", t("venv.create_new"), foot=True), back()]
-        header = [style.head(P.current.name, t("settings.environments")), style.gray(t("venv.menu_intro")), ""]
+        header = [style.head(P.current.name, t("settings.environments")), *ui.hint(t("venv.menu_intro"))]
         choice = ui.menu(rows, header=header, numbers=True)
         if choice == "0":
             return

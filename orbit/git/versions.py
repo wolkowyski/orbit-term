@@ -144,7 +144,7 @@ def ask_releases_folder(warning="", initial=""):
     lines = []
     if warning:
         lines += [(warning, "yellow"), ""]
-    lines += [t("git.releases_question"), (t("git.releases_hint"), "gray")]
+    lines += [t("git.releases_question"), (t("git.releases_hint"), "hint")]
     key, folder = ui.dialog(
         t("git.releases_title", name=P.current.name),
         lines,

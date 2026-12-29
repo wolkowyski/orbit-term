@@ -25,7 +25,8 @@ ISSUES = "https://github.com/wolkowyski/orbit-term/issues"
 
 def show_checks():
     ui.current().place = (t("list.tools"), t("tools.check"))
-    ui.view(checks())
+    if found := ui.wait(t("tools.looking"), checks):
+        ui.view(found)
     ui.current().place = ()
 
 
@@ -60,23 +61,29 @@ def tools_menu():
                 ui.say(line)
         elif choice == "4" and not failed:
             ui.say(style.green("✓ " + t("tools.no_failures")))
+        elif choice == "3":
+            run_groups()
         else:
-            names = choose_group() if choice == "3" else failed if choice == "4" else None
-            if names != "0":
-                run_tests(names)
+            run_tests(failed if choice == "4" else None)
         ui.pause_if_unseen()
 
 
-def choose_group():
-    """One of the files of tests, as the list of names that the runner takes. "0" to go back."""
+def run_groups():
+    """The files of tests, to run one after the other."""
+    focus = None
     files = sorted(path.stem for path in TESTS.glob("test_*.py"))
     names = [file.removeprefix("test_") for file in files]
     rows = [
         item(str(n), t(f"tests.{name}") if has(f"tests.{name}") else name, keywords=name)
         for n, name in enumerate(names, 1)
     ]
-    choice = ui.menu([*rows, back()], header=[style.head(t("list.tools"), t("tools.groups_title"))])
-    return choice if choice == "0" else [files[int(choice) - 1]]
+    while True:
+        focus = ui.menu([*rows, back()], focus=focus, header=[style.head(t("list.tools"), t("tools.groups_title"))])
+        if focus == "0":
+            return
+        run_tests([files[int(focus) - 1]])
+        ui.pause_if_unseen()
+        ui.clear()
 
 
 def run_tests(names):

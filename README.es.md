@@ -229,7 +229,7 @@ Orbit propone el número a partir de tus commits, lo escribe donde el proyecto l
   <img src="docs/img/es/files.webp" alt="El explorador de archivos con uno encontrado escribiendo, y su código al lado" width="100%">
 </picture>
 
-Alcanza con unas letras de la ruta. El código aparece al lado de la lista, y `Enter` lo abre en tu editor. El mismo menú busca un texto en todo el proyecto y lista los TODO.
+Alcanza con unas letras de la ruta. El código aparece al lado de la lista, con los colores de su lenguaje, y `Enter` lo abre en tu editor. El mismo menú busca un texto en todo el proyecto y lista los TODO.
 
 ### Y además
 
@@ -237,7 +237,7 @@ Alcanza con unas letras de la ruta. El código aparece al lado de la lista, y `E
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Teclas
 
-Todo se puede hacer también con el mouse: las barras se arrastran, un clic en un nombre de la línea de arriba vuelve a ese lugar, y un clic en una dirección la abre en el navegador, después de preguntar.
+Todo se puede hacer también con el mouse: las barras se arrastran (despacio, línea por línea), un clic en un nombre de la línea de arriba vuelve a ese lugar, y un clic en una dirección la abre en el navegador, después de preguntar.
 
 | Tecla | Qué hace |
 |---|---|
@@ -246,7 +246,7 @@ Todo se puede hacer también con el mouse: las barras se arrastran, un clic en u
 | `Tab` | ir a los botones, o a la pestaña siguiente |
 | `Ctrl+K` | encontrar cualquier acción, ajuste o proyecto |
 | `Ctrl+F` en la lista | marcar un favorito |
-| `Shift` y las flechas | mover lo que está al lado de una lista |
+| `Shift` y las flechas, o la rueda | mover lo que está al lado de una lista |
 | `Esc` | borrar lo escrito, o volver |
 | `F1` | todas las teclas |
 
@@ -267,7 +267,7 @@ orbit --add              # agregar esta carpeta
 
 <img src="docs/img/themes.webp" alt="La primera pantalla en seis temas: Graphite, Night, Light, Ember, Forest y Sakura" width="100%">
 
-Hay doce. Al elegir uno se ve en toda la pantalla, y *Aplicar* lo deja puesto. Se ven igual en cualquier terminal, porque Orbit pinta sus propios colores y su propio fondo; si prefieres ver el tuyo atrás, se apaga en los ajustes, y el tema Terminal usa los colores de tu terminal. Todos tienen un contraste de 4,5 o más, y se respeta `NO_COLOR`. Si la tuya muestra colores raros, `ORBIT_COLORS=256` usa menos. Un tema es un archivo de colores, así que puedes escribir el tuyo.
+Hay doce. Al elegir uno se ve en toda la pantalla, y *Aplicar* lo deja puesto. Se ven igual en cualquier terminal, porque Orbit pinta sus propios colores y su propio fondo; si prefieres ver el tuyo atrás, se apaga en los ajustes, y el tema Terminal usa los colores de tu terminal. Todos tienen un contraste de 4,5 o más, y se respeta `NO_COLOR`. Si la tuya muestra colores raros, `ORBIT_COLORS=256` usa menos. Un tema es un archivo de colores, así que puedes escribir el tuyo.<br><br>En los ajustes también se pueden sacar el logo, las animaciones o los textos de ayuda.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/how-dark.svg"><img src="docs/img/icons/how-light.svg" alt="" width="26" align="absmiddle"></picture> Cómo está hecho
 

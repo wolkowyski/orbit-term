@@ -3,7 +3,7 @@
 from orbit.ui import style
 from orbit.ui.marquee import PAUSE_STEPS
 from orbit.ui.pointer import HELP
-from orbit.ui.text import columns_to_index, cut, slide_offset, width
+from orbit.ui.text import columns_to_index, cut, pad, slide_offset, width
 
 GAP, PADDING = 2, 4  # space between boxes, two spaces inside each side
 
@@ -11,6 +11,12 @@ GAP, PADDING = 2, 4  # space between boxes, two spaces inside each side
 def size(labels):
     """Columns that they need to be in one row."""
     return sum(width(label) + PADDING + GAP for label in labels) - GAP if labels else 0
+
+
+def steady(label, *others):
+    """A name that changes, in the middle of the room of the longest that it can have: its button never changes size."""
+    spare = max(map(width, (label, *others))) - width(label)
+    return " " * (spare // 2) + pad(label, width(label) + spare - spare // 2)
 
 
 def layout(labels, columns):

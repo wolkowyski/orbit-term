@@ -48,7 +48,7 @@ def shown(field):
         return version.read(P.current.data) or style.gray(t("settings.nothing_found"))
     value = getattr(P.current, field)
     if field in SWITCHES:
-        return style.green(t("common.yes")) if value else style.red(t("common.no"))
+        return style.yes_no(value)
     if field in ("start", "tests_command") and not value:
         task = runner.start_task() if field == "start" else runner.tests_task()
         return style.gray(runner.shown(task) or t("settings.nothing_found"))
@@ -56,6 +56,8 @@ def shown(field):
         return ", ".join(e["name"] for e in value or venvs.environments()) or style.gray(t("settings.none"))
     if field == "excluded":
         return ", ".join(value) or style.gray(t("settings.none"))
+    if field == "editor" and value:
+        return open_with.editor_beside()
     return style.cyan(value) if value else style.gray(t("settings.automatic"))
 
 
@@ -148,7 +150,7 @@ def edit_one(field):
     else:
         key, value = ui.dialog(
             label(field),
-            [(help_of(field), "gray")],
+            [(help_of(field), "hint")],
             [Button(t("common.save"), "ok", True), Button(t("common.cancel"), "no")],
             field=label(field),
             value=getattr(P.current, field),
@@ -178,7 +180,7 @@ def edit_excluded():
         ui.clear()
         saved = list(P.current.excluded)
         rows = [*numbered(saved), item("+", t("settings.add_name"), foot=True), back()]
-        header = [style.head(P.current.name, label("excluded")), style.gray(t("settings.excluded_help")), ""]
+        header = [style.head(P.current.name, label("excluded")), *ui.hint(t("settings.excluded_help"))]
         choice = ui.menu(rows, header=header)
         if choice == "0":
             return

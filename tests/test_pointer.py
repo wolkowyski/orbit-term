@@ -6,12 +6,14 @@ from unittest import mock
 
 from support import (
     LEAVE,
+    FakeTerminal,
     GitTestCase,
     Mouse,
     ProgramTestCase,
     UITestCase,
     assert_on_screen,
     char,
+    ctrl,
     esc,
     key,
     on_text,
@@ -21,19 +23,22 @@ from support import (
 )
 
 from orbit import home, system
+from orbit.core import preferences
 from orbit.core import project as P
 from orbit.git import changes_screen
 from orbit.project import files_screen
 from orbit.ui.menu_screen import back, item
 from orbit.ui.pointer import link_in
-from orbit.ui.scrollbar import Bar
+from orbit.ui.screen import Frame
+from orbit.ui.scrollbar import Bar, Grip
 
 
 def drag_bar(sign, across=0, down=0):
-    """Takes the first piece of a bar and moves it."""
+    """Takes the first piece of a bar (the last letter of `sign`) and moves it."""
 
     def step(terminal):
         x, y = terminal.screen.find(sign)
+        x += len(sign) - 1
         return [Mouse(x, y, "press"), Mouse(x + across, y + down, "drag"), release(x + across, y + down)]
 
     return step
@@ -64,6 +69,62 @@ class BarTests(unittest.TestCase):
         bar.drag(11, 9, 0)
         self.assertEqual(self.moved, [90])
 
+    def test_with_care_it_stops_at_every_line(self):
+        """Old: with 1000 lines each place of the bar was 100 of them, and the ones in between could not be reached."""
+        start = [0]
+        bar = lambda: Bar(9, 0, 10, 1000, 10, start[0], lambda to: start.__setitem__(0, to))  # noqa: E731
+        grip = Grip(0, bar(), 9, 0, now=0.0)
+        for place in range(1, 5):
+            grip.drag(bar(), 9, place, now=place * 0.5)
+        self.assertEqual(start[0], 4)
+        grip.drag(bar(), 9, 5, now=2.05)  # fast, it is worth what it is in the bar
+        self.assertGreater(start[0], 90)
+        before = start[0]
+        grip.drag(bar(), 9, 4, now=9.0)
+        self.assertEqual(start[0], before - 1)
+        grip.drag(bar(), 9, 9, now=9.01)
+        self.assertEqual(start[0], 990)
+
+    def test_a_list_a_bit_longer_than_the_window_has_a_place_for_each_line(self):
+        for total in range(21, 31):
+            seen = set()
+            bar = Bar(0, 0, 20, total, 20, 0, seen.add)
+            for place in range(20):
+                bar.drag(0, place, 0)
+            self.assertEqual(seen, set(range(total - 20 + 1)), total)
+
+
+class ShapeTests(ProgramTestCase):
+    """The pointer of the mouse says what is under it, in the terminals that can change it."""
+
+    def shapes(self, *script):
+        shapes = []
+        with (
+            mock.patch.object(FakeTerminal, "draws_shapes", True),
+            mock.patch.object(FakeTerminal, "write", lambda _, data: shapes.append(data) if "]22;" in data else None),
+        ):
+            self.run_program(*script)
+        return [shape[5:-2] for shape in shapes]
+
+    def test_each_thing_has_its_own(self):
+        self.add_project()
+        look = lambda x, y: lambda _: [Mouse(x, y, "move")]  # noqa: E731
+        with mock.patch.object(home.HomeScreen, "render", autospec=True) as render:
+            frame = Frame(
+                [""] * 30,
+                {"input": (2, 0, 9), ("option", 8): (4, 0, 9), "off": (6, 0, 9)},
+                off={"off"},
+                bars=[Bar(20, 0, 10, 40, 10, 0, None)],
+                reading=(12, 14),
+            )
+            render.side_effect = lambda *_: frame
+            found = self.shapes(look(3, 2), look(3, 4), look(3, 6), look(20, 2), look(3, 13), look(3, 20), ctrl("c"))
+        self.assertEqual(found, ["text", "pointer", "not-allowed", "grab", "text", "default"])
+
+    def test_the_settings_can_leave_it_as_it_is(self):
+        preferences.set("pointer_shapes", False)
+        self.assertEqual(self.shapes(Mouse(3, 3, "move"), Mouse(40, 20, "move"), ctrl("c")), [])
+
 
 class DraggingTests(UITestCase):
     def test_the_bar_of_a_long_menu(self):
@@ -81,7 +142,7 @@ class DraggingTests(UITestCase):
         with mock.patch.object(home, "Reader") as reader:
             reader.return_value.left = 0
             reader.return_value.collect.return_value = False
-            ui = self.session(assert_on_screen("P00"), drag_bar("┃", down=30), on_text("P39"), rows=30)
+            ui = self.session(assert_on_screen("P00"), drag_bar("…     ┃", down=30), on_text("P39"), rows=30)
             self.assertEqual(ui.run(home.HomeScreen(projects))[1]["name"], "P39")
 
 
@@ -98,16 +159,33 @@ class DetailTests(GitTestCase):
             assert_on_screen("the end"),
             *[key("left", shift=True)] * 40,
             assert_on_screen("beginning"),
+            *[Mouse(80, 9, "tilt", wheel=-1)] * 60,
+            assert_on_screen("the end"),
+            *[Mouse(80, 9, "tilt", wheel=1)] * 60,
+            assert_on_screen("beginning"),
             esc(),
         )
 
-    def test_the_bar_of_the_list_keeps_the_mark_in_view(self):
+    def test_looking_at_the_list_does_not_change_the_mark(self):
+        """Old: with the bar and with the wheel the mark changed too."""
         for n in range(60):
             self.repo.write(f"file{n:02}.txt", "x")
         marked = []
         look = lambda t: marked.append([line for line in t.screen.lines() if "▌" in line]) or []  # noqa: E731
-        self.act(changes_screen.show, drag_bar("┃", down=30), look, esc())
-        self.assertRegex(marked[0][0], r"file[345]\d")
+        self.act(
+            changes_screen.show,
+            drag_bar("┃", down=30),
+            assert_on_screen("file59"),
+            look,
+            *[Mouse(5, 10, "wheel", wheel=1)] * 60,
+            look,
+            key("down"),
+            look,
+            esc(),
+        )
+        self.assertEqual(marked[0], [])
+        self.assertIn("file00", marked[1][0])
+        self.assertIn("file01", marked[2][0])
 
 
 class WayTests(ProgramTestCase):
@@ -158,6 +236,13 @@ class LinkTests(UITestCase):
             )
             ui.view([f"Here: {address}"])
         opened.assert_called_once_with(address)
+
+    def test_the_question_does_not_ask_about_itself(self):
+        """Old: the address in the question was a link too, that opened the same question, again and again."""
+        with mock.patch.object(system, "open_page") as opened:
+            ui = self.session(on_text("https://"), on_text("https://"), esc(), assert_on_screen("Look at"), esc())
+            ui.view(["Look at https://example.com"])
+        opened.assert_not_called()
 
     def test_dragging_over_it_selects_its_text(self):
         def select(terminal):

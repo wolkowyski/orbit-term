@@ -1,13 +1,11 @@
 """The project's files: going through the folders with a look at the marked file, or finding any of them by typing a
 few letters of its path. Enter opens it in the editor."""
 
-import re
-
 from orbit import stacks, ui
 from orbit.core import project as P
 from orbit.git import changes
 from orbit.i18n import t
-from orbit.project import code
+from orbit.project import code, highlight
 from orbit.project.clean import written
 from orbit.project.open_with import open_in_editor
 from orbit.ui import clip, style
@@ -17,19 +15,6 @@ from orbit.ui.text import fold, tail
 
 MOST_SHOWN = 300
 PREVIEW = 400  # lines of a file that are shown
-# A light touch of color that suits almost any language: comments, texts, numbers and the usual words.
-_CODE = re.compile(
-    r"""(?P<gray>(?:\#|//|--\s|;;).*$|/\*.*?\*/|<!--.*?-->)|(?P<green>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)
-    |(?P<yellow>\b\d[\d_.]*\b)|(?P<cyan>\b(?:def|class|return|if|else|elif|for|while|import|from|function|const|let|var|
-    fn|pub|struct|enum|impl|match|use|mod|func|package|type|interface|public|private|protected|static|void|new|try|
-    catch|except|finally|raise|throw|async|await|yield|with|as|in|not|and|or|switch|case|break|continue|SELECT|FROM|
-    WHERE|INSERT|UPDATE|CREATE|TABLE|begin|end|do|then|module|where|using|namespace|extends|implements)\b)""",
-    re.X,
-)
-
-
-def painted(line):
-    return _CODE.sub(lambda m: style.color(m.lastgroup, m.group()), line)
 
 
 def score(query, name):
@@ -112,10 +97,8 @@ class FilesScreen(SplitScreen):
             return [style.gray(t("files.gone"))]
         top = [style.gray(f"{size} · {t('files.lines', n=len(lines))}" if lines else size), ""]
         digits = len(str(min(PREVIEW, len(lines))))
-        return top + [
-            style.gray(str(n).rjust(digits)) + "  " + painted(line.expandtabs(4))
-            for n, line in enumerate(lines[:PREVIEW], 1)
-        ]
+        shown = highlight.painted([line.expandtabs(4) for line in lines[:PREVIEW]], key)
+        return top + [style.gray(str(n).rjust(digits)) + "  " + line for n, line in enumerate(shown, 1)]
 
     # --- keys: what is typed looks for a file ---
 
@@ -181,6 +164,7 @@ def show():
     while True:
         screen = FilesScreen(names, folder, selected)
         screen.field.set(typed)
+        screen.message = ui.current().take_notice()
         result = ui.current().run(screen)
         if result is None:
             return

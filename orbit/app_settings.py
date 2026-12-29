@@ -4,6 +4,7 @@ import json
 import time
 
 from orbit import i18n, ui
+from orbit.constants import env
 from orbit.core import files, old_data, preferences, store, trash
 from orbit.core import project as P
 from orbit.i18n import t
@@ -48,7 +49,12 @@ class ThemePicker(MenuScreen):
             )
             for name in self.names
         ]
-        return [*rows, Entry(key=self.APPLY, label=t("main.theme_apply"), gray=now == self.kept, foot=True), back()]
+        return [*rows, self._apply(now), back()]
+
+    def _apply(self, now):
+        return Entry(
+            key=self.APPLY, label=t("main.theme_apply"), off=now == self.kept, about=t("main.theme_first"), foot=True
+        )
 
     def choose(self, key):
         if key in self.names:
@@ -57,14 +63,12 @@ class ThemePicker(MenuScreen):
         elif key == "0":
             style.use_theme(self.kept)
             self.finish("0")
-        elif style.theme() != self.kept:
-            self.finish(style.theme())
         else:
-            self.message = t("main.theme_first")
+            self.finish(style.theme())
 
 
 def choose_theme():
-    header = [style.head(t("list.settings"), t("main.theme")), style.gray(t("main.theme_intro")), ""]
+    header = [style.head(t("list.settings"), t("main.theme")), *ui.hint(t("main.theme_intro"))]
     if ui.current().full_screen:
         choice = ui.menu([], header=header, screen_class=ThemePicker)
     else:
@@ -93,7 +97,15 @@ def choose_language():
 
 def switch(key):
     _save(key, not preferences.get(key))
-    ui.current().slides = preferences.get("transitions") and ui.current().full_screen
+    apply()
+
+
+def apply():
+    """What the preferences change in the session that is open."""
+    session = ui.current()
+    session.slides = preferences.get("transitions") and session.full_screen and not env("NO_TRANSITIONS")
+    if session.full_screen:
+        session.terminal.shapes = preferences.get("pointer_shapes")
     style.set_own_background(preferences.get("own_background"))
 
 
@@ -143,25 +155,38 @@ def open_folder(folder):
     open_in_explorer(folder)
 
 
+# The settings that are only yes or no, in their cards, and the one that each needs to do something.
+SWITCHES = {
+    "main.group_logo": ("logo", "moving_logo"),
+    "main.group_moves": ("opening_animation", "opening_waits", "transitions"),
+    "main.group_help": ("explanations", "hints"),
+}
+NEEDS = {"moving_logo": "logo", "opening_animation": "logo", "opening_waits": "opening_animation"}
+
+
+def _switch(key):
+    """The row of one of them. Without what it needs it is off, and says why."""
+    needed = NEEDS.get(key)
+    while needed and preferences.get(needed):
+        needed = NEEDS.get(needed)
+    if needed:
+        return item(
+            key, t(f"main.{key}"), style.gray(t("common.no")), off=True, about=t("main.needs", name=t(f"main.{needed}"))
+        )
+    return item(key, t(f"main.{key}"), style.yes_no(preferences.get(key)), about=i18n.about(f"app:{key}"))
+
+
 def app_settings():
     focus = None
     while True:
         ui.clear()
-
-        def yes_no(key):
-            return style.green(t("common.yes")) if preferences.get(key) else style.red(t("common.no"))
-
         rows = [
             section(t("main.group_look")),
             item("theme", t("main.theme"), theme_name(style.theme())),
-            item("background", t("main.own_background"), yes_no("own_background"), about=i18n.about("app:background")),
+            _switch("own_background"),
             item("language", t("main.language"), i18n.language_name(i18n.language())),
-            item("explanations", t("main.explanations"), yes_no("explanations"), about=i18n.about("app:explanations")),
-            section(t("main.group_moves")),
-            item("logo", t("main.moving_logo"), yes_no("moving_logo")),
-            item("opening", t("main.opening_animation"), yes_no("opening_animation")),
-            item("waits", t("main.opening_waits"), yes_no("opening_waits"), about=i18n.about("app:waits")),
-            item("transitions", t("main.transitions"), yes_no("transitions"), about=i18n.about("app:transitions")),
+            _switch("pointer_shapes"),
+            *(row for title, keys in SWITCHES.items() for row in (section(t(title)), *map(_switch, keys))),
             section(t("main.group_data")),
             item("restore", t("main.restore_backup"), about=i18n.about("app:restore")),
             item("data", t("main.open_data_folder"), about=str(store.data_folder())),
@@ -174,18 +199,13 @@ def app_settings():
             return
         focus = choice
         ui.clear()
-        {
+        do = {
             "theme": choose_theme,
-            "background": lambda: switch("own_background"),
             "language": choose_language,
-            "logo": lambda: switch("moving_logo"),
-            "opening": lambda: switch("opening_animation"),
-            "waits": lambda: switch("opening_waits"),
-            "explanations": lambda: switch("explanations"),
-            "transitions": lambda: switch("transitions"),
             "restore": restore_backup,
             "data": lambda: open_folder(store.data_folder()),
             "backups": lambda: open_folder(store.backups_folder()),
             "trash": lambda: open_folder(trash.folder()),
-        }[choice]()
+        }
+        do[choice]() if choice in do else switch(choice)
         ui.pause_if_unseen()

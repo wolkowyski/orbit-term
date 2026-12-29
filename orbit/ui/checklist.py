@@ -1,7 +1,7 @@
 """A menu to mark several things: Space (or a click) marks one, a button all of them, and Enter goes on."""
 
 from orbit.i18n import t
-from orbit.ui import style
+from orbit.ui import buttons, style
 from orbit.ui.menu_screen import Entry, MenuScreen, back
 
 GO, ALL = "@go", "@all"
@@ -25,8 +25,11 @@ class Checklist(MenuScreen):
         for position, (label, extra) in enumerate(self.things):
             on = position in self.marked
             rows.append(Entry(key=f"#{position}", sign="■" if on else "□", label=label, extra=extra, gray=not on))
-        every = Entry(key=ALL, label=t("menu.unmark_all" if self._all_marked() else "menu.mark_all"), foot=True)
-        go = Entry(key=GO, label=self.go(len(self.marked)), gray=not self.marked, foot=True)
+        every, none, total = t("menu.mark_all"), t("menu.unmark_all"), len(self.things)
+        label = buttons.steady(none if self._all_marked() else every, every, none)
+        every = Entry(key=ALL, label=label, foot=True)
+        label = buttons.steady(self.go(len(self.marked)), self.go(1), self.go(total))
+        go = Entry(key=GO, label=label, off=not self.marked, about=t("menu.nothing_marked"), foot=True)
         return [*rows, go, every, back(t("common.cancel"))]
 
     def on_key(self, key):

@@ -20,7 +20,7 @@ BREATH = 2.6  # seconds from one time that the last row is lit to the next
 class Splash(Screen):
     """reader: what reads the projects (home.Reader), or None.  waits: it does not go in without a key."""
 
-    keys_help = None
+    keys_help, anywhere = None, True
 
     def __init__(self, reader=None, waits=True):
         super().__init__()
@@ -64,8 +64,6 @@ class Splash(Screen):
         if done and not self.waits and now - self.read_at > ARRIVING + REST:
             self.finish()
             return True, None
-        if done and now - self.read_at > logo.RESTS:  # nobody is there
-            return False, None
         if now < self._next_frame:
             return False, self._next_frame
         self._next_frame = now + (CALM_FRAME if done else FRAME)

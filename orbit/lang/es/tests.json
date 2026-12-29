@@ -24,5 +24,7 @@
   "terminal": "Terminal de Windows y Linux",
   "texts": "Textos e idiomas",
   "trash": "Papelera",
-  "pointer": "Barras, enlaces y textos que se deslizan"
+  "pointer": "Barras, enlaces y textos que se deslizan",
+  "cursor": "El cursor del texto",
+  "settings": "Los ajustes, el logo y abrir con otros programas"
 }

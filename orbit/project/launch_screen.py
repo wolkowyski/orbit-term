@@ -15,10 +15,23 @@ MARKS = {
     "running": ("●", style.cyan),
     "well": ("✓", style.green),
     "badly": ("✘", style.red),
+    "stopped": ("■", style.yellow),
     "closed": ("■", style.gray),
 }
-HOW = {"running": "run.is_running", "well": "run.is_well", "badly": "run.is_badly", "closed": "run.is_closed"}
-SAID = {"running": "run.goes_on", "well": "run.said_well", "badly": "run.said_badly", "closed": "run.said_closed"}
+HOW = {
+    "running": "run.is_running",
+    "well": "run.is_well",
+    "badly": "run.is_badly",
+    "stopped": "run.is_stopped",
+    "closed": "run.is_closed",
+}
+SAID = {
+    "running": "run.goes_on",
+    "well": "run.said_well",
+    "badly": "run.said_badly",
+    "stopped": "run.said_stopped",
+    "closed": "run.said_closed",
+}
 
 
 def clock(seconds):
@@ -39,12 +52,14 @@ class LaunchScreen(Screen):
 
     def labels(self):
         """[(what it does, its name)] of the buttons."""
-        other = ("stop", t("console.stop_process")) if self.state == "running" else ("again", t("run.again"))
+        running, stop, again = self.state == "running", t("console.stop_process"), t("run.again")
+        other = "stop" if running else "again", buttons.steady(stop if running else again, stop, again)
         return [("back", t("common.back")), other]
 
     def press(self, action):
         if action == "stop":
             self.launched.stop()
+            self.tick(self.now())
         else:
             self.finish("again" if action == "again" else None)
 

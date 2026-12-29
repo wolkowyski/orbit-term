@@ -134,7 +134,7 @@ class TextSelectionTests(UITestCase):
         self.assertEqual(self.clipboard.content, "alpha\nbeta")
 
     def test_nothing_selected_message(self):
-        ui = self.session(ctrl("c"), assert_on_screen("Nothing selected"), on_text("Back to the menu"))
+        ui = self.session(ctrl("c"), assert_on_screen("Nothing is selected."), on_text("Back to the menu"))
         ui.view(["one", "two"])
 
 

@@ -8,31 +8,49 @@ from orbit.core import project as P
 from orbit.git.runner import run
 from orbit.i18n import t
 from orbit.project import own_terminal, version
-from orbit.system import edit, open_in_explorer, open_page
+from orbit.system import edit, instead_of, open_in_explorer, open_page
 from orbit.ui import style
 from orbit.ui.menu_screen import back, numbered
 
 
 def open_menu():
-    address, notes = web_address(), P.current.notes_file
-    options = [("open.editor", P.current.editor, open_editor), ("open.folder", str(P.folder()), open_folder)]
+    """One can open several things: it stays until one goes back."""
+    focus, address, notes = None, web_address(), P.current.notes_file
+    options = [("open.editor", editor_beside(), open_editor), ("open.folder", str(P.folder()), open_folder)]
     options.append(("open.terminal", "", open_terminal))
     if address:
         options.append(("open.web", address, open_web))
     if notes:
         options.append(("open.notes_file", notes, lambda: open_in_editor(P.folder() / notes)))
     rows = [*numbered((t(name), extra) for name, extra, _ in options), back()]
-    choice = ui.menu(rows, header=[style.head(P.current.name, t("main.option_open"))], numbers=True, values=True)
-    ui.clear()
-    if choice != "0":
-        options[int(choice) - 1][2]()
+    if other := instead_of(P.current.editor, folder=True):
+        rows[0].about = t("open.not_there_about", other=other)
+    header = [style.head(P.current.name, t("main.option_open"))]
+    while True:
+        focus = ui.menu(rows, header=header, focus=focus, numbers=True, values=True)
+        ui.clear()
+        if focus == "0":
+            return
+        options[int(focus) - 1][2]()
+        ui.pause_if_unseen()
+        ui.clear()
+
+
+def editor_beside():
+    """The editor of the project, or that it is not installed."""
+    editor = P.current.editor
+    return style.yellow(t("open.not_there", editor=editor)) if instead_of(editor) else editor
 
 
 def open_in_editor(path, line=None):
     """Opens a file or folder in the editor of the settings and says how it went."""
+    editor, name = P.current.editor, Path(path).name
     try:
-        edit(path, line, P.current.editor, P.folder())
-        ui.say(style.green(t("open.opened", name=Path(path).name)))
+        edit(path, line, editor, P.folder())
+        if other := instead_of(editor, folder=Path(path).is_dir()):
+            ui.tell(t("open.instead", editor=editor, name=name, other=other), warn=True)
+        else:
+            ui.tell(t("open.opened", name=name))
     except OSError as error:
         ui.say(style.red(t("open.failed", name=Path(path).name, error=error)))
         ui.say(style.gray(t("open.no_editor_hint")))
@@ -57,11 +75,14 @@ def open_editor():
 
 
 def open_folder():
-    open_in_explorer(P.folder())
+    if open_in_explorer(P.folder()):
+        ui.tell(t("open.opened", name=P.folder().name))
 
 
 def open_terminal():
-    if not own_terminal.open_terminal(P.folder()):
+    if own_terminal.open_terminal(P.folder()):
+        ui.tell(t("open.opened_terminal"))
+    else:
         ui.say(style.red(t("run.no_terminal")))
 
 
@@ -78,6 +99,6 @@ def open_web():
     address = web_address()
     if address:
         open_page(address)
-        ui.say(style.green(t("open.opened", name=address)))
+        ui.tell(t("open.opened", name=address))
     else:
         ui.say(style.yellow(t("sync.not_connected")))

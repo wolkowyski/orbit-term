@@ -45,7 +45,7 @@ def trash_menu():
             for i, e in enumerate(found, 1)
         ]
         rows.append(back())
-        header = [style.head(P.current.name, t("trash.title")), style.gray(t("trash.intro", days=trash.KEEP_DAYS)), ""]
+        header = [style.head(P.current.name, t("trash.title")), *ui.hint(t("trash.intro", days=trash.KEEP_DAYS))]
         choice = ui.menu(rows, header=header, numbers=True)
         if choice == "0":
             return

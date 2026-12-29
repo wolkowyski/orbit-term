@@ -11,7 +11,8 @@ from orbit import ui
 from orbit.i18n import t
 from orbit.ui import style
 
-LINE_EDITORS = ("code", "code-insiders", "codium", "cursor", "windsurf")  # they open a file at a line with -g
+CODE = ("code", "codium", "vscodium", "code-oss", "code-insiders")  # the names that the same editor has
+LINE_EDITORS = (*CODE, "cursor", "windsurf")  # they open a file at a line with -g
 TERMINAL_EDITORS = ("vim", "nvim", "vi", "nano", "micro", "hx", "emacs", "kak")
 
 
@@ -54,13 +55,22 @@ def open_page(address):
 
 
 def find_editor(wanted):
-    """The editor of the settings or, if it is not installed, the one of the system (VISUAL, EDITOR). None if there
-    is none."""
-    for name in (wanted, os.environ.get("VISUAL"), os.environ.get("EDITOR")):
+    """The editor of the settings or, if it is not installed, the same one with another name or the one of the system
+    (VISUAL, EDITOR). None if there is none."""
+    same = CODE if wanted in CODE else ()
+    for name in (wanted, *same, os.environ.get("VISUAL"), os.environ.get("EDITOR")):
         found = name and (shutil.which(name) or (name if os.path.isfile(name) else None))
         if found:
             return found
     return None
+
+
+def instead_of(editor, folder=False):
+    """What opens the files (or a folder) because the editor of the settings is not installed, or "" if it is."""
+    if not editor or shutil.which(editor) or os.path.isfile(editor):
+        return ""
+    found = find_editor(editor)
+    return PurePath(found).stem if found else t("open.the_explorer" if folder else "open.the_system")
 
 
 def edit(path, line=None, editor=None, folder=None):

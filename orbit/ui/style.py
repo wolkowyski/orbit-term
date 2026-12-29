@@ -10,6 +10,7 @@ setting to keep its background with the colors of any theme. For both, the termi
 import json
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from orbit.constants import APP_NAME
@@ -55,7 +56,7 @@ _own_background = True  # the theme paints its background; if not, the one of th
 PALETTE = {}  # name: (terminal code, Git color)
 _tones = {}  # name: the color as the theme gives it, «#RRGGBB» or a code of the terminal
 BASE = ""  # the screen's own letters and background, or "" to keep the terminal's
-HIGHLIGHT = MARK = BOX = SELECTION = FIELD = FIELD_IDLE = FIELD_PLACEHOLDER = FIELD_PLACEHOLDER_IDLE = ""
+HIGHLIGHT = MARK = SOFT = BOX = SELECTION = FIELD = FIELD_IDLE = FIELD_PLACEHOLDER = FIELD_PLACEHOLDER_IDLE = ""
 _mark_is_solid = False  # the marked row has one color for all its letters, so their own ones are left out
 
 
@@ -182,7 +183,7 @@ def _from_the_terminal():
         "bars": {
             "highlight": lit,
             "box": box,
-            "selection": box,
+            "selection": lit,
             "field": lit,
             "field_idle": box,
             "field_placeholder": {"fg": soft, "bg": bright},
@@ -208,6 +209,7 @@ def _finished(data):
     for name, color in own.items():
         own[name] = colors.readable(color, over, only256=only256)
     own["border"] = colors.mix(over, base["fg"], 0.3)
+    own["bar"] = colors.mix(over, own["cyan"], 0.75)
     own["key"] = colors.mix(own["gray"], base["fg"], 0.55)  # stands out from the gray without calling for attention
     for bar in bars.values():
         back = bar["bg"] = colors.snap(bar["bg"]) if only256 else bar["bg"]
@@ -225,6 +227,10 @@ def _finished(data):
                 own[name] = colors.readable(own[name], over, tint, only256=only256)
             base["fg"] = colors.readable(base["fg"], over, tint, only256=only256)
         bars["mark"] = {"bg": tint}
+    # What is selected has to be seen over the box where one types too, and not only over the page.
+    chosen, behind = bars["selection"], (over, bars["mark"].get("bg", over))
+    chosen["bg"] = colors.apart(chosen["bg"], *behind, only256=only256)
+    chosen["fg"] = colors.readable(chosen["fg"], chosen["bg"], only256=only256)
     if "fg" not in bars["mark"]:  # the box where one types is soft too, and what it asks for can be read
         tint = bars["mark"]["bg"]
         bars["field"] = {"fg": base["fg"], "bg": tint}
@@ -234,7 +240,7 @@ def _finished(data):
 
 def use_theme(name=None):
     """Activates a theme (an unknown or broken one falls back to the usual one). Returns its name."""
-    global _theme_name, PALETTE, BASE, _mark_is_solid
+    global _theme_name, PALETTE, BASE, SOFT, _mark_is_solid
     name = name or DEFAULT_THEME
     try:
         data = read_theme(TERMINAL_THEME if _depth < 8 else name)
@@ -258,6 +264,8 @@ def use_theme(name=None):
     for bar in BARS:
         globals()[bar.upper()] = _bar(bars.get(bar, {}))
     _mark_is_solid = "fg" in bars["mark"] or "code" in bars["mark"]
+    soft = over and not _mark_is_solid and colors.mix(over, bars["mark"]["bg"], 0.55)
+    SOFT = _bar({"bg": soft}) if soft else ""
     _theme_name = name
     return name
 
@@ -321,8 +329,18 @@ def gray(text):
     return color("gray", text)
 
 
+def soft_edge(text):
+    """The frame of a card without the keyboard."""
+    return color("border", text)
+
+
+def bar(text):
+    """What says which part is in view."""
+    return color("bar" if "bar" in PALETTE else "cyan", text)
+
+
 # Named styles used by screens that receive (text, style) pairs.
-_STYLES = {"title": cyan, "gray": gray, "warning": red, "ok": green, "yellow": yellow}
+_STYLES = {"title": cyan, "gray": gray, "hint": gray, "warning": red, "ok": green, "yellow": yellow}
 
 
 def styled(style, text):
@@ -331,6 +349,11 @@ def styled(style, text):
 
 def title(text):
     return bold(cyan(text))
+
+
+def lit_text(text):
+    """Something that is only words and can be clicked, under the mouse."""
+    return color("cyan", f"\033[1;4m{text}") if _enabled else text
 
 
 def bold(text):
@@ -415,8 +438,9 @@ def box(label, active):
     return f"[ {label} ]" if active else f"  {label}  "
 
 
+@lru_cache(maxsize=2048)
 def over(row, column, sign):
-    """A row with `sign` over what it has from `column` on."""
+    """A row with `sign` over what it has from `column` on. The bars do it with every row, and most do not change."""
     return pad(window(row, 0, column), column) + sign + window(row, column + width(sign), 10**6)
 
 
@@ -441,6 +465,20 @@ def mark(text, columns):
         return f"{MARK}{pad('▌' + strip_ansi(text), columns)}{RESET}"
     text = text.replace(f"\033[{PALETTE['gray'][0]}m", "").replace(RESET, RESET + MARK + BOLD)
     return f"{MARK}{cyan('▌')}{MARK}{BOLD}{pad(text, columns - 1)}{RESET}"
+
+
+def soft_mark(text, columns):
+    """The row that what is under the list talks about, when it is not marked: hardly lit, with a bar at its left."""
+    if not _enabled or not SOFT:
+        return pad(("·" if not _enabled else gray("▎")) + text, columns)
+    text = text.replace(RESET, RESET + SOFT)
+    return f"{SOFT}{bar('▎')}{SOFT}{pad(text, columns - 1)}{RESET}"
+
+
+def yes_no(value):
+    """What a setting that is switched says, always as wide."""
+    yes, no = t("common.yes"), t("common.no")
+    return green(pad(yes, width(no))) if value else red(pad(no, width(yes)))
 
 
 def git_color_args():

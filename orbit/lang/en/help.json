@@ -35,7 +35,7 @@
       "keys": [
         [
           "1 2 3",
-          "the option with that number"
+          "the project or the option with that number"
         ],
         [
           "a b c",
@@ -88,8 +88,12 @@
           "up and down"
         ],
         [
+          "Shift+Wheel",
+          "to the sides, like a wheel that tilts"
+        ],
+        [
           "Bar",
-          "drag it to go faster"
+          "drag it; slowly, line by line"
         ],
         [
           "Drag",

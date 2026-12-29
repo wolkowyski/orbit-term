@@ -32,8 +32,8 @@
   "git:tag": "Gives this commit a name, for example v1.2.0",
   "git:trash": "Files, commits and branches that were deleted from {app}",
   "git:delete_repo": "Deletes the whole history. It cannot be undone",
-  "app:transitions": "The menus come in sliding",
-  "app:restore": "A copy is kept every time it changes",
+  "app:transitions": "The screens slide in",
+  "app:restore": "A copy is saved every time your list of projects changes",
   "settings:group:settings.group_general": "Name, folder and what «Start» and «Tests» run",
   "settings:group:settings.group_version": "Where the version, the zips and the notes are",
   "settings:group:settings.group_python": "Virtual environments, tests and Qt",
@@ -43,7 +43,12 @@
   "github:issues": "What there is to fix or to do",
   "github:checks": "How the last runs went",
   "github:new_pull": "Opens it in the browser with the branch set",
-  "app:background": "When it is off, the one of your terminal is seen",
-  "app:explanations": "What this line says of the marked option",
-  "app:waits": "When it opens, the logo stays until you press one"
+  "app:explanations": "What this line says about the marked option",
+  "app:own_background": "With No, the background of your terminal is seen",
+  "app:hints": "The gray texts that explain what a screen is for",
+  "app:opening_waits": "The logo stays until you press a key or click",
+  "app:opening_animation": "The ring turns and becomes the logo",
+  "app:logo": "On the first screen, in the menus and when {app} opens",
+  "app:moving_logo": "The satellite goes around. Click the logo and it spins faster",
+  "app:pointer_shapes": "A hand over what can be pressed, a bar where you type. It depends on your terminal"
 }

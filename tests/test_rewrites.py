@@ -7,6 +7,8 @@ from support import GitTestCase, assert_on_screen, char, enter, esc, on_text, te
 from orbit.core import project as P
 from orbit.git import history, rename, sync
 
+BACK = [enter(), esc()]  # what was said is read, and the menu where it began is there again
+
 
 class HistoryTests(GitTestCase):
     def setUp(self):
@@ -78,18 +80,23 @@ class HistoryTests(GitTestCase):
             enter(),
             *text("rescue"),
             enter(),
+            *BACK,
         )
         self.assertIn("'rescue'", said)
         self.assertEqual(self.repo.git("log", "-1", "--format=%s", "rescue"), "second")
 
     def test_a_commit_in_the_trash_is_deleted_from_there(self):
         self.act(history.delete_last_commits, char("2"), enter(), esc(), *text("DELETE"), enter())
-        self.assertIn("is in Orbit's trash", self.act(history.recover_commits, char("1"), enter(), char("2"), enter()))
+        self.assertIn(
+            "is in Orbit's trash", self.act(history.recover_commits, char("1"), enter(), char("2"), enter(), *BACK)
+        )
 
 
 class RenameTests(GitTestCase):
     def test_rename_last_commit(self):
-        self.act(rename.rename_commit, char("1"), enter(), char("1"), enter(), *text("FIRST"), enter(), char("y"))
+        self.act(
+            rename.rename_commit, char("1"), enter(), char("1"), enter(), *text("FIRST"), enter(), char("y"), *BACK
+        )
         self.assertEqual(self.log(), ["FIRST"])
 
     def test_rename_old_commit_moves_tags_and_can_be_undone(self):
@@ -106,11 +113,12 @@ class RenameTests(GitTestCase):
             enter(),
             *text("RENAME"),
             enter(),
+            *BACK,
         )
         self.assertEqual(self.log(), ["second", "one new"])
         self.assertIn("Tags and branches moved: v0.1.0", said)
         self.assertEqual(self.repo.git("log", "-1", "--format=%s", "v0.1.0"), "one new")
-        self.act(rename.rename_commit, char("2"), enter(), char("1"), enter(), *text("UNDO"), enter())
+        self.act(rename.rename_commit, char("2"), enter(), char("1"), enter(), *text("UNDO"), enter(), *BACK)
         self.assertEqual(self.log(), ["second", "first"])
         self.assertEqual(self.repo.git("rev-parse", "v0.1.0"), first)
 
@@ -127,6 +135,7 @@ class RenameTests(GitTestCase):
             enter(),
             *text("RENAME"),
             enter(),
+            *BACK,
         )
         self.assertEqual(self.log(), ["second", "#12 repair"])
 
@@ -147,6 +156,7 @@ class RenameTests(GitTestCase):
             enter(),
             *text("RENAME"),
             enter(),
+            *BACK,
         )
         self.assertEqual(self.log(), ["fixup! second", "SECOND", "first"])
 
@@ -166,6 +176,7 @@ class RenameTests(GitTestCase):
             assert_on_screen("The rest of the message"),
             *text("RENAME"),
             enter(),
+            *BACK,
         )
         self.assertEqual(
             self.repo.git("log", "-1", "--format=%B", "HEAD~1"), "SECOND\n\nWhy: the teacher asked for it."
@@ -183,6 +194,7 @@ class RenameTests(GitTestCase):
             enter(),
             assert_on_screen("already on GitHub (origin/main)"),
             esc(),
+            *BACK,
         )
 
 

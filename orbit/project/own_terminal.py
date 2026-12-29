@@ -16,6 +16,7 @@ from orbit.i18n import t
 from orbit.system import start_quietly
 from orbit.ui import programs
 
+PATIENCE = 4.0  # seconds that a program has to end after it was asked to
 FOR_CMD = frozenset(" \t&|<>^()%!,;=")  # what makes cmd need quotes around an argument
 # What each terminal of Linux wants before the command that it has to run.
 TERMINALS = {
@@ -58,6 +59,7 @@ class Launched:
         self.folder = Path(tempfile.mkdtemp(prefix="orbit-"))
         self.process = None  # the one of the window, only on Windows
         self.started, self.seconds = time.monotonic(), None  # how long it took, once it ends
+        self.asked, self.closed = None, False  # when it was asked to end, and if it had to be closed
         if os.name == "nt":
             self.process = subprocess.Popen(
                 _for_windows(shown, command, self.folder / "end"),
@@ -70,10 +72,17 @@ class Launched:
             raise OSError(t("run.no_terminal"))
 
     def state(self):
-        """«running», «well», «badly» (how it ended) or «closed», if its terminal was closed before the end."""
+        """«running», «well», «badly» (how it ended), «stopped» if it was from here, or «closed» if its terminal was
+        closed before the end."""
         found = self._read("end")
         if not found and self.process is not None and self.process.poll() is not None:
             found = self._read("end") or "closed"
+        if self.asked is not None:
+            late = self.process is None and time.monotonic() - self.asked > PATIENCE
+            if late and not (found or self.closed):
+                self._signal(signal.SIGKILL)  # it takes no notice: its terminal goes with it
+                self.closed = True
+            found = (found or self.closed) and "stopped"
         if found and self.seconds is None:
             self.seconds = time.monotonic() - self.started
         return found or "running"
@@ -82,12 +91,19 @@ class Launched:
         return time.monotonic() - self.started if self.seconds is None else self.seconds
 
     def stop(self):
-        """On Windows its window is closed. On the other systems it gets what Ctrl+C sends, and what it said stays."""
+        """On Windows its window is closed. On the other systems it is asked to end, and what it said stays in its
+        terminal. Not with what Ctrl+C sends: a program that was not waiting for it, like one with a window made in
+        Python, shows it as if it had failed."""
+        self.asked = self.asked or time.monotonic()
         if self.process is not None:
             programs.stop(self.process)
-            return
+        else:
+            self._signal(signal.SIGTERM)
+
+    def _signal(self, number):
+        """To the program and everything it started. The shell that waits for it takes no notice of being asked."""
         try:
-            os.killpg(os.getpgid(int(self._read("shell"))), signal.SIGINT)
+            os.killpg(os.getpgid(int(self._read("shell"))), number)
         except (OSError, ValueError):
             pass  # it has just ended, or it has not started yet
 
@@ -113,12 +129,15 @@ def _script(shown, command, variables, notes):
         [
             f'say() {{ echo "$1" 2>/dev/null > {end}; }}',
             f"echo $$ 2>/dev/null > {shlex.quote(str(notes / 'shell'))}",
-            "trap 'say closed; exit' HUP TERM",
+            "trap 'say closed; exit' HUP",
+            "trap asked=1 TERM",
             *(f"export {name}={shlex.quote(value)}" for name, value in changed.items()),
             f"printf '\\033]0;%s\\007%s\\n\\n' {shlex.quote(P.current.name)} {shlex.quote('$ ' + shown)}",
             "trap : INT",  # Ctrl+C is for the program: this waits to be read
-            f"if sh -c {shlex.quote(written)}; then say well; said={shlex.quote(t('run.ended'))}",
+            "exec 3>&2 2>/dev/null",  # what the shell itself would say of a program that was stopped
+            f"if sh -c {shlex.quote(written)} 2>&3; then say well; said={shlex.quote(t('run.ended'))}",
             f"else say badly; said={shlex.quote(t('run.ended_badly'))}; fi",
+            f'[ -z "$asked" ] || said={shlex.quote(t("run.ended_from_orbit"))}',
             "printf '\\n%s ' \"$said\"",
             "read -r _",
         ]

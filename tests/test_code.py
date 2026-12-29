@@ -2,7 +2,9 @@
 
 import datetime
 import os
+import re
 import shlex
+import signal
 import socket
 import subprocess
 import sys
@@ -37,6 +39,7 @@ from orbit.project import (
     code,
     commands,
     files_screen,
+    highlight,
     launch_screen,
     own_terminal,
     packages,
@@ -44,6 +47,7 @@ from orbit.project import (
     venvs,
 )
 from orbit.stacks import START, Task
+from orbit.ui import style
 from orbit.ui.text import strip_ansi
 
 
@@ -63,6 +67,24 @@ class CodeTests(GitTestCase):
         self.assertEqual(sorted(code.files()), expected)
         (self.repo.path / ".git").rename(self.repo.path / "no git")
         self.assertEqual(sorted(f for f in code.files() if not f.startswith("no git")), expected)
+
+    def test_the_colors_of_a_file_are_the_ones_of_its_language(self):
+        """Old: from the «//» of an address on, everything was a comment."""
+
+        def seen(name, *lines):
+            gray, green = (style.color(color, "|").split("|")[0] for color in ("gray", "green"))
+            rows = highlight.painted(lines, name)
+            return [re.sub("\033\\[[0-9;]*m", "", r.replace(gray, "(").replace(green, "'")) for r in rows]
+
+        address = "git+https://github.com/a/b.git@v1#egg=b"
+        self.assertEqual(seen("requirements.txt", address, "# old", "x==1  # y"), [address, "(# old", "x==1  (# y"])
+        self.assertEqual(
+            seen("a.js", 'f("http://a") // b', "/* c", "d */ e"), ['f(\'"http://a") (// b', "(/* c", "(d */ e"]
+        )
+        self.assertEqual(seen("a.py", 'x = """a', "# b", 'c""" # d'), ["x = '" + '"""a', "'# b", "'" + 'c""" (# d'])
+        self.assertEqual(seen("notes.txt", "it's http://a # 1"), ["it's http://a # 1"])
+        self.assertEqual(seen("a.rs", "fn a<'b>(c: &'b str) { 'd' }"), ["fn a<'b>(c: &'b str) { ''d' }"])
+        self.assertEqual(seen("a.sql", "select '--' -- no"), ["select ''--' (-- no"])
 
     def test_marks_left_in_the_code(self):
         self.act(
@@ -258,6 +280,26 @@ class CommandsTests(GitTestCase):
 class PythonEnvironmentTests(GitTestCase):
     columns, rows = 110, 30
 
+    def test_the_details_of_the_tests_go_back_to_their_results(self):
+        """Old: after reading them one was in the menu of the project, and the results were lost."""
+        self.repo.write("main.py", "")
+        self.repo.write(
+            "tests/test_one.py", "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): 1 / 0\n"
+        )
+        self.act(
+            runner.run_tests,
+            wait_for("See the details"),
+            on_text("See the details"),
+            wait_for("ZeroDivisionError"),
+            esc(),
+            assert_on_screen("Run all again"),
+            assert_on_screen("test_one"),
+            on_text("Back"),
+            rows=40,
+            columns=120,
+        )
+        self.assertEqual(self.terminal.script, [])  # everything was there
+
     def make(self, folder):
         python = venvs.python_of(self.repo.path / folder)
         python.parent.mkdir(parents=True)
@@ -354,9 +396,13 @@ class OwnTerminalTests(GitTestCase):
 
     @unittest.skipIf(os.name == "nt", "On Windows its window is closed")
     def test_it_is_known_when_it_runs_and_it_can_be_stopped(self):
-        def terminal(_folder, script, variables):
+        """Old: it got what Ctrl+C sends, and a program with a window said a KeyboardInterrupt."""
+        self.repo.write("wait.py", "import time\nprint('ready', flush=True)\ntime.sleep(60)\n")
+
+        def terminal(folder, script, variables):
             options = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.PIPE)
-            self.opened = subprocess.Popen(["sh", "-c", script], env=variables, start_new_session=True, **options)
+            options |= {"cwd": folder, "env": variables, "start_new_session": True}
+            self.opened = subprocess.Popen(["sh", "-c", script], **options)
             return True
 
         def wait_until(state):
@@ -366,16 +412,25 @@ class OwnTerminalTests(GitTestCase):
                 time.sleep(0.02)
 
         with mock.patch.object(own_terminal, "open_terminal", terminal):
-            launched = own_terminal.Launched("sleep", ["sleep", "60"], self.repo.path, dict(os.environ))
+            launched = own_terminal.Launched("wait", [sys.executable, "wait.py"], self.repo.path, dict(os.environ))
         self.addCleanup(launched.forget)
         while not (launched.folder / "shell").exists():
             time.sleep(0.02)
         time.sleep(0.3)
         self.assertEqual(launched.state(), "running")
         launched.stop()
-        wait_until("badly")
+        wait_until("stopped")
         said, _ = self.opened.communicate(b"\n", timeout=20)  # the terminal stays, so what it said can be read
-        self.assertIn(b"ended with an error", said)
+        self.assertIn(b"You stopped it from Orbit", said)
+        self.assertNotIn(b"KeyboardInterrupt", said)
+
+    @unittest.skipIf(os.name == "nt", "On Windows its window is closed")
+    def test_a_program_that_does_not_want_to_end_is_closed(self):
+        launched = mock.Mock(asked=0.0, closed=False, process=None, seconds=None, started=0.0)
+        launched._read.return_value = ""
+        for _ in range(2):
+            self.assertEqual(own_terminal.Launched.state(launched), "stopped")
+        launched._signal.assert_called_once_with(signal.SIGKILL)
 
     def test_the_screen_that_follows_says_how_it_goes(self):
         """Old: only a line at the bottom of the menu said that the program had opened."""

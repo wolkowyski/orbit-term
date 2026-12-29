@@ -7,7 +7,7 @@ import datetime
 from orbit.core import preferences
 from orbit.i18n import t
 from orbit.project.status import ACTIVITY_WEEKS, ago, first_day
-from orbit.ui import cards, style
+from orbit.ui import buttons, cards, style
 from orbit.ui.marquee import fit
 from orbit.ui.text import cut, pad, tail, width
 
@@ -190,7 +190,8 @@ def with_map(status, folder, room, step_for, today=None):
 
 def toggle(opened, lit=False):
     """The button that unfolds the properties, for the edge of their card."""
-    return style.box(t("menu.less") + " ▲" if opened else t("menu.more") + " ▼", lit)
+    more, less = t("menu.more") + " ▼", t("menu.less") + " ▲"
+    return style.box(buttons.steady(less if opened else more, more, less), lit)
 
 
 class Drawn(list):

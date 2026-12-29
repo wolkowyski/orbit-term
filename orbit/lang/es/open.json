@@ -8,5 +8,11 @@
   "failed": "No pude abrir {name}: {error}",
   "no_editor_hint": "El editor se elige en Ajustes, y también vale el de la variable EDITOR.",
   "no_version_nor_notes": "No encontré ni el archivo de la versión ni el de notas.",
-  "no_version_nor_notes_hint": "Puedes decir cuáles son en Ajustes del proyecto, en «Versiones y archivos»."
+  "no_version_nor_notes_hint": "Puedes decir cuáles son en Ajustes del proyecto, en «Versiones y archivos».",
+  "not_there": "{editor} no está instalado",
+  "instead": "«{editor}» no está instalado: {name} se abrió con {other}. El editor se cambia en Ajustes.",
+  "the_explorer": "el explorador de archivos",
+  "the_system": "el programa del sistema",
+  "opened_terminal": "Se abrió una terminal en la carpeta.",
+  "not_there_about": "Se abre con {other}. El editor se cambia en Ajustes"
 }

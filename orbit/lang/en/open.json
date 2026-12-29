@@ -8,5 +8,11 @@
   "failed": "I could not open {name}: {error}",
   "no_editor_hint": "The editor is chosen in Settings, and the one in the EDITOR variable works too.",
   "no_version_nor_notes": "I found neither the file with the version nor the one with the notes.",
-  "no_version_nor_notes_hint": "You can say which ones they are in Project settings, in «Versions and files»."
+  "no_version_nor_notes_hint": "You can say which ones they are in Project settings, in «Versions and files».",
+  "not_there": "{editor} is not installed",
+  "instead": "«{editor}» is not installed: {name} was opened with {other}. The editor can be changed in Settings.",
+  "the_explorer": "the file explorer",
+  "the_system": "the program of the system",
+  "opened_terminal": "A terminal was opened in the folder.",
+  "not_there_about": "It opens with {other}. The editor can be changed in Settings"
 }

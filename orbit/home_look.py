@@ -31,7 +31,7 @@ class Look:
         self.wide = min(WIDEST, usable - 2) if usable > 40 else usable
         self.left = (usable - self.wide) // 2
         self.zones, self.cuts, self.bars = {}, {}, []
-        self.lit = screen.lit()
+        self.lit, self.logo_at = screen.lit(), None
         self.shown, self.current = screen.shown(), screen.current()
         self.count = len(screen.projects)
         self.digits = len(str(self.count))
@@ -63,6 +63,9 @@ class Look:
         self.screen.places = placed(places, after)
         zones = placed(self.zones, first) | {("option", i): place for i, place in self.screen.places.items()}
         typed_at = after + len(options) + air
+        if self.logo_at:
+            tall, start, end = self.logo_at
+            zones |= placed({(logo.ZONE, row): (row, start, end) for row in range(tall)}, top)
         for bar in self.bars:
             bar.at, bar.first = bar.at + self.left, bar.first + first
         return Frame(
@@ -86,10 +89,11 @@ class Look:
         clock = self.screen.logo
         clock.shown = False
         version = style.gray(f"v{__version__}")
-        for size, needs in LOGOS:
+        for size, needs in LOGOS if clock.wanted else ():
             if spare >= needs and self.wide > logo.columns(size):
                 clock.shown = True
                 rows = [cards.centered(row, self.wide) for row in logo.rows(size, clock.moment(self.screen.now()))]
+                self.logo_at = len(rows), *logo.place(size, self.wide)
                 return [*rows, *(["", cards.centered(version, self.wide), ""] if needs != 6 else [""])]
         name = style.bold(style.cyan("Orbit")) + (style.RESET if style.enabled() else "")
         line = cards.centered(f"{name}  {version}", self.wide)
@@ -108,7 +112,7 @@ class Look:
         elif screen.removing:
             line = style.yellow(t("list.remove_mode"))
         elif screen.notice:
-            line = style.green("✓ " + screen.notice)
+            line = screen.notice
         elif self.lit[0] == "option" and preferences.get("explanations"):
             line = style.gray(about(f"home:{home.OPTIONS[self.lit[1]]}"))
         return "  " + cut(line, self.wide - 4) if line else ""
@@ -162,7 +166,11 @@ class Look:
     def _name(self, position):
         name = home.OPTIONS[position]
         on = name == "take_out" and self.screen.removing
-        return style.red(t("list.stop_removing")) if on else t(f"list.{name}")
+        if name != "take_out":
+            return t(f"list.{name}")
+        names = t("list.take_out"), t("list.stop_removing")
+        said = pad(names[on], max(map(width, names)))  # its card never changes size
+        return style.red(said) if on else said
 
     # --- the projects ---
 
@@ -179,8 +187,7 @@ class Look:
         lines = [cards.top(wide, title, self._totals(), active, danger), *self._list(listed, active, danger)]
         if properties:
             self.cuts |= {key: (len(lines) + 1 + row, a + 3, b + 3) for key, (row, a, b) in properties.cuts.items()}
-            whose = t("panel.properties_of", name=self.current["name"]) if self.current else t("panel.properties")
-            lines.append(cards.divider(wide, whose, "", active, danger))
+            lines.append(cards.divider(wide, t("panel.properties"), "", active, danger))
             lines += [cards.inside(" " + row, wide, active, danger) for row in properties]
         return [*lines, cards.bottom(wide, active=active, danger=danger)]
 
@@ -196,7 +203,9 @@ class Look:
         for position in range(screen.top, min(len(self.shown), screen.top + fits)):
             text = self._row(*self.shown[position], sizes, 1 + len(body))
             self.zones["project", position] = (1 + len(body), 0, wide)
-            draw = cards.marked if self.lit == ("project", position) else cards.inside
+            # The one that the properties are about is told from the others also while something else is marked.
+            draw = cards.pointed if position == screen.focus else cards.inside
+            draw = cards.marked if self.lit == ("project", position) else draw
             body.append(draw(text, wide, active, danger))
         return body + [cards.inside("", wide, active, danger)] * (fits - len(body))
 

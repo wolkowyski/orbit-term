@@ -35,7 +35,7 @@
       "keys": [
         [
           "1 2 3",
-          "la opción con ese número"
+          "el proyecto o la opción con ese número"
         ],
         [
           "a b c",
@@ -88,8 +88,12 @@
           "subir y bajar"
         ],
         [
+          "Shift+Rueda",
+          "ir a los lados, como la rueda que se inclina"
+        ],
+        [
           "Barra",
-          "arrastrarla para ir más rápido"
+          "arrastrarla; despacio, línea por línea"
         ],
         [
           "Arrastrar",
