@@ -32,6 +32,10 @@ class Checklist(MenuScreen):
         go = Entry(key=GO, label=label, off=not self.marked, about=t("menu.nothing_marked"), foot=True)
         return [*rows, go, every, back(t("common.cancel"))]
 
+    def wakes(self, key):
+        unseen = self.mouse_mode and self.lit() is None and self.aimed() is None
+        return super().wakes(key) or (key.is_char() and key.char == " " and unseen)
+
     def on_key(self, key):
         on_a_thing = (self.focused() or "").startswith("#")
         if key.is_char() and key.char == " " and on_a_thing:

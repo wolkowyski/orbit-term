@@ -166,7 +166,7 @@ La primera pantalla dice cómo está cada proyecto: con qué está hecho, su ram
 
 Todos los proyectos abren con el mismo menú, y cada opción dice qué comando corre. Los números no cambian, así que a los pocos días `1` y `Enter` inician cualquiera. En una ventana chica el menú se acomoda en lugar de cortarse.
 
-Un programa también puede abrirse en su propia terminal. Orbit dice entonces si está en marcha, hace cuánto y cómo terminó, y puedes volver o cerrar Orbit sin detenerlo.
+Un programa también puede abrirse en su propia terminal. Vuelve o cierra Orbit cuando quieras: el programa sigue. Mientras tanto, todas las pantallas dicen arriba a la derecha cuántos hay en marcha, y con el mouse ahí (o con `F2`) ves hace cuánto y puedes terminarlos. El que falla queda ahí en rojo hasta que quites el aviso.
 
 ### ¿Qué test falló, y dónde?
 
@@ -175,7 +175,9 @@ Un programa también puede abrirse en su propia terminal. Orbit dice entonces si
   <img src="docs/img/es/tests.webp" alt="141 tests llenan filas de puntos. Uno se pone rojo, y aparecen su motivo y su línea" width="100%">
 </picture>
 
-Cada archivo es una fila y cada test un punto que se pone verde o rojo mientras corren. Cuando uno falla, el motivo y la línea aparecen debajo de la lista, y desde ahí lo abres en tu editor o repites solo ese.
+Cada archivo es una fila y cada test un punto que se pone verde o rojo mientras corren. Cuando uno falla, el motivo y la línea aparecen debajo de la lista, para copiarlos, abrir el test en tu editor o repetir solo los que fallaron.
+
+Al final, *Uno por uno* tiene los que fallaron, los que pasaron o todos juntos, cada uno con su error y su código.
 
 Entiende unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha y `node --test`. Con cualquier otra herramienta ves su salida a medida que llega.
 
@@ -186,7 +188,7 @@ Entiende unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha y `node 
   <img src="docs/img/es/git.webp" alt="El menú de Git, con una pestaña para cada cosa: cambios, historial, ramas, GitHub, versiones y el repositorio" width="100%">
 </picture>
 
-No hay que acordarse de ninguno. Las opciones están escritas como lo que quieres hacer, y las que pueden hacer perder trabajo están en rojo. Guardar, subir y traer cambios están en el menú del proyecto, y las demás opciones están aquí, con una pestaña para cada cosa.
+No hay que acordarse de ninguno. Las opciones están escritas como lo que quieres hacer, y las que pueden hacer perder trabajo están en rojo. Guardar, subir y traer cambios están en el menú del proyecto, y las demás opciones están aquí, con una pestaña para cada cosa. Arriba está cómo quedó el repositorio, y un botón propone lo que falta: guardar, subir o traer.
 
 ### ¿Qué entra en este commit?
 
@@ -233,7 +235,7 @@ Alcanza con unas letras de la ruta. El código aparece al lado de la lista, con 
 
 ### Y además
 
-<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Paquetes</b></td><td>Ver cuáles quedaron viejos, marcarlos y actualizarlos.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues y comprobaciones, con GitHub CLI instalado.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Liberar&nbsp;espacio</b></td><td>Encuentra cachés, compilaciones y <code>node_modules</code>, con su tamaño. Nunca toca un archivo que Git guarda.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Tu&nbsp;actividad</b></td><td>Un año de commits en todos tus proyectos, día por día.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Pendientes</b></td><td>Una lista corta por proyecto, guardada fuera del repositorio.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Herramientas</b></td><td>Comprobar que no falte nada en tu computadora, y correr las pruebas del propio Orbit.</td></tr></table>
+<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Paquetes</b></td><td>Agregar uno viendo antes qué es, quitar los que marques y actualizar los que quedaron viejos.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues y comprobaciones, con GitHub CLI instalado.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Liberar&nbsp;espacio</b></td><td>Encuentra cachés, compilaciones y <code>node_modules</code>, con su tamaño. Nunca toca un archivo que Git guarda.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Tu&nbsp;actividad</b></td><td>Un año de commits en todos tus proyectos, día por día.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Pendientes</b></td><td>Lo que falta y lo que está hecho en cada proyecto, guardado fuera del repositorio.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Herramientas</b></td><td>Qué programa tiene cada puerto, qué hay de nuevo en GitHub en todos tus proyectos, cuánto espacio pueden liberar y si hay una versión nueva de Orbit.</td></tr></table>
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Teclas
 
@@ -247,7 +249,8 @@ Todo se puede hacer también con el mouse: las barras se arrastran (despacio, l�
 | `Ctrl+K` | encontrar cualquier acción, ajuste o proyecto |
 | `Ctrl+F` en la lista | marcar un favorito |
 | `Shift` y las flechas, o la rueda | mover lo que está al lado de una lista |
-| `Esc` | borrar lo escrito, o volver |
+| `Esc` | borrar lo escrito, volver al mouse, o salir de la pantalla |
+| `F2` | los programas en marcha |
 | `F1` | todas las teclas |
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/terminal-dark.svg"><img src="docs/img/icons/terminal-light.svg" alt="" width="26" align="absmiddle"></picture> Línea de comandos

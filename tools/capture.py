@@ -319,7 +319,7 @@ def pictures(folder, language, out, pen, phone):
     shots = record("2.5 [home]", "home").shots
     shots |= record(
         "2.5 solar ENTER 0.6 [project] 8 ENTER 0.3 [git] 2 ENTER 0.5 [changes] ESC 0.1 RIGHT 0.1 1 ENTER 0.6 DOWN 0.4 "
-        "[history] ESC 0.1 ESC 0.1 9 ENTER 0.3 1 ENTER 0.4 chart 0.5 [files]",
+        "[history] ESC 0.1 ESC 0.1 ESC 0.1 9 ENTER 0.3 1 ENTER 0.4 chart 0.5 [files]",
         "stills",
     ).shots
     # The first project was left with changes; publishing asks for a clean one.
@@ -330,7 +330,7 @@ def pictures(folder, language, out, pen, phone):
         pen.picture(screen, PAPER).save(out / (name + end), lossless=True, quality=80, method=6)
     tour = record(
         "KEEP 4.4 ENTER 1.4 DOWN 0.4 DOWN 0.4 DOWN 0.7 solar 0.6 ENTER 2.4 8 0.3 ENTER 1.5 2 0.3 ENTER 1.6 DOWN 1.4 "
-        "ESC 0.7 RIGHT 0.9 1 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
+        "ESC ESC 0.7 RIGHT 0.9 1 0.3 ENTER 1.2 DOWN 0.5 DOWN 1.6 STOP",
         "tour",
         splash=True,
     )

@@ -18,7 +18,7 @@ class NotesScreen(MenuScreen):
 
     def finish(self, value=None):
         if value in (EDIT, DELETE):
-            focused = self.lit() or self.focused() or ""
+            focused = self.lit() or ""
             if not focused.startswith("#"):
                 return
             value = value, focused

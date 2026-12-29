@@ -22,7 +22,7 @@
         ],
         [
           "Esc",
-          "back, or clear what you typed"
+          "stop using the keyboard to move; then, back"
         ],
         [
           "Home End",
@@ -48,6 +48,10 @@
         [
           "F1",
           "this help"
+        ],
+        [
+          "F2",
+          "the programs that are running"
         ]
       ]
     },

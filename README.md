@@ -166,7 +166,7 @@ The first screen says how each project is: what it is made with, its branch, the
 
 Every project opens with the same menu, and each option says which command it runs. The numbers do not change, so after a few days `1` and `Enter` start any of them. In a small window the menu rearranges itself instead of being cut.
 
-A program can also open in a terminal of its own. Orbit then says whether it is running, for how long and how it ended, and you can go back or close Orbit without stopping it.
+A program can also open in a terminal of its own. Go back or close Orbit whenever you want: the program goes on. Meanwhile every screen has at its top right how many are running, and with the mouse there (or with `F2`) you see for how long and can end them. One that fails stays there in red until you clear it.
 
 ### Which test failed, and where?
 
@@ -175,7 +175,9 @@ A program can also open in a terminal of its own. Orbit then says whether it is 
   <img src="docs/img/en/tests.webp" alt="141 tests fill rows of dots. One turns red, and its reason and line appear" width="100%">
 </picture>
 
-Each file is a row and each test a dot that turns green or red while they run. When one fails, the reason and the line appear below the list, and from there you can open it in your editor or run only that one again.
+Each file is a row and each test a dot that turns green or red while they run. When one fails, the reason and the line appear below the list, to copy them, open the test in your editor or run again only the ones that failed.
+
+At the end, *One by one* has the ones that failed, the ones that passed, or all of them together, each one with its error and its code.
 
 It understands unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha and `node --test`. With any other tool you see its output as it comes.
 
@@ -186,7 +188,7 @@ It understands unittest, pytest, `cargo test`, `go test`, Jest, Vitest, Mocha an
   <img src="docs/img/en/git.webp" alt="The Git menu, with a tab for each kind of thing: changes, history, branches, GitHub, versions and the repository" width="100%">
 </picture>
 
-There is none to remember. The options are written as what you want to do, and the ones that can lose work are in red. Saving, uploading and bringing changes are in the menu of the project, and the other options are here, with a tab for each kind of thing.
+There is none to remember. The options are written as what you want to do, and the ones that can lose work are in red. Saving, uploading and bringing changes are in the menu of the project, and the other options are here, with a tab for each kind of thing. On top is how the repository is, and a button proposes what is left: saving, uploading or bringing.
 
 ### What goes into this commit?
 
@@ -233,7 +235,7 @@ A few letters of the path are enough. The code appears beside the list, in the c
 
 ### And also
 
-<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Packages</b></td><td>See which ones are out of date, mark them and update them.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues and checks, with GitHub CLI installed.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Free&nbsp;up&nbsp;space</b></td><td>Finds caches, builds and <code>node_modules</code>, with their size. It never touches a file that Git keeps.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Your&nbsp;activity</b></td><td>A year of commits in all your projects, day by day.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>To-do&nbsp;list</b></td><td>A short list per project, kept outside the repository.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Tools</b></td><td>Check that nothing is missing in your computer, and run Orbit's own tests.</td></tr></table>
+<table><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/packages-dark.svg"><img src="docs/img/icons/packages-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Packages</b></td><td>Add one seeing first what it is, remove the ones you mark, and update the ones that are out of date.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/github-dark.svg"><img src="docs/img/icons/github-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>GitHub</b></td><td>Pull requests, issues and checks, with GitHub CLI installed.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/clean-dark.svg"><img src="docs/img/icons/clean-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Free&nbsp;up&nbsp;space</b></td><td>Finds caches, builds and <code>node_modules</code>, with their size. It never touches a file that Git keeps.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/activity-dark.svg"><img src="docs/img/icons/activity-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Your&nbsp;activity</b></td><td>A year of commits in all your projects, day by day.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/notes-dark.svg"><img src="docs/img/icons/notes-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>To-do&nbsp;list</b></td><td>What is left and what is done in each project, kept outside the repository.</td></tr><tr><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/dev-dark.svg"><img src="docs/img/icons/dev-light.svg" alt="" width="22" align="absmiddle"></picture> &nbsp;<b>Tools</b></td><td>Which program has each port, what is new on GitHub in all your projects, how much space they can free, and whether Orbit has a new version.</td></tr></table>
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/keys-dark.svg"><img src="docs/img/icons/keys-light.svg" alt="" width="26" align="absmiddle"></picture> Keys
 
@@ -247,7 +249,8 @@ Everything can be done with the mouse too: the bars are dragged (slowly, line by
 | `Ctrl+K` | find any action, setting or project |
 | `Ctrl+F` on the list | mark a favorite |
 | `Shift` and the arrows, or the wheel | scroll what is beside a list |
-| `Esc` | clear what you typed, or go back |
+| `Esc` | clear what you typed, go back to the mouse, or leave the screen |
+| `F2` | the programs that are running |
 | `F1` | all the keys |
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/icons/terminal-dark.svg"><img src="docs/img/icons/terminal-light.svg" alt="" width="26" align="absmiddle"></picture> Command line
