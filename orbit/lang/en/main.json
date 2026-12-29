@@ -44,6 +44,6 @@
   "group_help": "Help texts",
   "logo": "Show the logo",
   "hints": "About each screen",
-  "pointer_shapes": "Pointer that adapts",
+  "pointer_shapes": "Let the pointer change",
   "needs": "First switch on «{name}»"
 }

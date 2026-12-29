@@ -47,7 +47,6 @@ class LaunchScreen(Screen):
         self.launched, self.shown, self.folder = launched, shown, str(folder)
         self.state = launched.state()
         self.focus, self.hover = 0, None  # the button with the keyboard, and the one under the mouse
-        self.mouse_mode = False
         self.keys_help = t("run.help_bar")
 
     def labels(self):
@@ -71,9 +70,17 @@ class LaunchScreen(Screen):
             wake = min(wake or now + LOOK_AGAIN, now + LOOK_AGAIN)
         return moved or changed, wake
 
+    def moves(self, key):
+        return key.name in ("left", "right", "tab")
+
+    def wakes(self, key):
+        return self.mouse_mode and self.hover is None and (self.moves(key) or key.name == "enter")
+
+    def lets_go(self):
+        return True
+
     def on_key(self, key):
         super().on_key(key)
-        self.mouse_mode = False
         if key.name in ("left", "right", "tab"):
             self.focus = 1 - self.focus
         elif key.name == "enter":
@@ -84,7 +91,7 @@ class LaunchScreen(Screen):
             self.press("stop")
 
     def on_mouse(self, mouse, line, frame):
-        self.mouse_mode, zone = True, frame.zone_at(line, mouse.x)
+        zone = frame.zone_at(line, mouse.x)
         self.hover = zone if isinstance(zone, int) else None
         if mouse.kind == "press" and self.hover is not None:
             self.press(self.labels()[self.hover][0])

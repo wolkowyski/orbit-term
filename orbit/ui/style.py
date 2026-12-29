@@ -303,6 +303,15 @@ def base():
     return BASE if _enabled else ""
 
 
+def around():
+    """(the background of the theme, the color of the letters) for what the terminal paints by itself: the edge of its
+    window and the cursor of the text. "" for the ones that are its own."""
+    if not _enabled or _depth < 24:
+        return "", ""
+    own = _tones["back"] if _own_background and "48;" in BASE else ""
+    return own, _tones["text"] if _tones["text"].startswith("#") else ""
+
+
 def color(name, text):
     if _enabled and name in PALETTE:
         return f"\033[{PALETTE[name][0]}m{text}{RESET}"
@@ -427,28 +436,22 @@ def help_line():
     return keys(t("menu.help_line"))
 
 
-def box(label, active):
-    """A button: highlighted or not. With brackets if there is no background of its own to draw it with."""
+def box(label, active, lit=False):
+    """A button: highlighted or not. With brackets if there is no background of its own to draw it with. `lit`: the mouse
+    is on one that opens something in the same screen, where another one is already highlighted."""
     if _enabled and (active or BOX):
-        back = HIGHLIGHT if active else BOX
-        label = strip_ansi(label) if active else label.replace(RESET, RESET + back)
+        back = HIGHLIGHT if active else (MARK + BOLD) if lit else BOX
+        label = strip_ansi(label) if active or lit else label.replace(RESET, RESET + back)
         return f"{back}  {label}  {RESET}"
     if _enabled:
-        return f"{cyan('[')} {label} {cyan(']')}"
-    return f"[ {label} ]" if active else f"  {label}  "
+        return f"{cyan('[')} {bold(label) if lit else label} {cyan(']')}"
+    return f"[ {label} ]" if active or lit else f"  {label}  "
 
 
 @lru_cache(maxsize=2048)
 def over(row, column, sign):
     """A row with `sign` over what it has from `column` on. The bars do it with every row, and most do not change."""
     return pad(window(row, 0, column), column) + sign + window(row, column + width(sign), 10**6)
-
-
-def under_the_mouse(text, lit):
-    """What can be clicked and is not a button of its own, like the name of a tab."""
-    if not _enabled:
-        return text
-    return f"{BOX or INVERSE}{text}{RESET}" if lit else gray(text)
 
 
 def chip(text):
@@ -468,11 +471,12 @@ def mark(text, columns):
 
 
 def soft_mark(text, columns):
-    """The row that what is under the list talks about, when it is not marked: hardly lit, with a bar at its left."""
+    """The row that what is under the list talks about, or that Enter would choose of what is being typed: hardly lit,
+    with a bar at its left. The gray letters become normal, as in the marked one."""
     if not _enabled or not SOFT:
-        return pad(("·" if not _enabled else gray("▎")) + text, columns)
-    text = text.replace(RESET, RESET + SOFT)
-    return f"{SOFT}{bar('▎')}{SOFT}{pad(text, columns - 1)}{RESET}"
+        return pad(("·" if not _enabled else cyan("▎")) + text, columns)
+    text = text.replace(f"\033[{PALETTE['gray'][0]}m", "").replace(RESET, RESET + SOFT)
+    return f"{SOFT}{cyan('▎')}{SOFT}{pad(text, columns - 1)}{RESET}"
 
 
 def yes_no(value):

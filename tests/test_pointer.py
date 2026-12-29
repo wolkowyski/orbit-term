@@ -112,14 +112,19 @@ class ShapeTests(ProgramTestCase):
         with mock.patch.object(home.HomeScreen, "render", autospec=True) as render:
             frame = Frame(
                 [""] * 30,
-                {"input": (2, 0, 9), ("option", 8): (4, 0, 9), "off": (6, 0, 9)},
+                {"input": (2, 0, 9), ("option", 8): (4, 0, 9), "off": (6, 0, 9), "still": (8, 0, 9)},
                 off={"off"},
-                bars=[Bar(20, 0, 10, 40, 10, 0, None)],
-                reading=(12, 14),
+                bars=[Bar(20, 0, 10, 40, 10, 0, lambda to: None)],
+                still={"still"},
+                reading=(12, 14, 2, 9),
             )
             render.side_effect = lambda *_: frame
-            found = self.shapes(look(3, 2), look(3, 4), look(3, 6), look(20, 2), look(3, 13), look(3, 20), ctrl("c"))
-        self.assertEqual(found, ["text", "pointer", "not-allowed", "grab", "text", "default"])
+            places = (3, 2), (3, 4), (3, 6), (20, 2), (3, 8), (3, 13), (9, 13)
+            held = Mouse(20, 1, "press"), Mouse(20, 3, "drag"), Mouse(20, 3, "release")
+            found = self.shapes(*(look(x, y) for x, y in places), *held, ctrl("c"))
+        self.assertEqual(
+            found, ["default", "text", "pointer", "not-allowed", "pointer", "default", "text", "default", "ns-resize", "pointer"]
+        )
 
     def test_the_settings_can_leave_it_as_it_is(self):
         preferences.set("pointer_shapes", False)

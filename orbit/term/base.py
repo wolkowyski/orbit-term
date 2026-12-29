@@ -5,8 +5,8 @@ X11_SHAPES = {
     "default": "left_ptr",
     "pointer": "hand2",
     "text": "xterm",
-    "grab": "hand1",
-    "grabbing": "fleur",
+    "ns-resize": "sb_v_double_arrow",
+    "ew-resize": "sb_h_double_arrow",
     "progress": "watch",
     "not-allowed": "X_cursor",
 }
@@ -57,6 +57,10 @@ class Terminal:
             self.shape = shape
             self.write(f"\033]22;{self.shape_names.get(shape, shape)}\033\\")
             self.flush()
+
+    def dress(self, back, cursor):
+        """Its own background and the color of the cursor of the text, as «#RRGGBB» or "" for the ones it had. Between
+        the last letter and the edge of the window there is a bit of its background, that Orbit cannot write on."""
 
     def colors(self):
         """Its real colors (events.Colors) if they are known at once. A terminal that has to be asked says them later,

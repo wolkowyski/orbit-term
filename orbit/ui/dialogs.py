@@ -2,7 +2,7 @@
 
 from orbit.core import preferences
 from orbit.ui import buttons, cards, style
-from orbit.ui.screen import Frame, Screen
+from orbit.ui.screen import MOVES, Frame, Screen
 from orbit.ui.text import cut, split_rows_by_words, wrap_words
 from orbit.ui.textfield import TextField
 
@@ -57,8 +57,24 @@ class Dialog(Screen):
         self.warning = ""
         self.order = (["field"] if self.field else []) + list(range(len(self.buttons)))
         self.focus = initial_focus if initial_focus is not None else ("field" if self.field else enter_button)
-        self.mouse_mode = False
         self.hover = None
+
+    def signature(self):
+        return "dialog", self.title, *(text for text, _ in self.lines)
+
+    # --- what the loop asks about the keyboard ---
+
+    def typing(self):
+        return self.focus == "field"
+
+    def lets_go(self):
+        return not self.typing()
+
+    def moves(self, key):
+        return key.name in (("up", "down", "tab") if self.typing() else MOVES)
+
+    def wakes(self, key):
+        return self.mouse_mode and self.hover is None and not self.typing() and (self.moves(key) or key.name == "enter")
 
     def lit(self, key):
         """True if `key` ("field" or a button index) is drawn highlighted. The box stays white while it has the
@@ -113,7 +129,6 @@ class Dialog(Screen):
         self.warning = ""
         if self.field:
             self.field.message = ""
-        self.mouse_mode = False
         if self.field and (key.is_ctrl("v") or (key.shift and key.name == "insert")):
             self.focus = "field"
             self.field.key(key)
@@ -155,7 +170,6 @@ class Dialog(Screen):
     def on_mouse(self, mouse, line, frame):
         if mouse.kind == "wheel":
             return
-        self.mouse_mode = True
         zone = frame.zones.get("field")
         column = mouse.x - zone[1] - 1 if zone else 0
         if self.field and self.field.dragging and mouse.kind in ("drag", "release", "move"):
@@ -167,7 +181,7 @@ class Dialog(Screen):
         if mouse.kind != "press":
             return
         if target is None:
-            self.focus = None
+            self.focus = self.enter_button if self.buttons else None
             if self.field:
                 self.field.anchor = None
         elif target == "field":

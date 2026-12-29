@@ -56,9 +56,9 @@ class SearchTests(UITestCase):
     def test_no_results_shows_a_message_and_esc_clears(self):
         ui = self.session(
             *text("zzz"),
-            assert_on_screen("No option"),
+            assert_on_screen("Nothing with «zzz»"),
             enter(),
-            assert_on_screen("No option"),
+            assert_on_screen("Nothing with «zzz»"),
             esc(),
             enter(),
         )
@@ -93,19 +93,19 @@ class MenuKeyboardTests(UITestCase):
         lit = []
 
         def look(terminal):
-            lit.append([line for line in terminal.screen.lines() if "▌" in line])
+            lit.append([line for line in terminal.screen.lines() if "▌" in line or "▎" in line])
             return []
 
         ui = self.session(look, char("3"), look, char("3"), look, key("backspace"), enter())
         self.assertEqual(ui.menu(git_like_entries(), numbers=True), "branches")
         self.assertEqual(
-            [re.findall(r"▌ +(\d) +(\w+)", "".join(lines)) for lines in lit], [[("1", "Make")], [("3", "See")], []]
+            [re.findall(r"[▌▎] +(\d) +(\w+)", "".join(lines)) for lines in lit], [[("1", "Make")], [("3", "See")], []]
         )
 
     def test_the_other_menus_have_no_numbers_and_one_can_be_searched(self):
         """They were everywhere, and only help in the menus that are used all the time."""
         entries = [item("a", "Version 1.2"), item("b", "Version 3.4"), back()]
-        ui = self.session(assert_on_screen("▌ Version 1.2"), char("3"), assert_on_screen("▌ Version 3.4"), enter())
+        ui = self.session(assert_on_screen("▌ Version 1.2"), char("3"), assert_on_screen("▎ Version 3.4"), enter())
         self.assertEqual(ui.menu(entries), "b")
 
     def test_a_tab_for_each_section(self):
@@ -128,7 +128,7 @@ class MenuKeyboardTests(UITestCase):
     def test_the_tabs_that_do_not_fit_are_gone_through_with_the_arrows(self):
         entries = [row for n in range(9) for row in (section(f"Section {n}"), item(str(n), f"Option {n}"))]
         ui = self.session(
-            assert_on_screen("Section 0   › 1/9"), on_text("›"), on_text("›"), on_text("‹"), on_text("Option 1")
+            assert_on_screen("Section 0      ›    1/9"), on_text("›"), on_text("›"), on_text("‹"), on_text("Option 1")
         )
         self.assertEqual(ui.menu([*entries, back()], tabs=True), "1")
 

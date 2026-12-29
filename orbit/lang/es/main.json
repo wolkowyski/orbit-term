@@ -44,6 +44,6 @@
   "group_help": "Textos de ayuda",
   "logo": "Mostrar el logo",
   "hints": "De cada pantalla",
-  "pointer_shapes": "Cursor según el lugar",
+  "pointer_shapes": "Habilitar cambios de cursor",
   "needs": "Primero activa «{name}»"
 }

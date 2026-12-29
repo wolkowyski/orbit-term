@@ -2,7 +2,9 @@
 
 import re
 import time
+from collections import deque
 
+from orbit.term.events import Key, Mouse
 from orbit.ui import style
 from orbit.ui.text import RESET, clip, sanitize, window
 
@@ -10,6 +12,7 @@ HIDE_CURSOR, SHOW_CURSOR = "\033[?25l", "\033[?25h"
 # What is between them is seen at once: no terminal shows the cursor on its way from one row to the next.
 TOGETHER, DONE = "\033[?2026h", "\033[?2026l"
 PARK = 0.6  # seconds
+MOUSE, KEYS, TYPING = "mouse", "keys", "typing"  # what is being used
 _RESETS = re.compile(r"\033\[0*m")
 
 
@@ -25,17 +28,40 @@ class Painter:
 
     Some terminals draw the cursor of the text flying from where it was to where it is, also if it was hidden there. So
     it never stays where the last row was written: hidden, it waits in the place where it will be seen next. It goes
-    there a moment after it is hidden, when its trail has faded."""
+    there a moment after it is hidden, when its trail has faded.
+
+    It also keeps what goes on from one screen to the next: where the mouse is, whether it or the keyboard is being used
+    (`hand`), and what was pressed while a screen was coming in."""
+
+    hand = MOUSE
 
     def __init__(self, terminal, clock=time.monotonic):
         self.terminal, self.clock = terminal, clock
         self.last = None  # (window size, rows, cursor) of the last frame
         self.place, self.hidden_at = (0, 0), -PARK  # where the cursor is, and since when nobody sees it
         self.parks_at = None  # when to paint again only for that
-        self.pointer = None  # (column, row) of the mouse, or None if the last thing used was the keyboard
+        self.pointer = None  # (column, row) of the mouse, or None if it is not in the window
+        self.inbox = deque()  # events that arrived and were not attended yet
+        self.shown, self.slid = None, False  # the screen that is seen, and whether the last one to close had slid in
 
     def invalidate(self):
         self.last = None
+
+    def next_event(self, timeout):
+        return self.inbox.popleft() if self.inbox else self.terminal.read(timeout)
+
+    def is_something_waiting(self, seconds=0):
+        """Whether a key or a click arrives in this time. What arrives is kept, in its order."""
+        until = self.clock() + seconds
+        while not any(isinstance(event, Key) or getattr(event, "kind", "") == "press" for event in self.inbox):
+            event = self.terminal.read(max(0, until - self.clock()))
+            if event is None:
+                return False
+            if isinstance(event, Mouse) and event.kind == "move" and self.hand == MOUSE:
+                self.pointer = event.x, event.y  # the next drawing already knows
+            else:
+                self.inbox.append(event)
+        return True
 
     def _place(self, cursor, rest):
         """Where the cursor goes with this frame."""
@@ -58,6 +84,7 @@ class Painter:
         columns, height = self.terminal.size()
         usable = max(1, columns - 1)
         base, signs = style.base(), self.terminal.signs
+        self.terminal.dress(*style.around())
         same_window = self.last is not None and self.last[0] == (columns, height)
         before = self.last[1] if same_window else [None] * height
         drawn, out = [], []

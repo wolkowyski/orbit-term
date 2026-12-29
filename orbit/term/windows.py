@@ -18,6 +18,9 @@ MOUSE_MOVED, DOUBLE_CLICK, MOUSE_WHEELED, MOUSE_HWHEELED = 0x0001, 0x0002, 0x000
 LEFT_BUTTON = 0x0001
 CTRL_STATE, SHIFT_STATE, ALT_STATE = 0x000C, 0x0010, 0x0003
 
+# The console does not say when the mouse leaves its window. If the pointer is farther than this from where it was the
+# last time that the console said something, it is over another thing.
+LOOK, FAR = 0.25, 48  # seconds between two looks, and pixels
 ALT_KEY = 0x12
 VIRTUAL_KEYS = {
     0x08: "backspace",
@@ -150,7 +153,7 @@ class WindowsConsole(Terminal):
         import ctypes
 
         self._ctypes = ctypes
-        self._k32 = ctypes.WinDLL("kernel32")
+        self._k32, self._user32 = ctypes.WinDLL("kernel32"), ctypes.WinDLL("user32")
         self._define_types()
         self.input = self._k32.GetStdHandle(0xFFFFFFF6)  # STD_INPUT_HANDLE (-10)
         self.output = self._k32.GetStdHandle(0xFFFFFFF5)  # STD_OUTPUT_HANDLE (-11)
@@ -165,6 +168,7 @@ class WindowsConsole(Terminal):
             raise TerminalUnavailable("this console does not understand escape codes (the old, legacy one)")
         self._set_output(self._saved_output.value)
         self.mouse, self.keys = MouseTranslator(), KeyTranslator()
+        self.seen_at = None  # where the pointer was on the desktop with the last thing said of the mouse
         self.signs = self._signs_it_lacks()
 
     def _signs_it_lacks(self):
@@ -183,6 +187,9 @@ class WindowsConsole(Terminal):
 
         class Coord(ctypes.Structure):
             _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+        class Point(ctypes.Structure):
+            _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
 
         class KeyRecord(ctypes.Structure):
             _fields_ = [
@@ -241,7 +248,7 @@ class WindowsConsole(Terminal):
             ]
 
         self._InputRecord, self._ScreenInfo, self._FullInfo = InputRecord, ScreenInfo, FullInfo
-        self._FontInfo = FontInfo
+        self._FontInfo, self._Point = FontInfo, Point
         k32 = self._k32
         k32.GetCurrentConsoleFontEx.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(FontInfo)]
         k32.GetConsoleScreenBufferInfoEx.argtypes = [ctypes.c_void_p, ctypes.POINTER(FullInfo)]
@@ -311,12 +318,28 @@ class WindowsConsole(Terminal):
 
     # --- reading ---
 
+    def _pointer(self):
+        """Where the pointer is on the desktop, or None if it is not known (from another computer, for example)."""
+        place = self._Point()
+        return (place.x, place.y) if self._user32.GetCursorPos(self._ctypes.byref(place)) else None
+
+    def _is_far(self):
+        now = self._pointer()
+        return now is not None and max(abs(a - b) for a, b in zip(now, self.seen_at, strict=True)) > FAR
+
     def read(self, timeout=None):
         deadline = None if timeout is None else time.monotonic() + timeout
         while True:
-            remaining = 0xFFFFFFFF if deadline is None else max(0, int((deadline - time.monotonic()) * 1000))
-            if self._k32.WaitForSingleObject(self.input, remaining) != 0:
-                return None
+            left = None if deadline is None else max(0.0, deadline - time.monotonic())
+            waits = min(LOOK, LOOK if left is None else left) if self.seen_at else left
+            milliseconds = 0xFFFFFFFF if waits is None else int(waits * 1000)
+            if self._k32.WaitForSingleObject(self.input, milliseconds) != 0:
+                if self.seen_at and not self.mouse.down and self._is_far():
+                    self.seen_at = None
+                    return Mouse(-1, -1, "leave")
+                if waits == left:
+                    return None
+                continue
             record, count = self._InputRecord(), self._ctypes.c_ulong()
             if not self._k32.ReadConsoleInputW(self.input, self._ctypes.byref(record), 1, self._ctypes.byref(count)):
                 raise OSError("the console could not be read")
@@ -332,6 +355,7 @@ class WindowsConsole(Terminal):
             return self.keys.translate(key.bKeyDown, key.wVirtualKeyCode, key.uChar, key.dwControlKeyState)
         if record.EventType == MOUSE_EVENT:
             mouse = record.Event.Mouse
+            self.seen_at = self._pointer()
             left, top, _, _ = self._window()  # the console gives buffer positions; the menu wants window ones
             return self.mouse.translate(
                 mouse.dwMousePosition.X - left,

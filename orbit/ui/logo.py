@@ -7,14 +7,15 @@ import math
 from functools import lru_cache
 
 from orbit.core import preferences
-from orbit.ui import colors, style
-from orbit.ui.text import width
+from orbit.ui import cards, colors, style
+from orbit.ui.text import cut, width
 
 TURN = 9.0  # seconds of a whole turn
 STEPS = 32  # drawings in a turn: about a pixel of the ring in each one
 TONES = 8  # colors of the tail; with more of them there is more to write in each drawing, and it looks the same
 ZONE = "@logo"  # a click on it makes it spin
-SPIN, SPIN_TURNS = 1.6, 2  # seconds that it takes, and the turns that it does besides its own
+SPIN, SPIN_TURNS = 1.8, 2  # seconds that a push lasts, and the turns that it does besides its own
+PUSHES = 3  # that count at the same time: with more it would go too fast to be seen
 SPIN_FRAME = 1 / 30
 ARRIVALS = 30  # drawings while the ring becomes the logo
 TAIL = 1.35 * math.pi  # how far behind the satellite the ring is still lit
@@ -55,7 +56,12 @@ SMALL = {
         "XX..XX..XXXXX...XX....XX..",
     ),
 }
+# The same ring around a question, for when nothing was found.
+LOST = {**BIG, "prompt": (".XXXX.", "XX..XX", "....XX", "...XX.", "..XX..", "......", "..XX.."), "letters": ("",)}
+LOST_SMALL = {**SMALL, "prompt": ("XX.", "..X", ".X.", "...", ".X."), "letters": ("",)}
 SIZES = {"big": BIG, "small": SMALL}
+LOST_SIZES = {"lost": LOST, "lost small": LOST_SMALL}
+DRAWINGS = SIZES | LOST_SIZES
 GAP = 3  # pixels between the ring and the letters
 
 
@@ -69,7 +75,7 @@ def _stamp(pixels, drawing, x, y, what):
 @lru_cache(maxsize=128)
 def _pixels(size, step):
     """{(x, y): "text", "satellite", or how far behind the satellite that part of the ring is, from 0 to 1}."""
-    art = SIZES[size]
+    art = DRAWINGS[size]
     side, half = art["side"], art["side"] / 2
     angle = 2 * math.pi * (step / STEPS - 1 / 8)
     satellite, away = art["satellite"], (art["inside"] + art["outside"]) / 2
@@ -94,7 +100,7 @@ def _pixels(size, step):
 def _arriving(size, step, arrived):
     """The pixels while the logo is being made: at first only the ring, in the middle, that goes to its place while the
     letters come out one after the other. `arrived`: from 0 to ARRIVALS."""
-    pixels, side = _pixels(size, step), SIZES[size]["side"]
+    pixels, side = _pixels(size, step), DRAWINGS[size]["side"]
     if arrived >= ARRIVALS:
         return pixels
     part = arrived / ARRIVALS
@@ -111,6 +117,16 @@ def _arriving(size, step, arrived):
         else:
             placed[x + away, y] = what
     return placed
+
+
+def _gray(what):
+    """The same in grays, for the ring around the question."""
+    back, gray, text = style.tone("back"), style.tone("gray"), style.tone("text")
+    if not (back.startswith("#") and gray.startswith("#") and text.startswith("#")):
+        return gray
+    if what == "text":
+        return colors.mix(gray, text, 0.35)
+    return text if what == "satellite" else colors.mix(gray, back, 0.15 + 0.6 * what)
 
 
 def _color(what):
@@ -141,13 +157,14 @@ def _cell(above, below):
 
 @lru_cache(maxsize=256)
 def _rows(size, step, _look, arrived):
-    pixels, side = _arriving(size, step, arrived), SIZES[size]["side"]
-    wide = side + GAP + len(SIZES[size]["letters"][0])
+    pixels, side = _arriving(size, step, arrived), DRAWINGS[size]["side"]
+    letters = len(DRAWINGS[size]["letters"][0])
+    wide, paint = side + (GAP + letters if letters else 0), _gray if size in LOST_SIZES else _color
     rows = []
     for y in range(0, side, 2):
         row, before = "", None
         for x in range(wide):
-            both = (_color(pixels[x, z]) if (x, z) in pixels else None for z in (y, y + 1))
+            both = (paint(pixels[x, z]) if (x, z) in pixels else None for z in (y, y + 1))
             char, letters, back = _cell(*both)
             if style.enabled() and (letters, back) != before and char != " ":
                 row += style.RESET + style.painted(letters, back)
@@ -162,7 +179,11 @@ def _rows(size, step, _look, arrived):
 def rows(size, moment=0.0, arrived=1.0):
     """The logo as rows of text. `size`: "big" (8 rows) or "small" (5). `moment`: seconds since it began to turn.
     `arrived`: from 0, only the ring in the middle, to 1, the whole logo."""
-    return _rows(size, int(moment / TURN * STEPS) % STEPS, style.look(), round(arrived * ARRIVALS))
+    return _rows(size, _step(moment), style.look(), round(arrived * ARRIVALS))
+
+
+def _step(moment):
+    return int(moment / TURN * STEPS) % STEPS
 
 
 def columns(size):
@@ -175,36 +196,52 @@ def place(size, wide):
     return start, start + columns(size)
 
 
+def lost(rows, wide, said, moment=0.0):
+    """What is seen when nothing was found: the ring with a question in it and, under it, what was being searched. Up to
+    `rows` rows, in the middle of `wide` columns; in a low place, only the words."""
+    said = [style.gray(cut(text, wide)) for text in said]
+    drawing = next((size for size, tall in (("lost", 8), ("lost small", 5)) if rows >= tall + 1 + len(said)), None)
+    body = [*(_rows(drawing, _step(moment), style.look(), ARRIVALS) if drawing else ()), "" if drawing else None, *said]
+    body = [cards.centered(row, wide) if row else "" for row in body if row is not None][: max(0, rows)]
+    above = (rows - len(body)) // 2
+    return [""] * above + body + [""] * (rows - len(body) - above)
+
+
 class Clock:
-    """Whether a screen has the logo, how far it has turned, and when to draw it again."""
+    """Whether a screen has the logo, how far it has turned, and when to draw it again.
+
+    A click pushes the satellite. Each push begins with nothing, takes speed and loses it little by little, and adds to
+    the ones there were: with many clicks it goes faster and faster, and it never jumps from one place to another. They
+    are the same for every screen, that show the same logo."""
+
+    _pushes = []  # when each one began
 
     def __init__(self, moves=True):
         self.wanted = preferences.get("logo")
         self.moves = moves and preferences.get("moving_logo")
         self.shown = False  # the screen says if there was room for it
-        self._spun = None  # when it was made to spin
         self._step = None
 
     def spin(self, now):
-        if self.moves:
-            self._spun = now
+        if self.moves and len(self._going(now)) < PUSHES:
+            self._pushes.append(now)
 
-    def _spinning(self, now):
-        return self._spun is not None and now - self._spun < SPIN
+    def _going(self, now):
+        """The pushes that have not ended. One that did leaves it where it would be: it does whole turns."""
+        self._pushes[:] = [began for began in self._pushes if 0 <= now - began < SPIN]
+        return self._pushes
 
     def moment(self, now):
         if not self.moves:
             return 0.0
-        if self._spinning(now):  # fast at first, and it ends at its own pace
-            left = 1 - (now - self._spun) / SPIN
-            return now + SPIN_TURNS * TURN * (1 - left**3)
-        return now
+        done = ((now - began) / SPIN for began in self._going(now))
+        return now + SPIN_TURNS * TURN * sum(1 - (1 - part) ** 4 * (1 + 4 * part) for part in done)
 
     def tick(self, now):
         """(draw again now, when to look again or None)."""
         if not (self.moves and self.shown):
             return False, None
-        if self._spinning(now):
+        if self._going(now):
             self._step = None
             return True, now + SPIN_FRAME
         step = int(now / TURN * STEPS) + 1

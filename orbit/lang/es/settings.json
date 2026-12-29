@@ -1,5 +1,4 @@
 {
-  "edit_hint": "[Enter] guarda  [Esc] cancela",
   "title": "Ajustes",
   "name": "Nombre",
   "name_help": "Con este nombre aparece en la lista",
@@ -47,5 +46,7 @@
   "tests_command": "Comando de los tests",
   "tests_command_help": "Lo que corre «Tests»",
   "version_and_notes": "Editar versión y notas",
-  "version_and_notes_help": "Abre los dos archivos en el editor"
+  "version_and_notes_help": "Abre los dos archivos en el editor",
+  "save_key": "Guardar (Enter)",
+  "cancel_key": "Cancelar (Esc)"
 }

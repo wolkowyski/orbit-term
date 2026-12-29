@@ -13,13 +13,18 @@ from orbit.term.base import X11_SHAPES, Terminal, TerminalUnavailable
 from orbit.term.events import Key, Mouse, Paste, Resize
 from orbit.ui import signs
 
-# alternate screen, mouse buttons + drag + every movement, SGR coordinates, bracketed paste, hidden cursor
-ENTER = "\033[?1049h\033[?1000h\033[?1002h\033[?1003h\033[?1006h\033[?2004h\033[?25l"
-LEAVE = "\033[?2004l\033[?1006l\033[?1003l\033[?1002l\033[?1000l\033[0m\033[?25h\033[?1049l"
+# alternate screen, mouse buttons + drag + every movement, SGR coordinates, when the window is left for another one,
+# bracketed paste, hidden cursor
+ENTER = "\033[?1049h\033[?1000h\033[?1002h\033[?1003h\033[?1006h\033[?1004h\033[?2004h\033[?25l"
+LEAVE = "\033[?2004l\033[?1004l\033[?1006l\033[?1003l\033[?1002l\033[?1000l\033[0m\033[?25h\033[?1049l"
+# The places of the mouse in pixels. Only for kitty, that then also says when the mouse leaves the window.
+PIXELS, NO_PIXELS = "\033[?1016h", "\033[?1016l"
+LEFT = 256  # the bit that says so
 SILENT = ("linux", "dumb", "cons25")  # terminals that would write the questions about their colors on the screen
 ESCAPE_WAIT = 0.05  # how long to wait to tell the Esc key from the start of an escape code
 
 _CSI = re.compile(r"\033\[([0-9;<?]*)([ -/]*)([@-~])")
+_MOUSE = re.compile(r"\033\[<(\d+);(-?\d+);(-?\d+)([Mm])")  # the pixels at the left of the first letter are under 0
 _SS3 = re.compile(r"\033O([A-Z])")
 _TILDE = {
     "1": "home",
@@ -66,6 +71,8 @@ class InputParser:
         self.buffer = ""
         self.erase = erase  # what the Backspace key sends; the other of the two signs is Ctrl+Backspace
         self.answers = Answers()
+        self.cell = None  # (width, height) of a letter, if the places come in pixels
+        self.at = None  # the last place of the mouse: moving inside of a letter says nothing new
 
     def feed(self, text):
         self.buffer += text
@@ -105,6 +112,8 @@ class InputParser:
         if taken is not None:
             return colors, taken
         if data[1] == "[":
+            if match := _MOUSE.match(data):
+                return self._mouse(*map(int, match.groups()[:3]), match.group(4)), match.end()
             match = _CSI.match(data)
             if not match:
                 return (None, 0) if len(data) < 32 else (None, 1)
@@ -136,33 +145,37 @@ class InputParser:
 
     @staticmethod
     def _csi(params, final):
-        if params.startswith("<"):
-            return InputParser._mouse(params[1:], final)
         numbers = params.split(";") if params else []
         mods = _modifiers(int(numbers[1])) if len(numbers) > 1 and numbers[1].isdigit() else {}
         if final == "~":
             name = _TILDE.get(numbers[0] if numbers else "")
             return Key(name, **mods) if name else None
+        if final == "O":  # another window is being used now
+            return Mouse(-1, -1, "leave")
         if final == "Z":
             return Key("tab", shift=True)
         if final in _LETTERS:
             return Key(_LETTERS[final], **mods)
         return None
 
-    @staticmethod
-    def _mouse(params, final):
-        try:
-            button, x, y = (int(p) for p in params.split(";"))
-        except ValueError:
-            return None
-        x, y = x - 1, y - 1
+    def _mouse(self, button, x, y, final):
+        if button & LEFT:
+            self.at = None
+            return Mouse(-1, -1, "leave")
+        if self.cell:
+            x, y = (int(max(0, place) // size) for place, size in zip((x, y), self.cell, strict=True))
+        else:
+            x, y = x - 1, y - 1
         if button & 64:  # 64 and 65 are the wheel; 66 and 67, the same one pushed to a side
             sideways = button & 2 or button & 4  # 4: with Shift
             return Mouse(x, y, "tilt" if sideways else "wheel", wheel=-1 if button & 1 else 1)
-        which = button & 3
+        which, before = button & 3, self.at
+        self.at = x, y
         if final == "m":
             return Mouse(x, y, "release") if which == 0 else None
         if button & 32:
+            if before == self.at and self.cell:
+                return None
             return Mouse(x, y, "drag" if which == 0 else "move")
         return Mouse(x, y, "press") if which == 0 else None
 
@@ -184,6 +197,8 @@ class PosixTerminal(Terminal):
         if os.environ.get("TERM") == "linux":
             self.signs = signs.table(corners=False)
         self.draws_shapes = os.environ.get("TERM") not in SILENT
+        self.in_pixels = bool(os.environ.get("KITTY_WINDOW_ID")) and os.environ.get("TERM") == "xterm-kitty"
+        self.dressed = "", ""
         if os.environ.get("XTERM_VERSION"):
             self.shape_names = X11_SHAPES
         erase = self._saved[6][termios.VERASE]
@@ -215,17 +230,44 @@ class PosixTerminal(Terminal):
         self.write(ENTER)
         if os.environ.get("TERM") not in SILENT:
             self.write(QUESTIONS)
+        if self.in_pixels and self._measure():
+            self.write(PIXELS)
         self.flush()
         self.started = True
 
     def stop(self):
         self.point("")
+        self.dress("", "")
+        if self.in_pixels:
+            self.write(NO_PIXELS)
         self.write(LEAVE)
         self.flush()
         self._termios.tcsetattr(self.fd, self._termios.TCSAFLUSH, self._saved)
         if hasattr(signal, "SIGWINCH") and self._old_handler is not None:
             signal.signal(signal.SIGWINCH, self._old_handler)
         self.started = False
+
+    def _measure(self):
+        """Learns the size of a letter, that changes with the one of its font. False if the terminal does not say it."""
+        import fcntl
+        import struct
+
+        try:
+            said = fcntl.ioctl(self.output.fileno(), self._termios.TIOCGWINSZ, bytes(8))
+        except (OSError, ValueError, AttributeError):
+            return False
+        rows, columns, wide, tall = struct.unpack("HHHH", said)
+        if not all((rows, columns, wide, tall)):
+            return False
+        self.parser.cell = wide / columns, tall / rows
+        return True
+
+    def dress(self, back, cursor):
+        if (back, cursor) == self.dressed or not self.draws_shapes:
+            return
+        self.dressed = back, cursor
+        for color, change, usual in ((back, 11, 111), (cursor, 12, 112)):
+            self.write(f"\033]{change};{color}\033\\" if color else f"\033]{usual}\033\\")
 
     def _on_resize(self, *_):
         self._resized = True
@@ -260,6 +302,8 @@ class PosixTerminal(Terminal):
         while True:
             if self._resized:
                 self._resized = False
+                if self.parser.cell:
+                    self._measure()
                 return Resize()
             if self.pending:
                 return self.pending.pop(0)

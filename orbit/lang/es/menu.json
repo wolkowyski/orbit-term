@@ -1,6 +1,5 @@
 {
   "matches": "{n} {n:resultado|resultados}. Enter elige el marcado.",
-  "no_matches": "Ninguna opción tiene «{query}». Esc borra la búsqueda.",
   "type_here": "Escribe para buscar",
   "which_ones": "  ¿Cuáles? (números, o Enter para los marcados): ",
   "nothing_marked": "No hay nada marcado.",
@@ -12,5 +11,7 @@
   "results": "Resultados",
   "mark_all": "Marcar todos",
   "unmark_all": "Desmarcar todos",
-  "help_bar_tabs": "[←→] otra pestaña  [↑↓] moverse  [Enter] elegir  [Esc] volver"
+  "help_bar_tabs": "[←→] otra pestaña  [↑↓] moverse  [Enter] elegir  [Esc] volver",
+  "nothing_with": "Nada con «{query}»",
+  "esc_clears": "Esc borra la búsqueda"
 }

@@ -174,7 +174,7 @@ class ListTests(ProgramTestCase):
     def test_no_results_and_a_number_that_is_not_there(self):
         self.run_program(
             *text("xyz"),
-            assert_on_screen("No option has «xyz»"),
+            assert_on_screen("Nothing with «xyz»"),
             enter(),
             esc(),
             *text("99"),
@@ -218,19 +218,19 @@ class ListTests(ProgramTestCase):
             key("left"),
             key("left"),
             key("backspace"),
-            wait_for("▌ 2    Zeta"),
+            wait_for("▎ 2    Zeta"),
             lambda t: self.assertTrue(t.screen.cursor_visible) or [],
             ctrl("a"),
             *text("dem"),
-            assert_on_screen("▌ 1    Demo"),
+            assert_on_screen("▎ 1    Demo"),
             esc(),
             LEAVE,
         )
 
-    def test_a_number_lights_up_the_project_it_chooses(self):
+    def test_a_number_marks_the_project_it_chooses(self):
         self.run_program(
             char("2"),
-            assert_on_screen("▌ 2    Zeta"),
+            assert_on_screen("▎ 2    Zeta"),
             *text("7"),
             lambda t: self.assertIsNone(t.screen.find("▌")) or [],
             enter(),
@@ -243,7 +243,8 @@ class ListTests(ProgramTestCase):
         self.run_program(lambda t: self.assertRegex(t.screen.text(), r"│  Add a project") or [], LEAVE)
 
     def test_typing_the_name_of_an_option_marks_it_and_leaves_the_list(self):
-        self.run_program(*text("exi"), assert_on_screen("▌ Exit"), assert_on_screen("Demo"), enter())
+        no_projects = lambda t: self.assertIsNone(t.screen.find("Demo")) or []  # noqa: E731
+        self.run_program(*text("exi"), assert_on_screen("▎ Exit"), no_projects, enter())
 
     def test_the_properties_of_the_marked_project_are_in_the_same_card(self):
         folder = {"Demo": self.folder.name, "Zeta": self.other.name}

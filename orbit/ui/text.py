@@ -232,6 +232,27 @@ def highlight_range(text, start, end, style):
     return "".join(out)
 
 
+def underline_range(text, start, end, keep=""):
+    """`text` with the columns from `start` to `end` underlined and in the color of the letters: what can be opened,
+    under the mouse. Where the code `keep` is in use (what is selected) the colors stay."""
+    out, position, active, now = [], 0, "", None  # now: what the letters of the range are being written with
+    for token in _TOKEN.findall(text):
+        if token.startswith("\033"):
+            active = _active_after(active, token)
+            if now is None:
+                out.append(token)
+            continue
+        wanted = None
+        if start <= position < end:
+            wanted = (active if keep and keep in active else "") + "\033[4m"
+        if wanted != now:
+            out.append(RESET + (active if wanted is None else wanted))
+        now = wanted
+        out.append(token)
+        position += char_width(token)
+    return "".join(out) + (RESET if now else "")
+
+
 def columns_to_index(text, column):
     """The index of the character of plain `text` that is drawn at `column`."""
     used = 0

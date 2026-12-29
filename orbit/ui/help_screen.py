@@ -23,7 +23,7 @@ class HelpScreen(Screen):
         self.groups = [(group["title"], group["keys"]) for group in raw("help.groups")]
         if own := re.findall(r"\[([^]]+)\] (.+?)(?=\s{2,}\[|$)", keys):
             self.groups.insert(0, (t("help.this_screen"), own))
-        self.lit = True
+        self.lit = False
 
     def on_key(self, key):
         super().on_key(key)

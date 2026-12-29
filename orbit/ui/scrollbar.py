@@ -5,7 +5,8 @@ where the bar runs, so the lit part is seen also in a card whose frame is lit.""
 from orbit.ui import style
 
 SLOW = 0.18  # seconds in a place of the bar from which moving to the next one is taking care of where it stops
-THUMB, WIDE, LYING = "┃", "█", "━"  # the upright one is wider with the mouse on it
+THUMB, WIDE = "┃", "█"  # thicker with the mouse on it
+LYING, TALL = "━", "▄"
 
 
 class Bar:
@@ -33,10 +34,9 @@ class Bar:
 
     def grip(self, x, y):
         """Where it was taken, counted from the beginning of what is lit, or None if it was not there. Beside the lit
-        part it comes to the mouse. An upright one can also be taken from the space beside it: a column is very thin."""
+        part it comes to the mouse."""
         along, across = (x, y) if self.lying else (y, x)
-        near = across == self.at if self.lying else self.at - 1 <= across <= self.at
-        if not (self.needed and near and self.first <= along < self.first + self.size):
+        if not (self.needed and across == self.at and self.first <= along < self.first + self.size):
             return None
         first, last = self.lit()
         return along - first if first <= along <= last else self._long() // 2
@@ -57,7 +57,8 @@ class Bar:
         if self.lying:
             if self.at < len(rows):
                 before, after = first - self.first, self.first + self.size - 1 - last
-                sign = style.soft_edge("─" * before) + paint(LYING * (last - first + 1)) + style.soft_edge("─" * after)
+                lit = paint((TALL if held else LYING) * (last - first + 1))
+                sign = style.soft_edge("─" * before) + lit + style.soft_edge("─" * after)
                 rows[self.at] = style.over(rows[self.at], self.first, sign)
             return
         for row in range(self.first, min(self.first + self.size, len(rows))):
@@ -66,10 +67,12 @@ class Bar:
 
 class Grip:
     """The bar that is being dragged. A place of the bar is worth many lines when there are many: going to the next one
-    fast moves all of them, and with care, only one. So the bar can stop at every line, as the wheel does."""
+    fast moves all of them, and with care, only one. So the bar can stop at every line, as the wheel does.
+
+    Past an end of the bar nothing moves, and coming back it goes on from that end."""
 
     def __init__(self, number, bar, x, y, now):
-        self.number, self.grip = number, bar.grip(x, y)
+        self.number, self.lying, self.grip = number, bar.lying, bar.grip(x, y)
         self.last, self.since = self._along(bar, x, y), now
         first, last = bar.lit()
         if not first <= self.last <= last:
@@ -77,7 +80,8 @@ class Grip:
 
     @staticmethod
     def _along(bar, x, y):
-        return x if bar.lying else y
+        """The place of the bar that is beside the mouse, also when it is past one of its ends."""
+        return max(bar.first, min(bar.first + bar.size - 1, x if bar.lying else y))
 
     def drag(self, bar, x, y, now):
         along = self._along(bar, x, y)
@@ -87,10 +91,12 @@ class Grip:
         if self.grip is None:
             self.grip = self.last - bar.lit()[0]
         self.last, self.since = along, now
-        if along <= bar.first or along >= bar.first + bar.size - 1:
-            bar.nudge(step * bar.total)  # up to that end
+        if along in (bar.first, bar.first + bar.size - 1):
+            bar.move(0 if along == bar.first else bar.total - bar.shown)
+            first, last = bar.lit()
+            self.grip = max(0, min(last - first, self.grip))
         elif abs(step) > 1 or waited < SLOW:
-            bar.drag(x, y, self.grip)
+            bar.drag(*((along, bar.at) if bar.lying else (bar.at, along)), self.grip)
         else:
             bar.nudge(step)
             self.grip = None  # the lit part stays behind the mouse, and goes on from there
