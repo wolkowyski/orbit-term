@@ -52,5 +52,6 @@
   "cloning": "Bringing {url}...",
   "cloned": "Done: the project is in {folder}",
   "talking": "Talking to the server...",
-  "tags_not_uploaded": "The commits were uploaded, but these versions were not: {names}"
+  "tags_not_uploaded": "The commits were uploaded, but these versions were not: {names}",
+  "there_is_news": "There {n:is|are} {n} new {n:commit|commits} on GitHub. «Bring what is new» adds them to your project."
 }

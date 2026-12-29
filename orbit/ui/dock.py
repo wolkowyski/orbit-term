@@ -94,11 +94,12 @@ class Dock:
 
     # --- drawing ---
 
-    def draw(self, rows, columns):
-        """Over the rows of the window. Returns them."""
+    def draw(self, rows, columns, tall):
+        """Over the rows of a window of `columns` × `tall`."""
         self.places, self.area = {}, None
-        if not self.items or columns < 30 or len(rows) == 0:
+        if not self.items or columns < 30:
             return
+        rows += [""] * (tall - len(rows))
         running = sum(1 for item in self.items if item[4])
         failed = len(self.items) - running
         parts = [style.green(f"● {running}")] if running else []

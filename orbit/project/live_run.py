@@ -73,7 +73,7 @@ class LiveRun:
                 event.get("line", 0),
                 starts=event.get("starts", 0),
                 seconds=event.get("seconds"),
-                trace="\n".join(map(sanitize, str(event.get("trace", "")).splitlines())),
+                trace="\n".join(strip_ansi(sanitize(line)) for line in str(event.get("trace", "")).splitlines()),
             )
         elif kind == "done":
             self.told_the_end = True

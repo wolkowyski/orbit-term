@@ -50,5 +50,6 @@
   "app:opening_animation": "El anillo gira y se convierte en el logo",
   "app:logo": "En la pantalla principal, en los menús y al abrir {app}",
   "app:moving_logo": "El satélite gira alrededor. Con un clic en el logo, gira más rápido",
-  "app:pointer_shapes": "Una mano en lo que se puede presionar, una barra donde se escribe. Depende de tu terminal"
+  "app:pointer_shapes": "Una mano en lo que se puede presionar, una barra donde se escribe. Depende de tu terminal",
+  "git:fetch": "Le pregunta a GitHub sin tocar tu proyecto"
 }

@@ -298,6 +298,22 @@ def download():
         ui.say(t("sync.merge_then_upload"))
 
 
+def look_for_news():
+    """Asks the server what there is, without touching anything of the project."""
+    if not repo.on_a_branch() or not ensure_remote():
+        return
+    fetched = remote_run("fetch", "--quiet", "--tags", REMOTE)
+    if not fetched.ok:
+        explain_failure(fetched)
+        return
+    upstream = f"{REMOTE}/{repo.current_branch()}"
+    behind = _counts(upstream)[0] if run("rev-parse", "--verify", "--quiet", upstream).ok else 0
+    if behind:
+        ui.tell(t("sync.there_is_news", n=behind), warn=True)
+    else:
+        ui.tell(t("sync.nothing_to_bring"))
+
+
 def clone(parent):
     """Brings a whole project from the server into a new folder inside `parent`. Returns the folder, or
     None."""

@@ -249,5 +249,13 @@
   "new_files_not_above": "Archivos nuevos, que no salen arriba:",
   "pick_commit_to_see": "¿De qué commit?",
   "nothing_to_compare": "Todavía no hay commits con los que comparar.",
-  "section_repository": "Repositorio"
+  "section_repository": "Repositorio",
+  "state": "Estado",
+  "option_fetch": "Ver si hay novedades",
+  "next_merge": "Terminar la fusión",
+  "next_download": "Traer {n} {n:commit|commits}",
+  "next_commit": "Guardar {n} {n:cambio|cambios}",
+  "next_upload": "Subir {n} {n:commit|commits}",
+  "next_first_upload": "Subir por primera vez",
+  "next_about": "Lo que falta ahora, según cómo está el repositorio"
 }

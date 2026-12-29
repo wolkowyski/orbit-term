@@ -261,8 +261,7 @@ class _Shown:
         if dock is not None:
             dock.look(screen.now())
             if screen.keys_help is not None:  # not over what is seen when Orbit opens
-                visible += [""] * (rows - len(visible))
-                dock.draw(visible, columns)
+                dock.draw(visible, columns, rows)
             shape = dock.shape() if self._place() and dock.covers(self._place()) else shape
         self.terminal.point(shape)
         return frame, visible, offset

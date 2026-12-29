@@ -57,6 +57,7 @@ GIT_TABS = [
         [
             ("git:upload", "git.option_upload", "git.sync:upload", False),
             ("git:download", "git.option_download", "git.sync:download", False),
+            ("git:fetch", "git.option_fetch", "git.sync:look_for_news", False),
             ("git:github", "git.option_github", "git.github:github_menu", False),
             ("git:connection", "git.option_connection", "git.sync:connection", False),
         ],
