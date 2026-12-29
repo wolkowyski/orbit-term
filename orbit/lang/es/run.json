@@ -23,11 +23,18 @@
   "is_badly": "terminó con un error",
   "is_closed": "se cerró su terminal",
   "again": "Iniciar de nuevo",
-  "goes_on": "Puedes volver o cerrar {app}: el programa sigue abierto en su terminal.",
+  "goes_on": "Puedes volver o cerrar {app}: el programa sigue abierto en su terminal. Mientras tanto lo tienes arriba a la derecha (F2).",
   "said_well": "Lo que escribió sigue en su terminal hasta que presiones Enter allí.",
   "said_badly": "El motivo está en su terminal. Se cierra con Enter.",
   "said_closed": "Puedes iniciarlo otra vez cuando quieras.",
   "ended_from_orbit": "Lo terminaste desde {app}. Enter cierra esta terminal.",
   "is_stopped": "lo terminaste",
-  "said_stopped": "Si su terminal sigue abierta, se cierra con Enter."
+  "said_stopped": "Si su terminal sigue abierta, se cierra con Enter.",
+  "dock_title": "Programas en marcha",
+  "stop": "Terminar",
+  "clear": "Quitar aviso",
+  "is_ending": "terminando…",
+  "already": "{name} ya está en marcha, desde hace {time}.",
+  "see_it": "Ver cómo va",
+  "another_one": "Iniciar otra vez"
 }

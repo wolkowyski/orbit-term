@@ -40,10 +40,10 @@ from orbit.project import (
     commands,
     files_screen,
     highlight,
-    launch_screen,
     own_terminal,
     packages,
     runner,
+    running,
     venvs,
 )
 from orbit.stacks import START, Task
@@ -426,9 +426,10 @@ class OwnTerminalTests(GitTestCase):
 
     @unittest.skipIf(os.name == "nt", "On Windows its window is closed")
     def test_a_program_that_does_not_want_to_end_is_closed(self):
-        launched = mock.Mock(asked=0.0, closed=False, process=None, seconds=None, started=0.0)
+        launched = mock.Mock(asked=0.0, ended="", closed=False, process=None, seconds=None, started=0.0)
         launched._read.return_value = ""
         for _ in range(2):
+            launched.ended = ""
             self.assertEqual(own_terminal.Launched.state(launched), "stopped")
         launched._signal.assert_called_once_with(signal.SIGKILL)
 
@@ -439,7 +440,7 @@ class OwnTerminalTests(GitTestCase):
         launched = mock.Mock()
         launched.state.return_value, launched.elapsed.return_value = "running", 65.0
         ends = lambda _: launched.state.configure_mock(return_value="badly") or []  # noqa: E731
-        with mock.patch.object(launch_screen, "Launched", return_value=launched) as made:
+        with mock.patch.object(running, "Launched", return_value=launched) as made:
             self.act(
                 runner.start_program,
                 assert_on_screen("git status"),

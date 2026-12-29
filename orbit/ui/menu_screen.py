@@ -107,7 +107,8 @@ class MenuScreen(Screen):
     values: what is beside each option is its value, as in «Theme: Graphite».
     tabs: each section is a tab, and only one of them is in view.
     beside: the sections go side by side as soon as there is room.
-    asks: it is only a question, like which commit. What comes after it is not inside of it."""
+    asks: it is only a question, like which commit. What comes after it is not inside of it.
+    typed: what was already being searched. When it finishes, what was typed to find what was chosen."""
 
     def __init__(
         self,
@@ -123,6 +124,7 @@ class MenuScreen(Screen):
         tabs=False,
         beside=False,
         asks=False,
+        typed="",
     ):
         super().__init__()
         self.numbers, self.tabs, self.beside, self.folds, self.values = numbers, tabs, beside, folds, values
@@ -131,7 +133,9 @@ class MenuScreen(Screen):
         self.shortcuts = dict(shortcuts or {})
         self.esc = esc if esc is not None else ("0" if any(e.key == "0" for e in self.entries) else None)
         self.keys_help = keys_help or ""
-        self.field = SearchBox(t("menu.type_here"))
+        self.field, self.typed = SearchBox(t("menu.type_here")), ""
+        self.field.set(typed)
+        self.field.anchor = 0 if typed else None  # all of it selected: typing again takes its place
         self.logo = logo.Clock()
         self.message = ""
         self.notice = ""  # how what was done before ended
@@ -292,6 +296,7 @@ class MenuScreen(Screen):
             self._focus_key = options[0] if self.focused() in foot else foot[0]
 
     def choose(self, key):
+        self.typed = self.query()
         self.finish(key)
 
     def leave(self):
@@ -396,8 +401,8 @@ class MenuScreen(Screen):
         elif self.match_count():
             chosen = self.focused()
             self.tab = next(e.tab for e in self.entries if e.key == chosen)
-            self.field.set("")
             self._choose(chosen)
+            self.field.set("")
 
     # --- editing a value in its own row (settings) ---
 

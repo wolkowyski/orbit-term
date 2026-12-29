@@ -240,8 +240,7 @@ class Session:
         """A menu. Returns the chosen key."""
         screen = screen_class(entries, header=header, **options)
         if self.full_screen:
-            screen.notice = self.take_notice()
-            return self.run(screen)
+            return self.show_menu(screen)
         for line in screen.plain_lines():
             self._print(line)
         valid = screen.plain_keys()
@@ -252,6 +251,10 @@ class Session:
                 return valid[answer]
             if answer:
                 self._print(style.red(t("common.invalid_option")))
+
+    def show_menu(self, screen):
+        screen.notice = self.take_notice()
+        return self.run(screen)
 
     def check(self, things, go, marked=None, header=()):
         """A list to mark several things. Returns the positions of the marked ones, or None."""

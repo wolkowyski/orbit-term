@@ -11,7 +11,7 @@ from orbit import stacks, ui
 from orbit.core import project as P
 from orbit.core import python, test_results
 from orbit.i18n import t
-from orbit.project import launch_screen, live_tests, venvs
+from orbit.project import launch_screen, live_tests, running, venvs
 from orbit.project.live_run import LiveRun
 from orbit.stacks import START, TEST
 from orbit.system import edit, instead_of, open_page
@@ -117,13 +117,16 @@ def prepare(task, tests=False):
 
 def run_task(task):
     """Runs a task with its output on screen. Returns its exit code, or None if it was stopped or could not run."""
+    apart = P.current.separate_terminal and task.kind == START
+    if apart and not _is_wanted_twice():
+        return None
     ready = prepare(task)
     if ready is None:
         return None
     command, folder, variables = ready
     if task.source == "Web":
         _open_page(command)
-    if P.current.separate_terminal and task.kind == START:
+    if apart:
         launch_screen.run(shown(task), command, folder, variables)
         return None
     try:
@@ -132,6 +135,19 @@ def run_task(task):
         ui.say(style.red(t("run.could_not_run", error=error)))
         return None
     return _watch(process, task)
+
+
+def _is_wanted_twice():
+    """Whether to start it, if it is already running: one may only have forgotten it."""
+    there = running.of(P.current.folder_text) if ui.current().full_screen else []
+    if not there:
+        return True
+    said = [t("run.already", name=P.current.name, time=running.clock(there[-1].seconds()))]
+    buttons = [Button(t("run.see_it"), "see"), Button(t("run.another_one"), "again"), Button(t("common.back"), "no")]
+    key, _ = ui.dialog(t("main.option_start"), said, buttons, esc="no")
+    if key == "see":
+        launch_screen.look(there[-1])
+    return key == "again"
 
 
 def _free_port():

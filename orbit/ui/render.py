@@ -34,6 +34,7 @@ class Painter:
     (`hand`), and what was pressed while a screen was coming in."""
 
     hand = MOUSE
+    dock = None  # what goes over every screen (ui/dock.py), if there is something
 
     def __init__(self, terminal, clock=time.monotonic):
         self.terminal, self.clock = terminal, clock

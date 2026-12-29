@@ -59,6 +59,7 @@ class Launched:
         self.folder = Path(tempfile.mkdtemp(prefix="orbit-"))
         self.process = None  # the one of the window, only on Windows
         self.started, self.seconds = time.monotonic(), None  # how long it took, once it ends
+        self.ended = ""  # how, that does not change any more
         self.asked, self.closed = None, False  # when it was asked to end, and if it had to be closed
         if os.name == "nt":
             self.process = subprocess.Popen(
@@ -74,6 +75,8 @@ class Launched:
     def state(self):
         """«running», «well», «badly» (how it ended), «stopped» if it was from here, or «closed» if its terminal was
         closed before the end."""
+        if self.ended:
+            return self.ended
         found = self._read("end")
         if not found and self.process is not None and self.process.poll() is not None:
             found = self._read("end") or "closed"
@@ -84,7 +87,7 @@ class Launched:
                 self.closed = True
             found = (found or self.closed) and "stopped"
         if found and self.seconds is None:
-            self.seconds = time.monotonic() - self.started
+            self.seconds, self.ended = time.monotonic() - self.started, found
         return found or "running"
 
     def elapsed(self):
@@ -136,6 +139,7 @@ def _script(shown, command, variables, notes):
             "trap : INT",  # Ctrl+C is for the program: this waits to be read
             "exec 3>&2 2>/dev/null",  # what the shell itself would say of a program that was stopped
             f"if sh -c {shlex.quote(written)} 2>&3; then say well; said={shlex.quote(t('run.ended'))}",
+            f"elif [ $? -eq 130 ]; then say stopped; said={shlex.quote(t('run.ended'))}",  # with Ctrl+C
             f"else say badly; said={shlex.quote(t('run.ended_badly'))}; fi",
             f'[ -z "$asked" ] || said={shlex.quote(t("run.ended_from_orbit"))}',
             "printf '\\n%s ' \"$said\"",

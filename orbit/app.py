@@ -7,15 +7,35 @@ from orbit.core import project as P
 from orbit.home import HomeScreen, Reader, in_order, plain_home
 from orbit.i18n import t
 from orbit.ui import style
-from orbit.ui.menu_screen import Entry, back, item, section
+from orbit.ui.menu_screen import Entry, MenuScreen, back, item, section
 
 NO_SPLASH = "NO_SPLASH"  # ORBIT_NO_SPLASH
 
 
 def search_everything():
     """Ctrl+K: every action of the project. What was used last and what is used most are in view, and typing looks among
-    all of them."""
-    ui.clear()
+    all of them. It is one more screen: after an action one is here again, with what was typed."""
+    typed = focus = ""
+    while True:
+        ui.clear()
+        header = [style.head(P.current.name, t("main.search_title"))]
+        choice, typed = _searched([*_actions_to_find(), back()], header, typed, focus)
+        if choice == "0" or not P.folder().is_dir():
+            return
+        focus = choice
+        ui.clear()
+        actions.run(choice)
+
+
+def _searched(rows, header, typed, focus):
+    """(what was chosen, what was typed to find it)."""
+    if not ui.current().full_screen:
+        return ui.menu(rows, header=header), ""
+    screen = MenuScreen(rows, header=header, focus=focus, typed=typed)
+    return ui.current().show_menu(screen), screen.typed
+
+
+def _actions_to_find():
     recent = [action.id for action in _recent()]
     rows = [section(t("main.recent"))] if recent else []
     rows += [_found(actions.get(action_id)) for action_id in recent]
@@ -26,11 +46,7 @@ def search_everything():
     for where, group in groups.items():
         hidden = where != t("main.area")
         rows += [section(where, hidden=hidden), *(_found(action, hidden) for action in group)]
-    header = [style.head(P.current.name, t("main.search_title"))]
-    choice = ui.menu([*rows, back()], header=header, asks=True)
-    if choice != "0":
-        ui.clear()
-        actions.run(choice)
+    return rows
 
 
 def _found(action, hidden=False):
@@ -47,7 +63,7 @@ def _options(status):
     """The menu of the project: [(title, [(action, its name here, what is said beside it)])]. What is done every day
     with Git is here too, next to how much there is to save, to upload and to bring."""
     from orbit.core import notes
-    from orbit.project import runner
+    from orbit.project import runner, running
 
     pending = len(notes.pending(P.current.folder_text))
     git = []
@@ -59,11 +75,14 @@ def _options(status):
             ("git:menu", "main.option_git", status.branch),
         ]
     commands = len(status.tasks) + len(P.current.commands)
+    start = runner.beside(runner.start_task(status.tasks))
+    if running.of(P.current.folder_text):
+        start = style.cyan("● " + t("run.is_running"))
     cards = [
         (
             "main.section_work",
             [
-                ("run:start", "main.option_start", runner.beside(runner.start_task(status.tasks))),
+                ("run:start", "main.option_start", start),
                 ("run:tests", "main.option_tests", runner.beside(runner.tests_task(status.tasks))),
                 ("run:commands", "main.option_commands", str(commands) if commands else ""),
                 ("open:menu", "main.option_open", ""),
@@ -181,19 +200,25 @@ def _run_from_home(choice, project):
 
 def search_from_home():
     """Ctrl+K in the list: any project, and what Orbit itself can do."""
-    rows = [section(t("list.your_projects"))]
-    rows += [Entry(key=f"open:{n}", label=p["name"], extra=p["folder"]) for n, p in enumerate(P.projects)]
-    rows.append(section(t("common.menu_name")))
-    rows += [
-        Entry(key=key, label=t(f"list.{key}"), about=i18n.about(f"home:{key}"))
-        for key in ("add", "scan", "clone", "activity", "tools", "settings")
-    ]
-    choice = ui.menu([*rows, back()], header=[style.head(t("main.search_title"))], asks=True)
-    ui.clear()
-    if choice.startswith("open:"):
-        open_project(P.projects[int(choice.partition(":")[2])])
-    elif choice != "0":
-        _run_from_home(choice, None)
+    typed = focus = ""
+    while True:
+        rows = [section(t("list.your_projects"))]
+        rows += [Entry(key=f"open:{n}", label=p["name"], extra=p["folder"]) for n, p in enumerate(P.projects)]
+        rows.append(section(t("common.menu_name")))
+        rows += [
+            Entry(key=key, label=t(f"list.{key}"), about=i18n.about(f"home:{key}"))
+            for key in ("add", "scan", "clone", "activity", "tools", "settings")
+        ]
+        choice, typed = _searched([*rows, back()], [style.head(t("main.search_title"))], typed, focus)
+        if choice == "0":
+            return
+        focus = choice
+        ui.clear()
+        if choice.startswith("open:"):
+            open_project(P.projects[int(choice.partition(":")[2])])
+        else:
+            _run_from_home(choice, None)
+        ui.clear()
 
 
 def _clean_up_trash():
@@ -211,7 +236,9 @@ def _clean_up_trash():
 def main(terminal_factory=None, first=None):
     """Opens Orbit: a full screen with the mouse when the console allows it, plain text otherwise. The terminal is
     left exactly as it was when the program ends, also after an error or Ctrl+C."""
+    from orbit.project import running
     from orbit.term.factory import open_terminal
+    from orbit.ui.dock import Dock
     from orbit.ui.session import Session
 
     catalog.load()
@@ -225,6 +252,7 @@ def main(terminal_factory=None, first=None):
     app_settings.apply()
     style.set_enabled(session.colors)
     if terminal is not None:
+        session.painter.dock = Dock(running.Source())
         terminal.start()
         if found := terminal.colors():
             style.learn(*found)
@@ -241,4 +269,5 @@ def main(terminal_factory=None, first=None):
     finally:
         if terminal is not None:
             terminal.stop()
+        running.forget_everything()
     print(t("common.goodbye"))

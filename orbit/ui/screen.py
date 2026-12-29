@@ -195,7 +195,8 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
         frame = shown.draw()
         now = clock()
         changed, wake = screen.tick(now)
-        wake = min((at for at in (wake, painter.parks_at, shown.wake(now)) if at is not None), default=None)
+        wakes = wake, painter.parks_at, shown.wake(now), painter.dock and painter.dock.wake(now)
+        wake = min((at for at in wakes if at is not None), default=None)
         # Keys and clicks are attended also while the screen keeps changing (a program that never stops writing).
         event = painter.next_event(0 if changed else None if wake is None else max(0.0, wake - now))
         if event is not None:
@@ -245,12 +246,25 @@ class _Shown:
         columns, rows = self.terminal.size()
         screen.mouse_mode = painter.hand != KEYS
         frame, visible, offset = _look(screen, viewport, columns, rows)
-        place = self._place()
+        place, dock = self._place(), painter.dock
+        if dock is not None and dock.covers(place):
+            place = None  # there is something over the screen there
+            if self.under is not NOWHERE:
+                self._tell(frame, None)
+                self.under = NOWHERE
+                frame, visible, offset = _look(screen, viewport, columns, rows)
         if place is not None and self._zone(frame, place) != self.under:
             self._tell(frame, place)
             frame, visible, offset = _look(screen, viewport, columns, rows)
         self.pointer.draw(frame, visible, place, columns)
-        self.terminal.point(self.pointer.shape(frame, *place) if place else "default")
+        shape = self.pointer.shape(frame, *place) if place else "default"
+        if dock is not None:
+            dock.look(screen.now())
+            if screen.keys_help is not None:  # not over what is seen when Orbit opens
+                visible += [""] * (rows - len(visible))
+                dock.draw(visible, columns)
+            shape = dock.shape() if self._place() and dock.covers(self._place()) else shape
+        self.terminal.point(shape)
         return frame, visible, offset
 
     def _zone(self, frame, place):
@@ -302,6 +316,8 @@ class _Shown:
 
     def _key(self, key, frame):
         screen = self.screen
+        if self.painter.dock is not None and self.painter.dock.key(key):
+            return
         self.viewport.follow = True
         if key.name == "f1" and screen.session is not None and screen.keys_help is not None:
             screen.session.help(screen.keys_help)
@@ -335,12 +351,16 @@ class _Shown:
         painter, viewport = self.painter, self.viewport
         if mouse.kind == "leave":
             painter.pointer = None
+            if painter.dock is not None:
+                painter.dock.takes(mouse)
             self._tell(frame, None)
             return
         if mouse.kind == "move" and painter.hand != MOUSE and painter.pointer == (mouse.x, mouse.y):
             return  # some consoles say it again when what is under it changes
         painter.pointer, painter.hand = (mouse.x, mouse.y), MOUSE
         self.screen.mouse_mode = True
+        if painter.dock is not None and not self.pressed and painter.dock.takes(mouse):
+            return
         if mouse.kind == "tilt":
             self.screen.on_tilt(-mouse.wheel, mouse)
         elif self.pointer.takes(mouse, frame):
