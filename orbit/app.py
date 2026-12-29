@@ -237,9 +237,33 @@ def _clean_up_trash():
         pass  # an old entry stays one more day; nothing else depends on it
 
 
+def _not_twice(instance):
+    """Orbit is already open: both can be used, but one may only have forgotten the other. False if this one has to
+    close."""
+    from orbit.project.status import ago
+    from orbit.ui.dialogs import Button
+
+    others = instance.others()
+    if not others or not ui.current().full_screen:
+        return True
+    said = [t("main.already_open", n=len(others), when=ago(others[0][1])), "", (t("main.already_open_hint"), "hint")]
+    buttons = [
+        Button(t("main.use_both"), "both"),
+        Button(t("main.close_other", n=len(others)), "other"),
+        Button(t("list.exit"), "exit"),
+    ]
+    key, _ = ui.dialog(t("main.already_open_title"), said, buttons, esc="both")
+    if key == "other":
+        for path, _ in others:
+            instance.ask_to_close(path)
+    return key != "exit"
+
+
 def main(terminal_factory=None, first=None):
     """Opens Orbit: a full screen with the mouse when the console allows it, plain text otherwise. The terminal is
     left exactly as it was when the program ends, also after an error or Ctrl+C."""
+    from orbit import report
+    from orbit.core.instances import Instance
     from orbit.project import running
     from orbit.term.factory import open_terminal
     from orbit.ui.dock import Dock
@@ -261,7 +285,13 @@ def main(terminal_factory=None, first=None):
         if found := terminal.colors():
             style.learn(*found)
     warning = P.load()
+    instance = Instance()
+    report.forget_old_error()
     try:
+        if terminal is not None:
+            session.painter.is_over = instance.was_asked_to_close
+        if not _not_twice(instance):
+            return
         opens = preferences.get("logo") and preferences.get("opening_animation") and not env(NO_SPLASH)
         if session.full_screen and opens:
             from orbit.ui.splash import Splash
@@ -274,4 +304,5 @@ def main(terminal_factory=None, first=None):
         if terminal is not None:
             terminal.stop()
         running.forget_everything()
+        instance.leave()
     print(t("common.goodbye"))

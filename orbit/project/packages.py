@@ -14,13 +14,15 @@ from orbit.ui import style
 from orbit.ui.dialogs import Button
 from orbit.ui.menu_screen import back, item, section
 
-# Each value is a command; the names go at the end of add, remove and update. The ones that begin with `read` turn what
-# their command writes into something to choose from, and without them it is shown as it comes:
+# Each value is a command; the names go at the end of add, remove and update. The ones that begin with `read` turn
+# what their command writes into something to choose from, and without them it is shown as it comes:
 # read (outdated): [(name, version now, new version)].  read_has (has): [(name, version)] of what is installed.
 # read_lacks (lacks): [name] of what the project asks for and is not there.
 # find: function (name) -> command, and read_find: function (name, exit code, text) -> [(name, version, what it is)], the
 # one with that name first, and maybe others like it.
-FIELDS = """name listing outdated update_all add remove update suffix read has read_has lacks read_lacks find read_find"""
+FIELDS = (
+    """name listing outdated update_all add remove update suffix read has read_has lacks read_lacks find read_find"""
+)
 Tool = namedtuple("Tool", FIELDS, defaults=(None, None, None, None, "", *[None] * 7))
 ITS_OWN = ("pip", "setuptools", "wheel")  # what every Python has, that nobody added
 
@@ -350,12 +352,12 @@ def _found(tool, inside, names):
         if not there:
             things.append((typed, style.red(t("deps.not_found"))))
             chosen.append(None)
-        for number, (name, version, about) in enumerate(found):
+        for number, (name, version, what) in enumerate(found):
             if there and number == 0:
                 marked.append(len(things))
             elif there:
                 break  # the others like it are only for the ones that were not found
-            things.append((name, f"{style.green(version)}  {about}".strip()))
+            things.append((name, f"{style.green(version)}  {what}".strip()))
             chosen.append(typed if there else name)
     header = [style.head(P.current.name, t("deps.add"))]
     picked = ui.check(things, lambda n: t("deps.add_these", n=n), marked=marked, header=header)

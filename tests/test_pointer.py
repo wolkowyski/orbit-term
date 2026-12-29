@@ -123,7 +123,19 @@ class ShapeTests(ProgramTestCase):
             held = Mouse(20, 1, "press"), Mouse(20, 3, "drag"), Mouse(20, 3, "release")
             found = self.shapes(*(look(x, y) for x, y in places), *held, ctrl("c"))
         self.assertEqual(
-            found, ["default", "text", "pointer", "not-allowed", "pointer", "default", "text", "default", "ns-resize", "pointer"]
+            found,
+            [
+                "default",
+                "text",
+                "pointer",
+                "not-allowed",
+                "pointer",
+                "default",
+                "text",
+                "default",
+                "ns-resize",
+                "pointer",
+            ],
         )
 
     def test_the_settings_can_leave_it_as_it_is(self):

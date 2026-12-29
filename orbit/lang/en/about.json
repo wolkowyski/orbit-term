@@ -3,7 +3,7 @@
   "home:clone": "Downloads one from its address and adds it to the list",
   "home:search": "A project, an action or a setting, by typing a word",
   "home:activity": "The map of your commits of the whole year",
-  "home:tools": "See that nothing {app} uses is missing",
+  "home:tools": "Ports in use, news of all the projects, space and more",
   "home:take_out": "It only leaves the list: its files are not touched",
   "code:menu": "Files, search, marked tasks and statistics",
   "deps:menu": "Install, update and remove",
@@ -54,5 +54,11 @@
   "git:fetch": "Asks GitHub without touching your project",
   "deps:install": "It looks at what is missing first: if everything is there it installs nothing",
   "deps:add": "You type the name and see what it is before adding it",
-  "deps:remove": "You choose them from what is installed"
+  "deps:remove": "You choose them from what is installed",
+  "tools:check": "Git, Python, the editor, the colors and your data",
+  "tools:ports": "Which program has each one, and ending the one in the way",
+  "tools:news": "Which of your projects have something to bring",
+  "tools:space": "How much can be deleted in each project without losing anything",
+  "tools:problem": "The version, your terminal and the last error, to copy",
+  "tools:terminal": "python tests/run.py"
 }

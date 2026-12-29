@@ -90,7 +90,12 @@ class RunningTests(UITestCase):
     def test_its_name_opens_the_screen_that_says_how_it_goes(self):
         self.start()
         self.menu(
-            on_text("● 1", "move"), on_text("● Demo", offset=3), wait_for("running  1:15"), esc(), assert_on_screen("Option 1"), esc()
+            on_text("● 1", "move"),
+            on_text("● Demo", offset=3),
+            wait_for("running  1:15"),
+            esc(),
+            assert_on_screen("Option 1"),
+            esc(),
         )
 
     def test_the_time(self):

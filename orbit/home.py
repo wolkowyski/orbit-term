@@ -73,6 +73,11 @@ class Reader:
         return self.left != before
 
 
+def read_again():
+    """What was read is old: something changed all of them."""
+    _read_at.clear()
+
+
 def known(project):
     """The state of a project, if it was already read."""
     return _known.get(project["folder"])

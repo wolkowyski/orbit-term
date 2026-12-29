@@ -385,7 +385,9 @@ class MenuLook:
         _, across, frame = way
         row, column = corner
         inner = columns - cards.EDGES
-        active = any(entry.key is not None and entry.key == self.lit or self._is_edited(entry) for entry in group.entries)
+        active = any(
+            entry.key is not None and entry.key == self.lit or self._is_edited(entry) for entry in group.entries
+        )
         lines = [cards.top(columns, group.title or "", active=active)] if frame else []
         if not frame and group.title:
             lines = [style.section(group.title, columns)]

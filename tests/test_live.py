@@ -408,10 +408,10 @@ class OneByOneTests(UITestCase):
     """What is known of each test: also of the ones that passed, and of all the ones that failed together."""
 
     columns, rows = 120, 34
-    FILE = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_good(self):\n        self.assertEqual(4, 4)\n\n"
-    FILE += "".join(
-        f"    def test_bad_{n}(self):\n        self.assertEqual({n}, 5, 'why {n}')\n\n" for n in (1, 2)
+    FILE = (
+        "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_good(self):\n        self.assertEqual(4, 4)\n\n"
     )
+    FILE += "".join(f"    def test_bad_{n}(self):\n        self.assertEqual({n}, 5, 'why {n}')\n\n" for n in (1, 2))
 
     def setUp(self):
         super().setUp()

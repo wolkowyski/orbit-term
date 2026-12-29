@@ -187,7 +187,9 @@ class LiveTestsScreen(Screen):
             passed = f"{group.done() - group.failed()}/{group.count}"
             passed = style.red(passed) if group.failed() else style.gray(passed)
             name = pad(cut(group.name, name_room), name_room)
-            row = f"{group_icon(group, not run.finished)} {name}  {dots(group, max(4, room - name_room - 14))}  {passed}"
+            row = (
+                f"{group_icon(group, not run.finished)} {name}  {dots(group, max(4, room - name_room - 14))}  {passed}"
+            )
             body.append(row)
         if not groups:  # nothing yet, or a tool whose results Orbit cannot read
             body += [style.gray(cut(line, room)) for line in run.output[-8:]] or [style.gray(t("live.waiting"))]
@@ -247,7 +249,9 @@ class LiveTestsScreen(Screen):
         seen = lines[self.top : self.top + self._result_rows]
         seen = [self.area.painted(number, line) for number, line in enumerate(seen, self.top)] if failure else seen
         if many > 1:
-            count = f"{style.box('‹', False)} {t('live.failure_of', n=self.shown + 1, total=many)} {style.box('›', False)}"
+            count = (
+                f"{style.box('‹', False)} {t('live.failure_of', n=self.shown + 1, total=many)} {style.box('›', False)}"
+            )
             end = wide - 3
             self._steps = {-1: (end - width(count), end - width(count) + 5), 1: (end - 5, end)}
         bars.append(Bar(wide - 1, 0, self._result_rows, len(lines), self._result_rows, self.top, self.scroll_to))

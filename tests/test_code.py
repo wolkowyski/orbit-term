@@ -593,7 +593,9 @@ class PackagesTests(GitTestCase):
 
     def test_what_each_tool_answers(self):
         self.assertEqual(
-            packages._cargo_find("serde", 0, 'serde_json = "1.1"    # JSON\nserde = "1.0"    # A framework\n... and 9 more'),
+            packages._cargo_find(
+                "serde", 0, 'serde_json = "1.1"    # JSON\nserde = "1.0"    # A framework\n... and 9 more'
+            ),
             [("serde", "1.0", "A framework"), ("serde_json", "1.1", "JSON")],
         )
         tree = '{"dependencies": {"a": {"version": "1.0"}, "b": {"missing": true}}}'

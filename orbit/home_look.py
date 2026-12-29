@@ -185,7 +185,9 @@ class Look:
                 start = 1 + column * cell
                 places[position] = (len(rows), start, start + cell if across > 1 else self.wide - 1)
                 name = " " + self._name(position)
-                draw = self._draw_option(position, lambda text, size: pad(" " + text, size), style.mark, style.soft_mark)
+                draw = self._draw_option(
+                    position, lambda text, size: pad(" " + text, size), style.mark, style.soft_mark
+                )
                 row += draw(name, cell - 1) + " "
             rows.append(side + pad(row, self.wide - 2) + side)
         return [*rows, cards.bottom(self.wide, active=active)], places

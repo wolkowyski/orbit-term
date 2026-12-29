@@ -34,6 +34,7 @@ class Painter:
     (`hand`), and what was pressed while a screen was coming in."""
 
     hand = MOUSE
+    is_over = None  # function that says whether Orbit has to close, because another one asked it to
     dock = None  # what goes over every screen (ui/dock.py), if there is something
 
     def __init__(self, terminal, clock=time.monotonic):

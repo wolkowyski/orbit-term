@@ -46,10 +46,11 @@ CACHES = {
 SURE = frozenset(name for name, how in CACHES.items() if how == "alone") | {"node_modules"}
 
 
-def candidates():
+def candidates(project=None):
     """The folders with one of those names. «build» or «vendor» may be the user's own work, so those only count when
     Git ignores them; and nothing with a file that Git keeps is ever offered."""
-    found, pending = [], [P.folder()]
+    project = project or P.folder()
+    found, pending = [], [project]
     while pending:
         folder = pending.pop()
         try:
@@ -61,9 +62,10 @@ def candidates():
                 found.append(Path(entry.path))
             elif entry.name != ".git" and not (Path(entry.path) / "pyvenv.cfg").is_file():
                 pending.append(Path(entry.path))
-    names = {path.relative_to(P.folder()).as_posix(): path for path in found}
-    left_out = ignored(list(names)) if (P.folder() / ".git").exists() else set()
-    kept = {parent.as_posix() for name in file_names("ls-files", "--cached") for parent in PurePosixPath(name).parents}
+    names = {path.relative_to(project).as_posix(): path for path in found}
+    left_out = ignored(list(names), cwd=project) if (project / ".git").exists() else set()
+    tracked = file_names("ls-files", "--cached", cwd=project)
+    kept = {parent.as_posix() for name in tracked for parent in PurePosixPath(name).parents}
     return [
         path for name, path in sorted(names.items()) if name not in kept and (name in left_out or path.name in SURE)
     ]

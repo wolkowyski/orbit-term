@@ -13,7 +13,6 @@ from orbit.ui.pointer import Pointer
 from orbit.ui.render import KEYS, MOUSE, TYPING
 from orbit.ui.viewport import Viewport
 
-
 MOVES = ("up", "down", "left", "right", "tab", "home", "end", "pageup", "pagedown")
 
 
@@ -192,10 +191,13 @@ def run(screen, terminal, painter, clock=time.monotonic, slide=0):
     shown = _Shown(screen, terminal, painter)
     shown.enter(slide)
     while not screen.done:
+        if painter.is_over is not None and painter.is_over():
+            raise KeyboardInterrupt
         frame = shown.draw()
         now = clock()
         changed, wake = screen.tick(now)
         wakes = wake, painter.parks_at, shown.wake(now), painter.dock and painter.dock.wake(now)
+        wakes = *wakes, now + 1 if painter.is_over is not None else None
         wake = min((at for at in wakes if at is not None), default=None)
         # Keys and clicks are attended also while the screen keeps changing (a program that never stops writing).
         event = painter.next_event(0 if changed else None if wake is None else max(0.0, wake - now))

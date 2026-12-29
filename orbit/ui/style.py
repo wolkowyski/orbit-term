@@ -437,8 +437,8 @@ def help_line():
 
 
 def box(label, active, lit=False):
-    """A button: highlighted or not. With brackets if there is no background of its own to draw it with. `lit`: the mouse
-    is on one that opens something in the same screen, where another one is already highlighted."""
+    """A button: highlighted or not. With brackets if there is no background of its own to draw it with. `lit`: the
+    mouse is on one that opens something in the same screen, where another one is already highlighted."""
     if _enabled and (active or BOX):
         back = HIGHLIGHT if active else (MARK + BOLD) if lit else BOX
         label = strip_ansi(label) if active or lit else label.replace(RESET, RESET + back)

@@ -14,7 +14,7 @@ EDIT, DELETE = "edit", "delete"
 
 
 class NotesScreen(MenuScreen):
-    """A click on a note marks it as done, or not. Its small buttons change it and delete it, and so do Ctrl+E and Del."""
+    """A click on a note marks it as done, or not. Its small buttons change and delete it, like Ctrl+E and Del."""
 
     def finish(self, value=None):
         if value in (EDIT, DELETE):
@@ -36,9 +36,7 @@ def _rows(notes):
             extra = ago(when) if isinstance(when, (int, float)) else ""
             tools = [(EDIT, "✎"), (DELETE, "✕")]
             rows.append(
-                Entry(
-                    key=f"#{i}", sign="✓" if done else "○", label=note["text"], extra=extra, gray=done, tools=tools
-                )
+                Entry(key=f"#{i}", sign="✓" if done else "○", label=note["text"], extra=extra, gray=done, tools=tools)
             )
         if not some:
             rows.append(Entry(label=t(nothing)))
@@ -66,8 +64,11 @@ def notes_menu():
             return
         focus = choice[1] if isinstance(choice, tuple) else choice
         ui.clear()
+        now = N.all_of(P.current.folder_text)
+        if now != notes and choice != "+":
+            continue  # another Orbit changed them: the one that was chosen may be another one now
         try:
-            _do(choice, notes)
+            _do(choice, now)
         except OSError as error:
             ui.say(style.red(t("settings.save_failed", error=error)))
             ui.pause()
